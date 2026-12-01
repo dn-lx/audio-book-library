@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a resumable Colab narration and word-alignment preparation pipeline.
+
 - Added normalized book-source ingestion for Markdown, GitHub, PDF, photos, EPUB, web pages and text, with optional OCR and voice preferences.
 
 - Removed the book-specific bundled catalog and narration choices; the prior setup is preserved on legacy/manifestation.
