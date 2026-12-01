@@ -33,7 +33,7 @@ async function walk(dir) {
       paths.push(relative(root, file).split(sep).join("/"));
   }
 }
-await walk(resolve(root, "books/manifest"));
+await walk(resolve(root, "books"));
 const files = [];
 for (const path of paths.sort()) {
   const bytes = await readFile(resolve(root, path)),

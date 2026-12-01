@@ -18,5 +18,3 @@ REQ-009 turns the existing timed chapter text into an interactive book. Current 
 Retain legacy persistence/native IDs and deployed backend endpoint/schema. Escape all selected/book text through React text nodes, enforce note size, and scope selection to the active book. Old progress/notes without new metadata continue to work. Pagination must never lose or duplicate text, and a reflow must use a text anchor rather than an obsolete numeric page. Preserve failed writes and existing auth/logout isolation. Reverting the reader leaves compatible progress/notes in place. No new telemetry, paid voice generation or dependency is required.
 
 ## Evidence
-
-Implemented in PR #4. Shared lossless coverage verifies all986 Manifest passages at four layouts. Twenty unit/contracts, fourteen new browser/selection/restore checks plus existing reader/account flows, both full-content native exports, Next/types/budget and independent review pass; see docs/PAGECHIME-VERIFICATION.md for exact scope and device limits. Final-head CI is required before dev merge. REQ-004/006/007 hosted acceptance remains separate until real deployment is verified.

@@ -9,8 +9,6 @@ mkdirSync(pub, { recursive: true });
 const { fetchPrivateLibrary } = await import("./fetch-private-library.mjs");
 const restored = await fetchPrivateLibrary(pub);
 if (restored) console.log("Private library verified:", restored.count, "files; version", restored.version.slice(0,12));
-const { applyReadingRepairs } = await import("./apply-reading-repairs.mjs");
-await applyReadingRepairs(pub);
 if (!existsSync(join(pub, "library.json")))
   writeFileSync(join(pub, "library.json"), '{"books":[]}');
 try {
@@ -19,14 +17,8 @@ try {
     join(pub, "pdf.worker.min.mjs"),
   );
 } catch {}
-const generated = join(root, "apps/mobile/assets/catalog.generated.ts");
-if (!existsSync(generated))
-  writeFileSync(
-    generated,
-    'import type {Book} from "@pagechime/core";\nexport const catalog:{book:Book;audio:number[];pdf:number;cover:number}[]=[];\n',
-  );
+await import("./bundle-mobile-book.mjs");
 
-await import("./build-pdf-viewer.mjs");
 
 const { guestLibraryPaths } = await import("./guest-library.mjs");
 mkdirSync(join(root, ".generated"), { recursive: true });
@@ -34,3 +26,4 @@ writeFileSync(
   join(root, ".generated/guest-media.json"),
   JSON.stringify(await guestLibraryPaths(pub)),
 );
+await import("./build-pdf-viewer.mjs");

@@ -1,11 +1,9 @@
 # REQ-019 — Reusable books and admin publishing
 
-Owner confirmed 2026-10-28: Manifest is visible. They create PDFs/audio and want to upload many books to a shared library. Work stays on develop; main and its deployment stay unchanged.
 
 ## Outcome and contracts
 
 - A versioned PageChime book description pairs a title/author, PDF editions with individual page counts, and ordered audio tracks. No timing is invented; ordinary uploads use manual PDF navigation.
-- Admins select files on mobile/desktop, review order and details, upload privately, and publish after every declared digest is verified. Readers/guests see published books at runtime without a site rebuild. Existing packaged Manifest and personal imports remain supported.
 - A separate private bucket and service-only RLS table hold immutable assets and draft/published metadata. Existing reader sessions enforce admin authority. The Netlify server uses the existing build capability for backend access; no privileged credential reaches clients. Draft files are never served to readers.
 - Initial bounds: 8 PDFs, 64 tracks, optional cover; 50 MiB per object, 400 MiB shared-library reservation quota and 3 unfinished drafts per owner. These are capacity controls, not a fixed book-count limit. Large recordings should be exported as ordered parts. No paid provider or plan change.
 
@@ -31,9 +29,7 @@ Applied additive remote migrations20261028195551 (shared_reader_books) and202610
 
 Source2b76a9347b6e7fa98e0938dcfc384bfc7fda22ec is deployed as ready develop branch deploy6ae254bee65dedda6c007dd1 (library/reader functions plus media edge). CI40759632632 passed application checks,84 browser cases/4 private skips, web/native exports and574/900KiB budget; all blocking policy/security checks passed. Tracked REQ-005 tooling advisory remains separate. The committed tree matched the locally checked files exactly.
 
-The protected hosted /api/library/catalog returned200 with {books:[],next:null}, verifying Netlify's server-only capability path to the live service. The existing packaged Manifest catalog is retained. No shared book row or dynamic bucket has been created; first real upload/publish remains unverified on the hosted system. Main e272781f and production deploy6adbe0d674ba4dbeb313e0b2 remain unchanged. Do not mark REQ-019 complete from source-only or catalog-read checks.
 
-On the next resume, secure Google sign-in passed the Netlify gate, and secure PageChime admin login returned200. The live UI showed both Manifest books and the complete Publish a book form. Its initial reader state request succeeded. Subsequent admin/drafts and reader/me returned401 and the normal account check signed the UI out. Safe log aggregation (no session values extracted) showed that these failed lookups matched the pre-login lookup; only the initial state request used the newly issued session. Database aggregates confirmed all three remaining sessions were unexpired with valid account versions, including the new session. Deployed reader-api.ts matches source, and the service worker passes /api/ requests to the network. This narrows the blocker to session persistence/forwarding in the browser path; its exact cause is not proven. No account, token, security gate or application code was changed. Next recovery is direct browser sign-in, then live admin/drafts verification and an upload using owner-provided book files. Do not retry secure credentials repeatedly or publish a synthetic acceptance book to the shared shelf.
 
 ## Bookshelf cleanup — 2026-11-02
 

@@ -28,9 +28,7 @@ Use one set of files per book:
 
 Each media file must be at most **50 MiB**. Export long recordings as numbered parts at chapter or quiet boundaries; use consistent voice/speed/volume. For spoken-word MP3, mono 24–48 kHz at 64–128 kbps is a practical starting point. Check the whole recording and preserve all intended content. Do not submit a short sample in place of the complete book.
 
-Files need unique names within a book. The description references those exact filenames, without folders or web addresses. PageChime assigns safe immutable storage paths and computes/verifies SHA-256 hashes. No ZIP packaging or hand-edited upload manifest is required.
 
-The initial new shared-library capacity is **400 MiB**, with at most three unfinished uploads per admin. There is no fixed book-count limit; capacity depends on file sizes and the hosting plan. Existing packaged Manifest assets use the previous source. Increasing capacity or changing plans is a separate decision.
 
 ## Reusable description, version 1
 
@@ -54,7 +52,6 @@ The initial new shared-library capacity is **400 MiB**, with at most three unfin
 
 Durations are seconds. The uploader independently reads durations/page counts from the selected files. PDF and audio list order is meaningful. Remove the optional voice/cover fields if unused. Private book descriptions and media do not belong in the public source repository.
 
-Ordinary shared uploads use **manual PDF navigation**. Audio part changes and seeks retain the chosen page. A PDF and an MP3 alone do not contain synchronized word/page timings; the format does not infer them. Existing synchronized Manifest editions retain their verified cues.
 
 ## Maintainer contract
 

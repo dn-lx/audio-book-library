@@ -31,7 +31,6 @@ No definite missing clause was identified, so no new sentence was generated. Ele
 
 Published library version remains0e4a2bc8f8faf3292e231cd8fd2ce50e330cc8f075c021b9ecb755c4350824ae,27 verified files. Automatic approval review rejected re-uploading the private book to Supabase because that disclosure destination lacked explicit authorization. The action was not retried: current pointer unchanged,0 recent objects. Temporary upload capability was expired immediately; subsequent401 and active uploads0.
 
-The safer completed path uses scripts/book-reading-repairs.json, containing only identifiers, indices, a source-text hash and deletion offsets. prepare-assets applies this reviewed metadata to the local build copy after hash-verified restoration; changed source text is left unchanged. The plan is idempotent and retains every original source/cue field. No private book text/photos, tokens or signed URLs enter Git. Existing read-only build configuration, team-login gate and production branch policy are unchanged.
 
 ## Resume check — 2026-10-25 (Europe/Madrid)
 
@@ -41,6 +40,5 @@ A final copy pass corrects the guest saved-place claim and the obsolete passage-
 
 Positive hosted account acceptance remains unverified: automatic approval review blocked creating persistent temporary accounts/state on the shared live backend. The action was not retried, and a bounded database read confirms zero proposed test accounts. Existing isolated account tests pass; this does not close native-device or hosted account acceptance.
 
-Copy source [13488eed](https://github.com/dn-lx/pagechime/commit/13488eedaa131d77f382725517aa1abfdf2e841f) is ready as Netlify branch deploy `6add361c782eba47291d2f53`. Hosted readback confirms the new guest footer/help, the complete Manifest catalog and readable Introduction with no horizontal overflow. Main remains `2396458e46609beb8c448221a647491fb90363c9`. No production promotion or Google request.
 
 Exact runtime [Application CI 40140227443](https://github.com/dn-lx/pagechime/actions/runs/40140227443) passes: 45 unit/contracts, all workspace/server types, web export, 566/900 KiB fixture budget, 64 desktop/mobile browser cases (2 private-book cases intentionally skipped in source-only CI), and Android/iOS Hermes exports. Current dependency/secret/code scans and policy/agent checks pass; the previously tracked, non-blocking native-tooling advisory remains REQ-005. These are bundle checks, not signed-device verification.

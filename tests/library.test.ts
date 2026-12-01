@@ -16,13 +16,13 @@ const sum = (v: string) => createHash("sha256").update(v).digest("hex");
 const key = "a".repeat(64),
   files = [
     {
-      path: "books/manifest/book.json",
+      path: "books/example/book.json",
       sha256: sum("book"),
       size: 4,
       contentType: "application/json",
     },
     {
-      path: "books/manifest/book.pdf",
+      path: "books/example/book.pdf",
       sha256: sum("pdf"),
       size: 3,
       contentType: "application/pdf",
@@ -89,10 +89,10 @@ test("private library rejects anonymous, expired, read-only uploads, malformed p
   );
   assert.equal(published, 1);
   for (const path of [
-    "books/manifest/../../private.json",
+    "books/example/../../private.json",
     "books/another/book.pdf",
-    "books/manifest/evil.html",
-    "books/manifest/%2e%2e/private.json",
+    "books/example/evil.html",
+    "books/example/%2e%2e/private.json",
   ]) {
     const changed = {
       ...manifest,
@@ -154,8 +154,8 @@ test("build restore verifies digests and prevents redirects, outside origins, un
     PAGECHIME_LIBRARY_REQUIRED: "1",
   };
   const values: Record<string, string> = {
-    "books/manifest/book.json": "book",
-    "books/manifest/book.pdf": "pdf",
+    "books/example/book.json": "book",
+    "books/example/book.pdf": "pdf",
     "library.json": "catalog",
   };
   const send = async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -203,13 +203,7 @@ test("build restore verifies digests and prevents redirects, outside origins, un
       ),
       /missing: PAGECHIME_LIBRARY_URL\./,
     );
-    await assert.rejects(
-      fetchPrivateLibrary(
-        root,
-        { CONTEXT: "branch-deploy", BRANCH: "develop" },
-        send,
-      ),
-    );
+    assert.equal(await fetchPrivateLibrary(root, { CONTEXT: "branch-deploy", BRANCH: "develop" }, send), null);
     const unsafe = async () =>
       Response.json({
         ...manifest,
@@ -243,7 +237,7 @@ test("library aggregate size accepts 320 MiB and rejects one byte over without d
   let remaining = limit - files.reduce((n, f) => n + f.size, 0);
   for (let i = 0; remaining > 0; i++) {
     const size = Math.min(24 * 1024 * 1024, remaining);
-    large.push({ path: `books/manifest/improved/part-${i}.mp3`, sha256: sum("audio"), size, contentType: "audio/mpeg" });
+    large.push({ path: `books/example/improved/part-${i}.mp3`, sha256: sum("audio"), size, contentType: "audio/mpeg" });
     remaining -= size;
   }
   large.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
@@ -253,7 +247,7 @@ test("library aggregate size accepts 320 MiB and rejects one byte over without d
   over[over.length - 1].size++;
   const tooLarge = { files: over, version: sum(JSON.stringify(over)) };
   await assert.rejects(libraryManifest(tooLarge));
-  const oversized = [...files, { path: "books/manifest/improved/oversized.mp3", sha256: sum("audio"), size: 24 * 1024 * 1024 + 1, contentType: "audio/mpeg" }].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+  const oversized = [...files, { path: "books/example/improved/oversized.mp3", sha256: sum("audio"), size: 24 * 1024 * 1024 + 1, contentType: "audio/mpeg" }].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
   await assert.rejects(libraryManifest({ files: oversized, version: sum(JSON.stringify(oversized)) }));
   const root = await mkdtemp(join(tmpdir(), "reader-limit-"));
   let downloads = 0;

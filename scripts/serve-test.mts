@@ -42,10 +42,6 @@ const send: typeof fetch = async (input, init) => {
 };
 const fixtureHash = db.table("book_reader_accounts")[0].password_hash;
 const root = resolve("apps/web/out");
-const manifestGuestPaths =
-  process.env.READER_TEST_MANIFEST === "1"
-    ? JSON.parse(await readFile(".generated/guest-media.json", "utf8"))
-    : [];
 const types: Record<string, string> = {
   ".html": "text/html",
   ".js": "text/javascript",
@@ -227,7 +223,6 @@ http
       if (
         (path === "/library.json" || path.startsWith("/books/")) &&
         !(await authorizeMedia(request, send, [
-          ...manifestGuestPaths,
           "/library.json",
           "/books/demo/book.json",
           "/books/demo/piper.json",
@@ -246,16 +241,11 @@ http
           req.headers.cookie || "",
         );
         body =
-          process.env.READER_TEST_MANIFEST === "1"
-            ? await readFile(resolve(root, "library.json"))
-            : Buffer.from(
+          Buffer.from(
                 JSON.stringify({
                   books: [
                     {
-                      url:
-                        process.env.READER_TEST_MANIFEST === "1"
-                          ? "/books/manifest/book.json"
-                          : "/books/demo/book.json",
+                      url: "/books/demo/book.json",
                     },
                     ...(showPiper ? [{ url: "/books/demo/piper.json" }] : []),
                   ],

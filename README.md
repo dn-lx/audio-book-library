@@ -1,6 +1,7 @@
 # Pagechime · Read & Listen
 
-A quiet reading room for the web, iOS and Android. Read the original PDF or a comfortable text view while British female narration follows the page. Start with Manifest; bring more books as PDFs and audio.
+A quiet reading room for web and mobile. Import a PDF and audio to read and listen. The former book-specific setup is preserved on legacy/manifestation.
+
 
 Built with **Next.js 16**, **Expo 58 / React Native**, TypeScript and the engineering foundation from [Agent Project Starter](https://github.com/dn-lx/agent-project-starter).
 
@@ -16,7 +17,6 @@ npm run prepare:assets
 npm run dev:mobile
 ```
 
-The public repository contains application code and a small original test fixture. The full Manifest PDF, transcript and narration are private build inputs and are intentionally excluded from Git. A clean checkout starts with an empty shelf after account sign-in; use **Add a book** to import a PDF and audio. See [account/deployment setup](docs/READER-ACCOUNTS.md) for the first administrator and Netlify development configuration.
 
 ## What is included
 
@@ -24,7 +24,6 @@ The public repository contains application code and a small original test fixtur
 - Chapters, seeking, playback speed, account-owned bookmarks, notes and synced reading progress, paper/night themes and reduced motion.
 - Explicit offline downloads on the web, including audio range requests; imported books stay on the device.
 - Native Expo audio, local PDF rendering, file imports and bundled book support. Background playback is configured; device testing is required before store release. Native sleep timer requires Pagechime to remain open.
-- Kokoro Emma narration is prepared for the private Manifest library. Google Neural2 is shown as **Setup needed** until separately generated; no Google credentials are included in either client.
 
 ## Project layout
 
@@ -38,9 +37,8 @@ The public repository contains application code and a small original test fixtur
 
 UI uses Newsreader / DM Sans on web, native editorial serif typography, warm paper and olive colors, and restrained Motion / native animations. Data and timing are shared; UI is adapted to each platform.
 
-## Private book inputs
+## Build
 
-See [content preparation](docs/CONTENT-AND-VOICES.md) for the book format, complete Manifest ingestion and Google setup. Do not add generated book files to this public repository.
 
 ```sh
 npm run build

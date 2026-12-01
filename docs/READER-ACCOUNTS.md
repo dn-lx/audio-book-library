@@ -40,7 +40,6 @@ The initial develop-source deployment is ready with the reader function and medi
 
 The root netlify.toml builds with npm run build and publishes apps/web/out. It bundles the HttpOnly-cookie BFF and media guard over /books/* and /library.json. A push to develop triggers its branch deploy. Do not publish main or create another Netlify project.
 
-Private Manifest files are ignored build inputs and were not inherited by the current Windows workspace. A clean Git build starts with an empty shelf that supports local imports; it must not be called complete Manifest delivery. Restore the prepared PDF, cover, chapter audio and timing JSON using docs/CONTENT-AND-VOICES.md before verifying the complete book. Never commit those private assets to public Git.
 
 Authenticated Netlify dashboard and existing GitHub authorization worked in this session; the former cloud CLI/network blocker is no longer the setup path. The execution environment later became unavailable during live-reader verification, so a ready deploy does not establish successful account/media/browser behavior.
 

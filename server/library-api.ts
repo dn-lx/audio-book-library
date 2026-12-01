@@ -45,7 +45,7 @@ export async function libraryManifest(
       if (
         !(
           f.path === "library.json" ||
-          /^books\/manifest\/(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+$/.test(
+          /^books\/[A-Za-z0-9_-]+\/(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+$/.test(
             f.path,
           )
         ) ||
@@ -69,7 +69,6 @@ export async function libraryManifest(
   if (
     new Set(files.map((f) => f.path)).size !== files.length ||
     !files.some((f) => f.path === "library.json") ||
-    !files.some((f) => f.path === "books/manifest/book.json") ||
     files.reduce((n, f) => n + f.size, 0) > 320 * 1024 * 1024
   )
     throw Error("Invalid library contents.");

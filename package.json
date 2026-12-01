@@ -12,7 +12,6 @@
     "build": "npm run build -w @pagechime/web",
     "build:mobile": "npm run export -w @pagechime/mobile",
     "prepare:assets": "node scripts/prepare-assets.mjs",
-    "prepare:manifest": "python scripts/prepare_manifest.py",
     "test": "node --import tsx --test tests/*.test.ts",
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tsconfig.server.json",
     "test:e2e": "playwright test",

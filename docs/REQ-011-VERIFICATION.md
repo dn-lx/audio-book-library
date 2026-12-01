@@ -34,5 +34,3 @@ Positive live HTTP verification passed: public email registration; normalized up
 ## Hosted and native limits
 
 Source 2c519bc569167b45bf2689ba316cf16289f38993 is ready in Netlify branch-deploy 6adc50a3d4d1a00283bfc9c0 at https://develop--pagechime.netlify.app. Current Handoff records CI and later checkpoint status. Both unauthenticated HTTP and a fresh cloud browser reach the development host’s existing team gate. The unauthenticated development host returns the existing outer Netlify team gate (401 HTML), so it is not evidence of inner media routing or a successful hosted form submission. Keep that distinction: local rendered browser tests plus live backend HTTP tests verify the changes, while signed-in hosted edge GET/HEAD/Range/encoded-path acceptance remains open. Access settings were not changed; current readback protects non-production deploys.
-
-Private original Manifest build inputs remain absent. A clean Git build has an empty shared shelf and member import support. Do not claim complete Manifest media delivery, signed native builds, physical iOS/Android testing, email verification/recovery, or main promotion.

@@ -1,12 +1,10 @@
 # Pagechime implementation plan
 
 ## Outcome
-A calm read-and-listen library, starting with the user's complete Manifest PDF and narration. Next.js web and Expo native share book data/timing logic, with platform-specific accessible controls.
 
 ## Evidence and boundaries
 - The user supplied dn-lx/book-reader, initially empty; GitHub read/write capability verified through connector.
 - dn-lx/agent-project-starter is the requested engineering foundation; its prod/dev flow is retained.
-- Manifest narration already exists as 19 chapters with source-chunk durations, enabling passage-level timing. Page cues are mapped to the original PDF; no claim of word-level forced alignment.
 - Public GitHub code excludes full book text/media. Private Site and local mobile build inputs contain them.
 - Initial storage is on-device; no cross-device account/sync service or analytics.
 

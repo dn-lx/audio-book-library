@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Removed the book-specific bundled catalog and narration choices; the prior setup is preserved on legacy/manifestation.
+
 ## [Unreleased]
 
 - Add a Qwen3 narration option with its own word timing when a verified private recording is available.
@@ -11,10 +15,8 @@
 ## [0.3.0] - 2026-11-05
 
 - Add a versioned reusable book description and admin publishing of multiple PDF editions, ordered audio tracks and an optional cover to a private shared library.
-- Load published books at runtime without a website rebuild. Use production's configured private connection on the main site and retain the packaged Manifest editions and personal imports.
 - Verify each immutable upload's hash, size and file signature before publication, retain resumable drafts, enforce administrator sessions and bound shared storage.
 - Show each PDF edition's own page count and retain manual reading position through untimed audio navigation.
-- Open the single Manifest in Action shelf card with Kokoro Emma by default. Keep Piper Cori in the voice menu and continue from the matching passage when the latest saved progress is from Piper.
 - Show the selected voice accurately, including for books that use supplied audio, and start shelf playback at the first listening chapter or the saved position.
 
 ## [0.2.1] - 2026-10-27
@@ -40,5 +42,3 @@
 - Keep web/native exports separate from signed device/store acceptance. The tracked Expo native-tooling advisory remains open under REQ-005; the blocking web audit passes.
 
 ## [0.1.0] - 2026-10-23
-
-Initial Pagechime read-and-listen application: Next.js website and Expo native iOS/Android source, shared book timing/schema, complete private Manifest narration, original PDF and text reading, chapters, seeking, speed, bookmarks, saved progress, paper/night themes, offline web downloads and local book imports. British female Kokoro voice is ready in private book inputs; Google Neural2 remains a visible setup option with a local generation preflight. Built on Agent Project Starter. Native exports are verified separately from signing/device/store release.

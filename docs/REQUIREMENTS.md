@@ -19,19 +19,12 @@ Accepted scope: Next.js website and Expo React Native app, based on Agent Projec
 - The owner creates each book's PDFs and narration, then publishes it to the shared library from the website, including on Android. The owner approved promotion of verified publishing and playback changes from develop to main for 0.3.0.
 - Support multiple PDF editions with individual page counts, ordered audio tracks, optional cover and a reusable versioned book description. Read page counts/durations from supplied files. Keep ordinary untimed uploads in manual-PDF mode.
 - Only an authenticated admin may prepare, upload, verify or publish. Drafts stay hidden; every file must match its declared digest/type/size before atomic publication. Credentials remain server-only; storage remains private and capacity bounded.
-- Show one Manifest bookshelf card with Kokoro Emma as the default when both linked narrations are loaded. Keep Piper selectable and use its matching passage when resuming newer saved Piper progress. Keep the available edition on the shelf if the other fails to load.
-- Readers/guests see published books across devices without a website rebuild. Preserve the packaged Manifest catalog and personal device imports; refresh/error handling must distinguish service failure from a valid empty catalog.
+- Readers and guests see published books across devices; distinguish service failure from an empty catalog.
 - Acceptance: security/negative paths, retries, publication isolation, fresh-reader catalog/audio/ranges/PDF editions, desktop/mobile visual verification, source checks, budget and hosted evidence.
 - Plan: docs/plans/REQ-019-shared-book-upload.md; format/workflow: docs/SHARED-BOOK-FORMAT.md.
 
-## [ ] REQ-018 — Publish the complete improved Kokoro recording on develop
-- The owner asked on 2026-10-28 to reinstate Manifest in Action on develop first. PR #7 closed unmerged. Release 0.3.0 promotes the existing Manifest catalog and shared publishing. Uploading the improved recording is a separate follow-up.
-- Add the whole improved Emma recording to the develop catalog after restoring the existing book.
-- Preserve all encoded source audio across continuous listening parts; retain the original Kokoro and Piper editions. Represent missing acoustic timings honestly and support manual PDF reading without resetting its page when parts change.
-- Stage a new immutable private catalog, validate every file digest/size/path, retain the prior version and switch current.json only after every object exists. Keep per-file uploads bounded at 24 MiB; aggregate catalog is bounded at 320 MiB.
-- Develop restores the catalog through its existing read-only build secret, with required-source failure and private visitor protection. Production preparation remains historical and deferred. Keep credentials and private content outside Git.
-- Acceptance: encoded-packet equality, full MP3 decoding, aggregate/per-file negative tests, production-secret isolation tests, desktop/mobile manual-PDF regression, fresh build hash restore and hosted full-book playback evidence.
-- Plan: docs/plans/REQ-018-improved-kokoro.md. First promotion completed in PR #5 at e272781f; upload and hosted acceptance remain pending.
+## [ ] REQ-018 — Retired book-specific work
+- Preserved on legacy/manifestation; excluded from develop.
 
 ## [x] REQ-017 — Preserve ebook location through playback and voice navigation
 - Playback chapter navigation, cross-chapter seeks and automatic advancement bring the ebook to the corresponding narration location, including after manual browsing. Ordinary same-chapter play/pause leaves detached reading intact.
@@ -39,12 +32,8 @@ Accepted scope: Next.js website and Expo React Native app, based on Agent Projec
 - Preserve saved reading places, view/follow preferences, independent voice annotations and account/guest boundaries. Verify desktop/mobile regressions and develop-only delivery.
 - Plan: docs/plans/REQ-017-reader-narration-position.md. Completed on develop source ef3878f6:51 tests,80 browser passes/4 private skips, web/mobile exports and CI40183409963. Live-browser verification remains behind Netlify team sign-in.
 
-## [ ] REQ-016 — Three complete local narrations
-- Create full Qwen3-TTS, Chatterbox and Piper recordings of the supplied book. Prefer British female narration; use an available voice if necessary. Preserve the existing Kokoro recording and Google zero-spend block.
-- Follow the book's narrative spine from introduction through epilogue, retaining all narrative words and excluding cover/contents/reference material from normal listening as previously requested.
-- Use resumable, integrity-checked sections with stable synthetic narrator references, conservative CPU/memory scheduling and durable private checkpoints. No private book text/audio in Git or small sample clips on the website.
-- Verify source coverage, initial acoustic transcription, all chunk hashes and complete output decoding; deliver three full audio files privately. Owner follow-up authorizes adding complete Piper to the existing develop website, with separate narration positions and timings. Record timing/quality limits and do not represent old Kokoro word cues as timings for new narration.
-- Plan: docs/plans/REQ-016-full-local-narrations.md. Piper is complete and privately saved; website publication in progress. Qwen/Chatterbox are incomplete, with saved checkpoints; compute became unavailable.
+## [ ] REQ-016 — Retired book-specific work
+- Preserved on legacy/manifestation; excluded from develop.
 
 ## [x] REQ-015 — Free voice auditions delivered only to the owner
 - Generate the same original short English passage locally with Qwen3-TTS, Chatterbox and Piper; keep the existing Kokoro recording unchanged. No paid service, Google requests, private book text or human voice cloning.
@@ -67,14 +56,8 @@ Accepted scope: Next.js website and Expo React Native app, based on Agent Projec
 - Polish the existing paper/olive reader and player, verify narrow mobile/desktop, fullscreen/fallback/exit, skip boundaries, themes, accessibility, real book coverage and develop deployment. Google remains paused under the owner's $0 policy; main stays unchanged.
 - Plan: docs/plans/REQ-013-reader-controls-text.md. Verified develop source68c7d253, ready deploy6add25a2;45 contracts/types,64 fixture browser checks,2 actual-book cases, web/native exports and5 CI suites pass. Five verified word joins and one minimal reading-only grammar repair preserve original text/cues; no definite omitted clause was identified. Evidence: docs/REQ-013-VERIFICATION.md.
 
-## [ ] REQ-012 — Manifest library and word-following narration
-- Restore Manifest in Action from the supplied 237-page PDF/EPUB editions and complete 19-chapter audiobook, with a reliable private build asset source outside public Git.
-- Provide the Kindle-style reading/PDF experience with real optional word timestamps, active-word audio following and preserved notes/selection/reading anchors across web/native.
-- Fix catalog loading/cache failures and correctly distinguish valid empty, offline fallback and failed loads.
-- Prepare British female Neural2 with SSML word timepoints and resumable generation. Owner update 2026-10-24: maximum approved Google spend is $0; disable Google network requests until a later explicit owner instruction. Existing Emma playback remains available.
-- Remember each account’s selected packaged PDF edition across chapter changes and reloads; reject saved addresses outside the book’s current edition list. Guest preferences remain memory-only.
-- Verify actual-book text/audio/page coverage, desktop/mobile runtime/screenshots, worker/private-storage negative paths, independent review, exports/budget and develop-only deployment.
-- Plan: docs/plans/REQ-012-manifest-library.md. Restored 19-chapter/237-page assets and verified private source; real word following and cache fixes implemented. Remains open for live Google synthesis and protected hosted/native acceptance.
+## [ ] REQ-012 — Retired book-specific work
+- Preserved on legacy/manifestation; excluded from develop.
 
 ## [ ] REQ-011 — Guest reading and reliable account creation
 - Guests can read/listen without an account. They cannot save bookmarks, notes, highlights, reading places or offline copies; guest state cannot expose or become another account's data.
@@ -84,12 +67,8 @@ Accepted scope: Next.js website and Expo React Native app, based on Agent Projec
 - Acceptance: independent security review, positive/negative API/database tests, desktop/mobile rendered flows and inspected screenshots, account isolation, web/native types and exports, current develop deployment and hosted checks.
 - Plan: docs/plans/REQ-011-guest-accounts.md.
 
-## [x] REQ-001 — Complete Manifest read-along
-- All 19 narration chapters and all PDF pages are available from beginning to end.
-- Timed passages highlight as audio plays. Original PDF follows passage page cues.
-- Play/pause, seek, chapters, speed and sleep timer work; recorded British female voice is retained.
-- No transcript, PDF or book audio is committed to the public GitHub source repository.
-- Acceptance: unit tests on timing boundaries and browser tests using the actual book, including chapter changes and reload.
+## [x] REQ-001 — Original read-along
+- Historical book-specific acceptance is preserved on legacy/manifestation.
 
 ## [x] REQ-002 — A polished accessible reading room
 - Responsive library and reader, warm paper/olive design, readable editorial typography, keyboard controls, usable mobile touch targets.
@@ -107,7 +86,6 @@ Accepted scope: Next.js website and Expo React Native app, based on Agent Projec
 - Android/iOS bundles are verified. Native signing/store publication requires the owner's build-service credentials and is not represented as verified without a build.
 - Starter's branch, continuity, project memory and CI conventions are adapted and checked.
 
-Evidence for REQ-001–003: 4 core tests; 12 desktop/mobile browser checks; actual Manifest first/last chapter audio/PDF checks; independent review. See docs/PAGECHIME-VERIFICATION.md. Native sleep timer is foreground-only and device testing remains separate.
 
 ## [ ] REQ-005 — Recheck Expo CLI advisory before native signing/OTA delivery
 - Track GHSA-86w9-cpqp-85rv in node-forge 1.4.0 via Expo CLI; upstream has no patched release as of 2026-10-23.
@@ -147,11 +125,9 @@ REQ-006/007 implementation is in PR #3. Custom Me+ schema/API are live and teste
 - Offer readable serif/sans typography, text size, line spacing, page width, paper/sepia/night surfaces, focus mode and reduced-motion transitions.
 - Follow narrated passages; manual page turns pause following without losing audio position. Resume following explicitly.
 - Readers can select a quotation, highlight it or attach a note. Notes/highlights and reading place stay account-specific and sync through the existing API.
-- Web and Expo share pagination/anchor semantics; preserve the full Manifest text and existing audio, imports, accounts, notes and bookmarks.
 - Acceptance: meaningful pagination/anchor tests, desktop/mobile browser reading/selection/appearance/persistence tests, accessibility and inspected runtime screenshots, web/native exports and performance checks. Native device/signing limitations remain explicit.
 - Plan: docs/plans/REQ-009-ebook-reading.md. Continue single Netlify project ID73688a4b-90ab-4eac-be6d-ef305f33ebc3, now named pagechime by the owner; dev remains integration and prod stays paused.
 
-REQ-009 evidence: PR #4;20 unit/contracts,36 browser cases (22 existing and14 new), both full-content native exports, Next/types,93 starter checks,556/900KiB budget and independent review. Full Manifest is lossless across four reading layouts; real opening/ending screenshots were inspected on desktop/mobile. See docs/PAGECHIME-VERIFICATION.md for native/hosting limits. Netlify deployment and positive hosted account/media checks remain REQ-004/006/007.
 
 ## [x] REQ-010 — Develop-only workflow and branch deploy
 - Create develop from the latest verified reader source and keep implementation on it.

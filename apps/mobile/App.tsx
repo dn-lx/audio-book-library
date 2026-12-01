@@ -658,7 +658,7 @@ function PagechimeApp() {
                         {b.author.toUpperCase()}
                       </Text>
                       <Text style={s.coverTitle}>
-                        {b.id === "manifest" ? "MANIFEST\nIN ACTION" : b.title}
+                        {b.title}
                       </Text>
                       <View style={s.coverLine} />
                       <Text style={s.coverSubtitle}>
@@ -1263,35 +1263,7 @@ function PagechimeApp() {
               </View>
             )}
             {sheet === "voices" && (
-              <View style={{ gap: 16, paddingBottom: 20 }}>
-                <Text style={s.description}>
-                  British English. A woman’s voice. Your own pace.
-                </Text>
-                <View style={[s.chapterRow, s.chapterSelected]}>
-                  <Feather name="headphones" size={23} color={colors.accent} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.chapterText}>Kokoro · Emma</Text>
-                    <Text style={s.small}>Selected · ready to listen</Text>
-                  </View>
-                  <Feather name="check" size={20} color={colors.accent} />
-                </View>
-                <View
-                  style={s.chapterRow}
-                  accessibilityLabel="Google Neural2, not enabled"
-                >
-                  <Feather name="headphones" size={23} color={colors.muted} />
-                  <View>
-                    <Text style={s.chapterText}>Google Neural2</Text>
-                    <Text style={s.small}>
-                      British English · female · not enabled
-                    </Text>
-                  </View>
-                </View>
-                <Text style={s.description}>
-                  Emma’s narration is ready to play. Google narration can be
-                  added as a prepared recording.
-                </Text>
-              </View>
+              <Text style={s.description}>{entry?.book.voice || "This book uses its supplied audio."}</Text>
             )}
             {sheet === "rate" && (
               <View style={s.rates}>

@@ -114,15 +114,7 @@ function Cover({ book, small = false }: { book: Book; small?: boolean }) {
       <div className="cover-spine" />
       <span className="cover-eyebrow">{book.author.toUpperCase()}</span>
       <div className="cover-name">
-        {book.id === "manifest" ? (
-          <>
-            MANIFEST
-            <br />
-            <span>IN ACTION</span>
-          </>
-        ) : (
-          book.title
-        )}
+        {book.title}
       </div>
       <div className="cover-rule" />
       <span className="cover-subtitle">
@@ -199,23 +191,8 @@ export default function ReaderApp() {
   }, []);
   const p = usePlayback(notify, storage);
   const fullscreen = useReaderFullscreen();
-  // Keep both narrations available, with one shelf card for the default voice.
-  const shelfBooks = books.filter(
-    (book) =>
-      book.narration !== "piper" ||
-      !books.some((source) => isPiperEdition(book, source)),
-  );
+  const shelfBooks = books;
   const currentBook = p.book;
-  const narrationSource =
-    currentBook &&
-    (books.find(
-      (book) => book.id === (currentBook.sourceBookId ?? currentBook.id),
-    ) ?? currentBook);
-  const catalogPiper =
-    narrationSource?.narration === "kokoro"
-      ? books.find((book) => isPiperEdition(book, narrationSource))
-      : undefined;
-  const piperAvailable = catalogPiper || narrationSource?.preparedNarrations?.piper;
   const readingLocation = useRef<ReadingLocation | null>(null);
   const reportReadingPosition = useCallback((location: ReadingLocation) => {
     readingLocation.current = location;
@@ -384,34 +361,9 @@ export default function ReaderApp() {
     setReading(false);
     setDrawer(false);
   }
-  function open(
-    book: Book,
-    autoplay = false,
-    resume?: { book: Book; progress: Progress },
-  ) {
+  function open(book: Book, autoplay = false) {
     showReader();
-    const position =
-      resume &&
-      narrationPosition(
-        resume.book,
-        resume.progress.chapter,
-        resume.progress.time,
-        book,
-        resume.progress.reading,
-      );
-    if (resume && position?.matched) {
-      const view = readSaved<"text" | "pdf">("view." + resume.book.id, "text");
-      const follow = readSaved("follow." + resume.book.id, false);
-      writeSaved("view." + book.id, view);
-      p.load(position.chapter, position.time, autoplay, book, {
-        anchor: position.reading,
-        follow,
-        preserve: true,
-      });
-      if (view === "pdf" && !follow) p.setPage(resume.progress.page);
-    } else {
-      p.open(book, autoplay);
-    }
+    p.open(book, autoplay);
     setTab("chapters");
   }
   const addMark = useCallback(
@@ -466,73 +418,6 @@ export default function ReaderApp() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [reading, p.book, p.toggle, p.skip, addMark]);
-  async function chooseNarration(kind: "kokoro" | "google" | "piper" | "qwen") {
-    if (!currentBook) return;
-    if (currentBook.narration === kind) {
-      setModal("");
-      return;
-    }
-    const base = narrationSource;
-    if (!base) return;
-    try {
-      let next: Book;
-      if (kind === "kokoro") {
-        if (base.narration !== "kokoro") return;
-        next = base;
-      } else if (kind === "piper" && catalogPiper) {
-        next = catalogPiper;
-      } else {
-        const address =
-          kind === "google"
-            ? base.alternateNarration
-            : base.preparedNarrations?.[kind];
-        if (!address) return;
-        const url = new URL(address, location.href);
-        if (
-          url.origin !== location.origin ||
-          !url.pathname.startsWith("/books/")
-        )
-          throw Error();
-        const response = await fetch(url, { cache: "no-store" });
-        if (!response.ok) throw Error();
-        next = validateBook(await response.json());
-        if (
-          next.narration !== kind ||
-          (kind === "piper" || kind === "qwen"
-            ? next.id !== `${base.id}-${kind}` || next.sourceBookId !== base.id
-            : next.id !== base.id)
-        )
-          throw Error();
-      }
-      const visible =
-        readingLocation.current?.bookId === currentBook.id
-          ? readingLocation.current
-          : null;
-      const position = narrationPosition(
-        currentBook,
-        p.chapter,
-        p.time,
-        next,
-        visible?.anchor,
-      );
-      if (!position.matched) {
-        notify(
-          "This passage is not available in that narration. Your reading place was kept.",
-        );
-        return;
-      }
-      if (visible) writeSaved("view." + next.id, visible.mode);
-      p.load(position.chapter, position.time, p.playing, next, {
-        anchor: position.reading,
-        follow: visible?.follow ?? true,
-        preserve: true,
-      });
-      setReaderKey((k) => k + 1);
-      setModal("");
-    } catch {
-      notify("This narration could not open. Please try again.");
-    }
-  }
   async function offline(b: Book) {
     if (isGuest) {
       openModal("join");
@@ -829,92 +714,7 @@ export default function ReaderApp() {
     </>
   );
   const voiceChoices = modal === "voices" && (
-    <>
-      <p className="muted voice-intro">
-        {currentBook?.voice || "This book uses its supplied audio."}
-      </p>
-      <div className="voice-choices">
-        <button
-          className="voice-choice"
-          onClick={() => void chooseNarration("kokoro")}
-          disabled={narrationSource?.narration !== "kokoro"}
-          aria-pressed={currentBook?.narration === "kokoro"}
-        >
-          <Headphones size={23} />
-          <div>
-            <strong>Kokoro · Emma</strong>
-            <p>Warm, gently paced narration</p>
-            <span>
-              {currentBook?.narration === "kokoro"
-                ? "Selected · default narration"
-                : narrationSource?.narration === "kokoro"
-                  ? "Default narration"
-                  : "Not enabled"}
-            </span>
-          </div>
-          {currentBook?.narration === "kokoro" && <Check size={20} />}
-        </button>
-        <button
-          className="voice-choice"
-          disabled={!piperAvailable && currentBook?.narration !== "piper"}
-          aria-pressed={currentBook?.narration === "piper"}
-          onClick={() => void chooseNarration("piper")}
-        >
-          <Headphones size={23} />
-          <div>
-            <strong>Piper · Cori</strong>
-            <p>British English · female</p>
-            <span>
-              {currentBook?.narration === "piper"
-                ? "Selected · ready to listen"
-                : piperAvailable
-                  ? "Choose this narration"
-                  : "Not enabled"}
-            </span>
-          </div>
-          {currentBook?.narration === "piper" && <Check size={20} />}
-        </button>
-        <button
-          className="voice-choice"
-          disabled={!narrationSource?.preparedNarrations?.qwen && currentBook?.narration !== "qwen"}
-          aria-pressed={currentBook?.narration === "qwen"}
-          onClick={() => void chooseNarration("qwen")}
-        >
-          <Headphones size={23} />
-          <div>
-            <strong>Qwen3</strong>
-            <p>English · female narration</p>
-            <span>{currentBook?.narration === "qwen" ? "Selected · ready to listen" : narrationSource?.preparedNarrations?.qwen ? "Choose this narration" : "Not enabled"}</span>
-          </div>
-          {currentBook?.narration === "qwen" && <Check size={20} />}
-        </button>
-        <button
-          className="voice-choice"
-          disabled={
-            !narrationSource?.alternateNarration &&
-            currentBook?.narration !== "google"
-          }
-          aria-pressed={currentBook?.narration === "google"}
-          onClick={() => void chooseNarration("google")}
-        >
-          <Headphones size={23} />
-          <div>
-            <strong>Google Neural2</strong>
-            <p>British English · female</p>
-            <span>
-              {currentBook?.narration === "google"
-                ? "Selected · ready to listen"
-                : narrationSource?.alternateNarration
-                  ? "Choose this narration"
-                  : "Not enabled"}
-            </span>
-          </div>
-        </button>
-      </div>
-      <p className="muted voice-intro">
-        Switching voices resumes at the nearest matching passage.
-      </p>
-    </>
+    <p className="muted voice-intro">{currentBook?.voice || "This book uses its supplied audio."}</p>
   );
   const libraryMenu = (
     <button
@@ -1303,21 +1103,8 @@ export default function ReaderApp() {
                         "progress." + b.id,
                         null,
                       );
-                      const piper =
-                        b.narration === "kokoro"
-                          ? books.find((book) => isPiperEdition(book, b))
-                          : undefined;
-                      const piperProgress =
-                        piper &&
-                        readSaved<Progress | null>("progress." + piper.id, null);
-                      const resume =
-                        piper &&
-                        piperProgress &&
-                        (!saved || piperProgress.updated > saved.updated)
-                          ? { book: piper, progress: piperProgress }
-                          : undefined;
-                      const progress = resume?.progress ?? saved;
-                      const progressBook = resume?.book ?? b;
+                      const progress = saved;
+                      const progressBook = b;
                       const percent =
                         progress && progressBook.duration
                           ? clamp(
@@ -1342,7 +1129,7 @@ export default function ReaderApp() {
                         >
                           <div
                             className="cover-stage"
-                            onClick={() => open(b, false, resume)}
+                            onClick={() => open(b, false)}
                           >
                             <div className="cover-shadow" />
                             <motion.div
@@ -1394,7 +1181,7 @@ export default function ReaderApp() {
                             <div className="book-actions">
                               <button
                                 className="primary-button"
-                                onClick={() => open(b, false, resume)}
+                                onClick={() => open(b, false)}
                               >
                                 {progress ? "Continue reading" : "Open book"}
                                 <ArrowRight size={18} />
@@ -1402,7 +1189,7 @@ export default function ReaderApp() {
                               <button
                                 className="round-play"
                                 aria-label={`Listen to ${b.title}`}
-                                onClick={() => open(b, true, resume)}
+                                onClick={() => open(b, true)}
                               >
                                 <Play weight="fill" />
                               </button>

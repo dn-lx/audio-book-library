@@ -76,7 +76,7 @@ test("catalog uses fresh network data and a failed cache write cannot hide a suc
       putFails,
       network: async () =>
         Response.json({
-          books: [{ url: "/books/manifest/book.json" }],
+          books: [{ url: "/books/example/book.json" }],
           revision: "new",
         }),
     });

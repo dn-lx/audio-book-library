@@ -11,7 +11,7 @@ import { createHash, randomUUID } from "node:crypto";
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const safePath = (path) =>
   path === "library.json" ||
-  (/^books\/manifest\/(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+$/.test(path) &&
+  (/^books\/[A-Za-z0-9_-]+\/(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+$/.test(path) &&
     !path.split("/").some((p) => p === "." || p === ".."));
 export async function fetchPrivateLibrary(
   root,
@@ -27,8 +27,7 @@ export async function fetchPrivateLibrary(
   const token = env[keyName];
   if (!endpoint || !token) {
     if (
-      env.PAGECHIME_LIBRARY_REQUIRED === "1" ||
-      (env.CONTEXT === "branch-deploy" && env.BRANCH === "develop")
+      env.PAGECHIME_LIBRARY_REQUIRED === "1"
     ) {
       const missing = [
         !endpoint && "PAGECHIME_LIBRARY_URL",
@@ -73,7 +72,6 @@ export async function fetchPrivateLibrary(
     hash(JSON.stringify(canonical)) !== manifest.version ||
     new Set(canonical.map((f) => f.path)).size !== canonical.length ||
     !canonical.some((f) => f.path === "library.json") ||
-    !canonical.some((f) => f.path === "books/manifest/book.json") ||
     canonical.reduce((s, f) => s + f.size, 0) > 320 * 1024 * 1024
   )
     throw Error("Library manifest integrity check failed.");
