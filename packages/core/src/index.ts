@@ -183,12 +183,13 @@ export function validateTimedBook(
     const file = String(chapter.file || chapter.audio || "")
       .split("/")
       .pop()!;
-    if (!audioNames.includes(file))
+    const textOnly = !file && Array.isArray(chapter.segments) && chapter.segments.length > 0;
+    if (!textOnly && !audioNames.includes(file))
       throw new Error(
         `Choose the audio file “${file || `chapter ${i + 1}`}” too.`,
       );
     const duration = Number(chapter.duration);
-    if (!(duration > 0) || !Number.isFinite(duration))
+    if (!Number.isFinite(duration) || (textOnly ? duration < 0 : duration <= 0))
       throw new Error("Each timed chapter needs a positive duration.");
     if (chapter.segments !== undefined && !Array.isArray(chapter.segments))
       throw Error("Chapter passages must be a list.");
@@ -203,7 +204,7 @@ export function validateTimedBook(
         !Number.isFinite(end) ||
         start < 0 ||
         start < previous ||
-        end <= start ||
+        (textOnly ? end < start : end <= start) ||
         end > duration + 0.2 ||
         !Number.isInteger(page) ||
         page < 1 ||
@@ -302,8 +303,7 @@ export function validateBook(value: unknown): Book {
     typeof b.id !== "string" ||
     !/^[a-zA-Z0-9_-]+$/.test(b.id) ||
     typeof b.author !== "string" ||
-    typeof b.pdf !== "string" ||
-    !b.pdf ||
+    (b.pdf !== undefined && typeof b.pdf !== "string") ||
     typeof b.title !== "string" ||
     !Array.isArray(b.chapters) ||
     !b.chapters.length ||
@@ -313,7 +313,7 @@ export function validateBook(value: unknown): Book {
       (c) =>
         !c ||
         typeof c.audio !== "string" ||
-        !c.audio ||
+        (!c.audio && (!Array.isArray(c.segments) || !c.segments.length)) ||
         (c.file !== undefined && typeof c.file !== "string") ||
         (c.firstPage !== undefined &&
           (!Number.isInteger(c.firstPage) ||
@@ -322,6 +322,8 @@ export function validateBook(value: unknown): Book {
     )
   )
     throw new Error("This book file is incomplete.");
+  if (!b.pdf && b.chapters.some((c) => !Array.isArray(c.segments) || !c.segments.length))
+    throw Error("A book without a PDF needs text in every chapter.");
   if (b.sourceBookId !== undefined &&
       (typeof b.sourceBookId !== "string" || !/^[A-Za-z0-9_-]+$/.test(b.sourceBookId)))
     throw Error("A narration has an invalid source book.");
@@ -378,6 +380,7 @@ export function validateBook(value: unknown): Book {
   }));
   return {
     ...b,
+    pdf: b.pdf || "",
     chapters,
     duration: chapters.reduce((n, c) => n + c.duration, 0),
   };

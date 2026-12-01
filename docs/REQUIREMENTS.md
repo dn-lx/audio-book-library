@@ -2,6 +2,10 @@
 
 Accepted scope: Next.js website and Expo React Native app, based on Agent Project Starter. Updated 2026-10-28.
 
+## [ ] REQ-023 ? Import text and Colab books
+- Import text, GitHub Markdown, Colab ZIP bundles, or PDF/audio through a three-step wizard; support text-only reading and synchronized bundle audio.
+- Verify storage, validation, browser import and reader behavior on desktop and mobile, build and budget. Local implementation and unit tests are present; rendered and build verification remain pending.
+
 ## [ ] REQ-022 ? Normalize multi-source book text
 - Provide the versioned source contract and Markdown parsing in shared core, plus CLI ingestion for GitHub, PDF, photos, EPUB, web and text with optional OCR and voice preferences.
 - Verify source normalization and malformed inputs, CLI output, and representative inputs for each format, including missing OCR dependencies. TypeScript and Python ingestion tests and workspace typechecking pass; broader format and OCR verification remains pending.

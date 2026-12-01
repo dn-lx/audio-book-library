@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a three-step book import for text, GitHub, Colab bundles and PDF/audio, including text-only reading.
+
 - Added a resumable Colab narration and word-alignment preparation pipeline.
 
 - Added normalized book-source ingestion for Markdown, GitHub, PDF, photos, EPUB, web pages and text, with optional OCR and voice preferences.

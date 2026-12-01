@@ -172,7 +172,7 @@ export default function BookReader({
       "view." + book.id,
       chapter.segments.length ? "text" : "pdf",
     );
-    return saved === "pdf" || !chapter.segments.length ? "pdf" : "text";
+    return book.pdf && (saved === "pdf" || !chapter.segments.length) ? "pdf" : "text";
   });
   const [pdfEdition, setPdfEdition] = useState(() => {
     const saved = readSaved<unknown>("pdf.edition." + book.id, null);
@@ -256,7 +256,7 @@ export default function BookReader({
   ]);
   const trackingTime = p.loading || !p.playing ? p.time : p.clock();
   const trackingIndex = segmentAt(audioChapter.segments, trackingTime);
-  const activeIndex = readingChapter === p.chapter ? trackingIndex : -1;
+  const activeIndex = audioChapter.audio && readingChapter === p.chapter ? trackingIndex : -1;
   const spoken = audioChapter.segments[trackingIndex];
   const currentWord =
     readingChapter === p.chapter ? activeWord(spoken, trackingTime) : null;
@@ -579,7 +579,7 @@ export default function BookReader({
             <BookOpen size={16} />
             Reading
           </button>
-          <button
+          {book.pdf && <button
             aria-pressed={mode === "pdf"}
             aria-label="Original PDF"
             className={mode === "pdf" ? "active" : ""}
@@ -587,9 +587,9 @@ export default function BookReader({
           >
             <FilePdf size={16} />
             {libraryMenu ? "PDF" : "Original PDF"}
-          </button>
+          </button>}
         </div>
-        {mode === "pdf" && book.editions?.some((e) => e.kind === "pdf") && (
+        {book.pdf && mode === "pdf" && book.editions?.some((e) => e.kind === "pdf") && (
           <label className="edition-choice">
             Edition
             <select
@@ -611,7 +611,7 @@ export default function BookReader({
           </label>
         )}
         <div className="ebook-tool-actions">
-          <button
+          {(book.alternateNarration || Object.keys(book.preparedNarrations || {}).length > 0) && <button
             className="voice-menu-button"
             aria-label="Choose narration voice"
             aria-haspopup="dialog"
@@ -620,7 +620,7 @@ export default function BookReader({
           >
             <Waveform size={16} />
             <span>Voice</span>
-          </button>
+          </button>}
           {voiceChoices && (
             <Modal
               title="A voice to read with"
@@ -830,7 +830,7 @@ export default function BookReader({
                   className={`passage ebook-passage ${f.heading ? "passage-heading" : ""} ${spoken ? "spoken" : ""}`}
                   aria-current={spoken ? "true" : undefined}
                 >
-                  <button
+                  {chapter.audio && <button
                     className="passage-listen"
                     aria-label={`Listen from: ${f.text.slice(0, 95)}`}
                     title="Listen from here"
@@ -844,7 +844,7 @@ export default function BookReader({
                     }}
                   >
                     <Play size={13} weight="fill" />
-                  </button>
+                  </button>}
                   {group.map((f) => (
                     <span
                       key={`${f.segment}-${f.start}`}
@@ -997,7 +997,7 @@ export default function BookReader({
       </nav>
       {!focus && mode === "text" && (
         <div className="ebook-resume-slot">
-          {!follow && (
+          {!follow && audioChapter.audio && (
             <button className="ebook-resume" onClick={() => setFollow(true)}>
               <Headphones size={16} />
               Return to the narrator

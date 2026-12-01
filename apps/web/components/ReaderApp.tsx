@@ -43,7 +43,6 @@ import {
   UploadSimple,
   X,
   ArrowsOut,
-  FilePdf,
   ArrowCounterClockwise,
   ArrowClockwise,
   DeviceMobile,
@@ -52,7 +51,6 @@ import {
 import {
   type Book,
   type Bookmark,
-  type Chapter,
   type Progress,
   clamp,
   formatTime,
@@ -61,18 +59,17 @@ import {
   segmentAt,
   narrationPosition,
   validateBook,
-  validateTimedBook,
 } from "@pagechime/core";
-import { materialize, type StoredBook } from "../lib/storage";
+import { materialize } from "../lib/storage";
 import { useAccount } from "../lib/account";
 import { type ReaderNote } from "@pagechime/core";
 import AccountPanel from "./AccountPanel";
+import AddBookWizard from "./AddBookWizard";
 import Modal from "./Modal";
 import SharedBookUpload from "./SharedBookUpload";
 import { sharedCatalog } from "../lib/shared-library";
 import { usePlayback, type Playback } from "../lib/playback";
 import { useReaderFullscreen } from "../lib/reader-fullscreen";
-import { pdfLibrary } from "../lib/pdf";
 import Reader, {
   type AnnotationDraft,
   type ReadingLocation,
@@ -1273,12 +1270,13 @@ export default function ReaderApp() {
           )}
         </AnimatePresence>
         {modal === "import" && !isGuest && (
-          <ImportModal
+          <AddBookWizard
             onClose={() => setModal("")}
-            onAdded={(b) => {
-              objects.current.push(b.pdf, ...b.chapters.map((c) => c.audio));
+            onImported={(b) => {
+              objects.current.push(b.pdf, ...(b.cover ? [b.cover] : []), ...b.chapters.map((c) => c.audio));
               setBooks((x) => [...x, b]);
               setModal("");
+              open(b);
               notify("Your book is on the shelf.");
             }}
           />
@@ -1616,218 +1614,6 @@ function SearchModal({
           <p className="quiet-note">No passages found. Try a different word.</p>
         )}
       </div>
-    </Modal>
-  );
-}
-async function audioDuration(file: File) {
-  const url = URL.createObjectURL(file);
-  try {
-    return await new Promise<number>((resolve, reject) => {
-      const a = new Audio();
-      a.preload = "metadata";
-      const timer = setTimeout(() => {
-        a.src = "";
-        reject(
-          new Error(
-            `Could not read “${file.name}”. Choose a supported audio file.`,
-          ),
-        );
-      }, 12000);
-      a.onloadedmetadata = () => {
-        clearTimeout(timer);
-        const n = a.duration;
-        a.src = "";
-        Number.isFinite(n) && n > 0
-          ? resolve(n)
-          : reject(new Error("The audio duration could not be read."));
-      };
-      a.onerror = () => {
-        clearTimeout(timer);
-        a.src = "";
-        reject(new Error(`“${file.name}” is not a supported audio file.`));
-      };
-      a.src = url;
-    });
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-function ImportModal({
-  onClose,
-  onAdded,
-}: {
-  onClose: () => void;
-  onAdded: (b: Book) => void;
-}) {
-  const {
-    storage: { readSaved, writeSaved, putLocalBook },
-  } = useAccount();
-  const [title, setTitle] = useState(""),
-    [author, setAuthor] = useState(""),
-    [pdf, setPdf] = useState<File | null>(null),
-    [audio, setAudio] = useState<File[]>([]),
-    [timing, setTiming] = useState<File | null>(null),
-    [busy, setBusy] = useState(""),
-    [error, setError] = useState("");
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setError("");
-    if (!pdf || !audio.length) {
-      setError("Choose a PDF and at least one audio file.");
-      return;
-    }
-    try {
-      setBusy("Opening your PDF…");
-      const lib = await pdfLibrary(),
-        doc = await lib.getDocument({
-          data: new Uint8Array(await pdf.arrayBuffer()),
-          isEvalSupported: false,
-        }).promise;
-      const count = doc.numPages;
-      await doc.destroy();
-      const files = [...audio].sort((a, b) =>
-        a.name.localeCompare(b.name, undefined, { numeric: true }),
-      );
-      let chapters: Chapter[] = [];
-      if (timing) {
-        if (timing.size > 3 * 1024 * 1024)
-          throw new Error("Choose a timing JSON file smaller than 3 MB.");
-        chapters = validateTimedBook(
-          JSON.parse(await timing.text()),
-          files.map((f) => f.name),
-          count,
-        );
-      } else {
-        for (let i = 0; i < files.length; i++) {
-          setBusy(`Reading audio ${i + 1} of ${files.length}…`);
-          chapters.push({
-            title:
-              files.length === 1
-                ? "Full audiobook"
-                : files[i].name.replace(/\.[^.]+$/, "").replace(/[_-]/g, " "),
-            file: files[i].name,
-            audio: files[i].name,
-            duration: await audioDuration(files[i]),
-            segments: [],
-          });
-        }
-      }
-      const ordered = chapters.map(
-        (c) => files.find((f) => f.name === c.file)!,
-      );
-      const book: Book = {
-        id: "local-" + crypto.randomUUID(),
-        title:
-          title.trim() || pdf.name.replace(/\.pdf$/i, "").replace(/[_-]/g, " "),
-        author: author.trim() || "Personal library",
-        pageCount: count,
-        pdf: "",
-        chapters,
-        duration: chapters.reduce((n, c) => n + c.duration, 0),
-        local: true,
-        voice: "Your audio · your pace",
-      };
-      setBusy("Saving your book…");
-      const record: StoredBook = {
-        book,
-        pdf,
-        audio: ordered.map((f) => ({ name: f.name, blob: f })),
-      };
-      await putLocalBook(record);
-      onAdded(materialize(record));
-    } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : "The book could not be saved. Check your files and device storage.",
-      );
-    } finally {
-      setBusy("");
-    }
-  }
-  return (
-    <Modal
-      title="Make room for another book"
-      onClose={busy ? () => {} : onClose}
-    >
-      <form className="import-form" onSubmit={submit}>
-        <p className="muted">
-          Bring a PDF and its narration. Your files stay on this device.
-        </p>
-        <div className="form-columns">
-          <label>
-            Book title
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Taken from the PDF name if left empty"
-            />
-          </label>
-          <label>
-            Author
-            <input
-              value={author}
-              onChange={(e) => setAuthor(e.target.value)}
-              placeholder="Optional"
-            />
-          </label>
-        </div>
-        <label className="file-picker">
-          <FilePdf size={24} />
-          <span>
-            Book PDF<small>{pdf?.name || "Choose one PDF file"}</small>
-          </span>
-          <input
-            aria-label="Book PDF"
-            type="file"
-            accept="application/pdf,.pdf"
-            onChange={(e) => setPdf(e.target.files?.[0] || null)}
-          />
-        </label>
-        <label className="file-picker">
-          <Headphones size={24} />
-          <span>
-            Narration
-            <small>
-              {audio.length
-                ? `${audio.length} audio file${audio.length > 1 ? "s" : ""} selected`
-                : "One full audiobook or ordered chapter files"}
-            </small>
-          </span>
-          <input
-            aria-label="Narration audio files"
-            type="file"
-            accept="audio/*,.mp3,.m4a,.wav,.ogg"
-            multiple
-            onChange={(e) => setAudio(Array.from(e.target.files || []))}
-          />
-        </label>
-        <details>
-          <summary>Have a timed read-along file?</summary>
-          <p className="muted">
-            Optional JSON timings enable passage highlighting and automatic
-            pages. Without it, turn the PDF pages manually.
-          </p>
-          <label>
-            Timing JSON
-            <input
-              type="file"
-              accept="application/json,.json"
-              aria-label="Timing JSON"
-              onChange={(e) => setTiming(e.target.files?.[0] || null)}
-            />
-          </label>
-        </details>
-        {error && (
-          <p className="error-box" role="alert">
-            {error}
-          </p>
-        )}
-        <button className="primary-button" type="submit" disabled={!!busy}>
-          {busy || "Add to my bookshelf"}
-          {!busy && <Plus size={18} />}
-        </button>
-      </form>
     </Modal>
   );
 }

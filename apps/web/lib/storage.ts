@@ -2,7 +2,8 @@ import type { Book } from "@pagechime/core";
 // Legacy names are a persistence contract; retain account data across brand updates.
 export type StoredBook = {
   book: Book;
-  pdf: Blob;
+  pdf?: Blob | null;
+  cover?: Blob | null;
   audio: { name: string; blob: Blob }[];
 };
 const open = (account = "legacy") =>
@@ -96,10 +97,11 @@ export function materialize(record: StoredBook): Book {
   return {
     ...record.book,
     local: true,
-    pdf: URL.createObjectURL(record.pdf),
+    pdf: record.pdf ? URL.createObjectURL(record.pdf) : "",
+    cover: record.cover ? URL.createObjectURL(record.cover) : record.book.cover,
     chapters: record.book.chapters.map((c, i) => ({
       ...c,
-      audio: URL.createObjectURL(record.audio[i].blob),
+      audio: record.audio[i]?.blob ? URL.createObjectURL(record.audio[i].blob) : "",
     })),
   };
 }

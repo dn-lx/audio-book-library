@@ -41,14 +41,14 @@ export function usePlayback(
     time: number,
     navigation?: ReadingNavigation,
   ) => {
-    const segment = Math.max(0, segmentAt(b.chapters[chapter].segments, time));
+    const segment = b.chapters[chapter].audio ? Math.max(0, segmentAt(b.chapters[chapter].segments, time)) : 0;
     const requested = navigation ?? {
       anchor: {
         chapter,
         segment,
         offset: narrationOffset(b.chapters[chapter].segments[segment], time),
       },
-      follow: true,
+      follow: !!b.chapters[chapter].audio,
     };
     const next = b.timing === "audio-only"
       ? { ...requested, follow: false }
@@ -132,6 +132,13 @@ export function usePlayback(
       requestReading(b, i, t, reading);
       setFailed(false);
       const token = ++generation.current;
+      if (!ch.audio) {
+        a.removeAttribute("src");
+        a.load();
+        setLoading(false);
+        setPlaying(false);
+        return;
+      }
       setLoading(true);
       const ready = () => {
         if (token !== generation.current) return;
@@ -228,6 +235,7 @@ export function usePlayback(
   const toggle = useCallback(() => {
     const a = audio.current;
     if (!a || !current.current) return;
+    if (!current.current.chapters[ci.current].audio) { notify("This book has no narration yet."); return; }
     if (a.paused) {
       if (a.error) a.load();
       a.play().catch(() =>
