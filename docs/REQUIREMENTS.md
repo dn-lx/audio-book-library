@@ -2,6 +2,10 @@
 
 Accepted scope: Next.js website and Expo React Native app, based on Agent Project Starter. Updated 2026-10-28.
 
+## [ ] REQ-022 ? Normalize multi-source book text
+- Provide the versioned source contract and Markdown parsing in shared core, plus CLI ingestion for GitHub, PDF, photos, EPUB, web and text with optional OCR and voice preferences.
+- Verify source normalization and malformed inputs, CLI output, and representative inputs for each format, including missing OCR dependencies. TypeScript and Python ingestion tests and workspace typechecking pass; broader format and OCR verification remains pending.
+
 ## [x] REQ-021 — Use the desktop reading space
 - Let the text page grow into the available desktop window height while keeping a comfortable line width and accessible reading, edition and playback controls.
 - Keep all words through page turns and preserve reading anchors through window resizing. Short windows retain scrolling access to the footer.
