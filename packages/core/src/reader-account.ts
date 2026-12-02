@@ -39,7 +39,7 @@ export function readerClient(
   getToken: () => string | null = () => null,
   accountId?: string,
 ) {
-  return async <T = any>(
+  const request = async <T = any>(
     path: string,
     method = "GET",
     body?: unknown,
@@ -80,6 +80,10 @@ export function readerClient(
       );
     return b as T;
   };
+  return Object.assign(request, {
+    authConfig: () => request<{ supabaseUrl: string; supabaseAnonKey: string; googleEnabled: boolean }>("/auth/config"),
+    supabaseLogin: (accessToken: string) => request<ReaderSession>("/auth/supabase", "POST", { accessToken }),
+  });
 }
 export type SyncSnapshot = {
   pending: Record<

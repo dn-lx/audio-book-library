@@ -26,7 +26,7 @@ export async function proxyReader(
       .replace(/^\/api\/reader/, "")
       .replace(/^\/\.netlify\/functions\/reader/, "");
   if (
-    !/^\/(?:me|login|register|activate|logout|state|admin\/(?:accounts(?:\/[a-f0-9-]{36})?|invites))$/.test(
+    !/^\/(?:me|login|register|activate|logout|state|auth\/(?:config|supabase)|admin\/(?:accounts(?:\/[a-f0-9-]{36})?|invites))$/.test(
       route,
     )
   )
@@ -69,7 +69,7 @@ export async function proxyReader(
     });
     if (
       response.ok &&
-      (route === "/login" || route === "/activate" || route === "/register")
+      (route === "/login" || route === "/activate" || route === "/register" || route === "/auth/supabase")
     ) {
       if (!/^[a-f0-9]{64}$/.test(data.token))
         throw new Error("Invalid session");

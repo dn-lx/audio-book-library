@@ -322,8 +322,11 @@ export default function ReaderAccountGate({
       isGuest: true,
       storageId,
       requestAccount: () => void leave(),
-      api: (async () => {
+      api: Object.assign(async () => {
         throw new ReaderApiError("Sign in to save your reading.", 401);
+      }, {
+        authConfig: async () => { throw new ReaderApiError("Sign in to save your reading.", 401); },
+        supabaseLogin: async () => { throw new ReaderApiError("Sign in to save your reading.", 401); },
       }) as ReturnType<typeof readerClient>,
       read: async <T,>(key: string, fallback: T) =>
         (values.get(key) as T) ?? fallback,

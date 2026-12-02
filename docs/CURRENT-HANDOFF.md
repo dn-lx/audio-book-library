@@ -8,6 +8,8 @@ Colab narration pipeline added locally; unit tests exercise packaging and UTF-16
 
 REQ-023 implementation is uncommitted on develop. Text/Colab import, reader changes and targeted unit tests are present; typecheck and 13 targeted tests pass. Asset preparation fails with esbuild access denial; build, budget and rendered desktop/mobile verification remain pending. No external writes or deployment occurred.
 
+Supabase sign-in bridge (REQ-024) is uncommitted on develop. Typecheck and 19 API tests pass; build is blocked by esbuild ancestor-directory access denial. Verify rendered OAuth/email and legacy flows, independent security review, migration and clean build/budget before delivery. No database or external configuration was changed. Existing legacy accounts are not linked by email. See docs/plans/REQ-024-supabase-auth.md and SUPABASE-AUTH-OUTPUT.md.
+
 <!-- AGENT_TASK_STATE_START -->
-{"task_id":"text-colab-import","repository":"dn-lx/pagechime","base":"develop","branch":"develop","pr":null,"status":"testing","last_verified_sha":null,"next_step":"Resolve asset preparation access; run build, budget and rendered import/reader verification.","updated_at":"2026-12-01T00:00:00.000Z"}
+{"task_id":"supabase-auth-bridge","repository":"dn-lx/pagechime","base":"develop","branch":"develop","pr":null,"status":"testing","last_verified_sha":null,"next_step":"Resolve build access; independently review security and verify migration and rendered sign-in flows.","updated_at":"2026-12-02T00:00:00.000Z"}
 <!-- AGENT_TASK_STATE_END -->

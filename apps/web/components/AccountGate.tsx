@@ -21,6 +21,7 @@ import {
   createReaderStorage,
   type ReaderStorage,
 } from "../lib/storage";
+import { completeOAuthCallback, signInWithEmail, signUpWithEmail, startGoogleSignIn } from "../lib/supabase-auth";
 import { AccountContext } from "../lib/account";
 const api = readerClient("/api/reader");
 // Keep the original storage keys so a branding update preserves sessions and pending logout.
@@ -90,7 +91,10 @@ export default function AccountGate({ children }: { children: ReactNode }) {
     [busy, setBusy] = useState(false),
     [guest, setGuest] = useState(false),
     [register, setRegister] = useState(false),
-    [showPassword, setShowPassword] = useState(false);
+    [showPassword, setShowPassword] = useState(false),
+    [authEnabled, setAuthEnabled] = useState(false),
+    [legacy, setLegacy] = useState(false),
+    [notice, setNotice] = useState("");
   const activeId = useRef<string | null>(null),
     generation = useRef(0);
   const engine = useRef<ReaderSync | null>(null),
@@ -187,6 +191,10 @@ export default function AccountGate({ children }: { children: ReactNode }) {
     const initial = generation.current;
     (async () => {
       try {
+        const config = await api.authConfig().catch(() => null);
+        setAuthEnabled(!!config?.googleEnabled);
+        const callback = await completeOAuthCallback();
+        if (callback) { await enter(callback); return; }
         if (localStorage.getItem("leaf.reader.logged-out")) {
           await revoke();
         }
@@ -214,6 +222,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
           localStorage.removeItem(remembered);
           await workerScope(null).catch(() => {});
         }
+        if (!(e instanceof ReaderApiError && e.status === 401)) setError(e instanceof Error ? e.message : "Please try again.");
         setLoading(false);
       }
     })();
@@ -428,13 +437,14 @@ export default function AccountGate({ children }: { children: ReactNode }) {
               e.preventDefault();
               setError("");
               const data = new FormData(e.currentTarget);
-              const invalid = readerDetailsError(
+              const useLegacy = !authEnabled || legacy || !!invite;
+              const invalid = useLegacy ? readerDetailsError(
                 String(data.get("username") || ""),
                 String(data.get("password") || ""),
                 invite || register
                   ? String(data.get("displayName") || "")
                   : undefined,
-              );
+              ) : null;
               if (invalid) {
                 setError(invalid);
                 return;
@@ -444,6 +454,15 @@ export default function AccountGate({ children }: { children: ReactNode }) {
                 if (localStorage.getItem("leaf.reader.logged-out"))
                   await revoke();
                 const creating = !!invite || register;
+                if (!useLegacy) {
+                  const email = String(data.get("username") || ""), password = String(data.get("password") || "");
+                  if (register) {
+                    const result = await signUpWithEmail(email, password, String(data.get("displayName") || ""));
+                    if ("needsConfirmation" in result) { setNotice("Check your email to confirm your account, then sign in."); return; }
+                    await enter(result.session);
+                  } else await enter(await signInWithEmail(email, password));
+                  return;
+                }
                 const received = await api<ReaderSession>(
                   invite ? "/activate" : register ? "/register" : "/login",
                   "POST",
@@ -487,8 +506,9 @@ export default function AccountGate({ children }: { children: ReactNode }) {
               </label>
             )}
             <label>
-              Username or email
+              {authEnabled && !legacy && !invite ? "Email" : "Username or email"}
               <input
+                type={authEnabled && !legacy && !invite ? "email" : "text"}
                 name="username"
                 autoComplete="username"
                 autoCapitalize="none"
@@ -523,10 +543,10 @@ export default function AccountGate({ children }: { children: ReactNode }) {
             </div>
             {(invite || register) && (
               <p className="account-hint">
-                Use at least 12 characters for your password. An email address
-                is used only to sign in; email recovery is not available yet.
+                Use at least 12 characters for your password.
               </p>
             )}
+            {notice && <p role="status" className="account-hint">{notice}</p>}
             {error && (
               <p role="alert" className="account-error">
                 {error}
@@ -543,6 +563,10 @@ export default function AccountGate({ children }: { children: ReactNode }) {
           </form>
         )}
         <div className="account-options">
+          {authEnabled && !invite && <>
+            <button type="button" className="guest-button" disabled={busy} onClick={() => { setBusy(true); void startGoogleSignIn().catch(e => { setError(e instanceof Error ? e.message : "Please try again."); setBusy(false); }); }}>Continue with Google</button>
+            <button type="button" className="text-button" disabled={busy} onClick={() => { setLegacy(v => !v); setError(""); setNotice(""); }}>{legacy ? "Use email sign-in" : "Use legacy username sign-in"}</button>
+          </>}
           {!invite && !loading && (
             <button
               type="button"

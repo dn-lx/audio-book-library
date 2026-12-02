@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add Supabase email and Google sign-in alongside legacy reader accounts.
+
 - Added a three-step book import for text, GitHub, Colab bundles and PDF/audio, including text-only reading.
 
 - Added a resumable Colab narration and word-alignment preparation pipeline.

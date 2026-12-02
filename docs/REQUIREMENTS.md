@@ -2,6 +2,11 @@
 
 Accepted scope: Next.js website and Expo React Native app, based on Agent Project Starter. Updated 2026-10-28.
 
+## [ ] REQ-024 ? Supabase sign-in bridge
+- Support Supabase email/password and Google sign-in while retaining legacy reader sign-in and account-scoped storage.
+- Verify migration, token validation and revocation boundaries, account reuse, browser flows and desktop/mobile behavior; deploy only with owner authorization.
+- Local implementation and API tests are present; build, browser verification and independent security review remain pending. Existing legacy accounts are not automatically linked by email.
+
 ## [ ] REQ-023 ? Import text and Colab books
 - Import text, GitHub Markdown, Colab ZIP bundles, or PDF/audio through a three-step wizard; support text-only reading and synchronized bundle audio.
 - Verify storage, validation, browser import and reader behavior on desktop and mobile, build and budget. Local implementation and unit tests are present; rendered and build verification remain pending.

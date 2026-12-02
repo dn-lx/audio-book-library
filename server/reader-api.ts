@@ -2,7 +2,7 @@ import {
   normalizeReaderUsername,
   readerDetailsError,
 } from "../packages/core/src/account-details.ts";
-/** This module runs only on the server. No dependency on Supabase Auth. */
+/** This module runs only on the server. */
 export interface Database {
   read<T = Record<string, unknown>>(
     table: string,
@@ -24,7 +24,7 @@ export type Account = {
   display_name: string;
   role: "admin" | "reader";
   active: boolean;
-  password_hash: string;
+  password_hash: string | null;
   session_version: number;
 };
 const encoder = new TextEncoder();
@@ -183,7 +183,9 @@ export function restDatabase(url: string, secret: string): Database {
       (await call(`rpc/${n}`, "POST", a)) as T,
   };
 }
-export function createReaderApi(db: Database, pepper: string) {
+export type SupabaseUser = { id: string; email?: string; user_metadata?: { full_name?: string; name?: string } };
+export type ReaderAuthConfig = { supabaseUrl?: string; supabaseAnonKey?: string; serviceRoleKey?: string; verifySupabaseUser?: (token: string) => Promise<SupabaseUser | null> };
+export function createReaderApi(db: Database, pepper: string, config: ReaderAuthConfig = {}) {
   async function rate(ip: string, username: string, registration = false) {
     const key = await crypto.subtle.importKey(
       "raw",
@@ -253,6 +255,38 @@ export function createReaderApi(db: Database, pepper: string) {
           .replace(/^.*\/book-reader-api/, "")
           .replace(/^\/api\/reader/, "") || "/me";
       if (req.method === "OPTIONS") return new Response(null, { status: 405 }); // Native has no CORS; web uses its same-origin BFF.
+      if (path === "/auth/config" && req.method === "GET")
+        return json({ supabaseUrl: config.supabaseUrl || "", supabaseAnonKey: config.supabaseAnonKey || "", googleEnabled: Boolean(config.supabaseUrl && config.supabaseAnonKey) });
+      if (path === "/auth/supabase" && req.method === "POST") {
+        const raw = await req.text();
+        if (raw.length > 16384) return fail(413, "Request is too large.");
+        const body = JSON.parse(raw);
+        if (!body || typeof body.accessToken !== "string" || !body.accessToken || body.accessToken.length > 12000) return fail(400, "Invalid request.");
+        await rate(ip, await digest(body.accessToken));
+        let user: SupabaseUser | null = null;
+        if (config.verifySupabaseUser) user = await config.verifySupabaseUser(body.accessToken);
+        else if (config.supabaseUrl && (config.serviceRoleKey || config.supabaseAnonKey)) {
+          const response = await fetch(`${config.supabaseUrl}/auth/v1/user`, { headers: { Authorization: `Bearer ${body.accessToken}`, apikey: (config.serviceRoleKey || config.supabaseAnonKey)! }, signal: AbortSignal.timeout(12000) });
+          if (response.ok) user = await response.json();
+        }
+        if (!user || typeof user.id !== "string" || !uuid(user.id)) return fail(401, "Please sign in again.");
+        let [account] = await db.read<Account>("book_reader_accounts", { supabase_user_id: user.id });
+        if (!account) {
+          const displayName = [user.user_metadata?.full_name, user.user_metadata?.name, user.email, "Reader"].find(x => typeof x === "string" && x.trim())!.trim().slice(0, 80);
+          const base = (user.email?.split("@")[0] || displayName).toLowerCase().replace(/[^a-z0-9_.-]/g, "").replace(/^[^a-z0-9]+/, "").slice(0, 24) || "reader";
+          for (let attempt = 0; attempt < 5 && !account; attempt++) {
+            const username = `${base.padEnd(3, "0")}-${token().slice(0, 10)}`;
+            const candidate: Account & { supabase_user_id: string; email: string | null } = { id: crypto.randomUUID(), username, display_name: displayName, role: "reader", active: true, session_version: 0, password_hash: null, supabase_user_id: user.id, email: typeof user.email === "string" ? user.email.slice(0, 254) : null };
+            try { await db.insert("book_reader_accounts", candidate); account = candidate; }
+            catch (e) {
+              if (!(e instanceof DatabaseFailure) || e.code !== "23505") throw e;
+              [account] = await db.read<Account>("book_reader_accounts", { supabase_user_id: user.id });
+            }
+          }
+        }
+        if (!account?.active) return fail(401, "Please sign in again.");
+        return session(account);
+      }
       if (
         (path === "/login" || path === "/activate" || path === "/register") &&
         req.method === "POST"
