@@ -1,4 +1,5 @@
 import argparse
+import gc
 import hashlib
 import json
 import math
@@ -69,12 +70,30 @@ def map_aligned_tokens_to_segments(chapter_text: str, aligned_words: list[dict],
     return [{'start': words[0]['start'], 'end': words[-1]['end'], 'page': 1, 'text': p.group(), 'words': words} for p, words in zip(paragraphs, matches)]
 
 
+_MODEL_CACHE: dict[str, object] = {}
+
+
+def clear_model_cache() -> None:
+    _MODEL_CACHE.clear()
+    gc.collect()
+    try:
+        import torch
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except ImportError:
+        pass
+
+
 def align_audio_to_text(audio_path, chapter_text, model_size='base.en') -> list[dict]:
     try:
         import stable_whisper
     except ImportError as exc:
         raise RuntimeError('Forced alignment requires stable-ts and faster-whisper: pip install stable-ts faster-whisper') from exc
-    model = stable_whisper.load_faster_whisper(model_size)
+    key = f'align:{model_size}'
+    model = _MODEL_CACHE.get(key)
+    if model is None:
+        model = stable_whisper.load_faster_whisper(model_size)
+        _MODEL_CACHE[key] = model
     result = model.align(str(audio_path), chapter_text, language='en')
     if result is None:
         raise RuntimeError('Forced alignment returned no result')
@@ -89,7 +108,7 @@ def build_pagechime_bundle(source: dict, chapter_audios: list[dict], output_zip:
         name = f'audio/{i:02d}.mp3'
         segments = audio.get('segments') or map_aligned_tokens_to_segments(chapter['text'], audio['aligned_words'], audio['duration'])
         chapters.append({'id': chapter.get('id', f'chapter-{i}'), 'title': chapter['title'], 'audio': name, 'file': name, 'duration': audio['duration'], 'segments': segments})
-    book = {'id': source['id'], 'title': source['title'], 'author': source.get('author', ''), 'voice': voice_label, 'pageCount': 1, 'pdf': 'none', 'timing': 'word', 'timingProvenance': 'stable-ts forced alignment; review required', 'duration': sum(c['duration'] for c in chapters), 'chapters': chapters}
+    book = {'id': source['id'], 'title': source['title'], 'author': source.get('author', ''), 'voice': voice_label, 'pageCount': 1, 'pdf': '', 'timing': 'word', 'timingProvenance': 'stable-ts forced alignment; review required', 'duration': sum(c['duration'] for c in chapters), 'chapters': chapters}
     cover = source.get('cover')
     if cover and Path(cover).is_file(): book['cover'] = 'cover.webp'
     output_zip = Path(output_zip)
@@ -106,12 +125,19 @@ def duration(path):
     return float(value.strip())
 
 
-def synthesize(engine, text, target, sample, preset):
+def _get_cached_model(key: str, loader):
+    if key not in _MODEL_CACHE:
+        _MODEL_CACHE[key] = loader()
+    return _MODEL_CACHE[key]
+
+
+def synthesize(engine, text, target, sample, preset, work_dir: Path | None = None):
     if engine == 'chatterbox':
         import torch
         from chatterbox.tts import ChatterboxTTS
         import torchaudio
-        model = ChatterboxTTS.from_pretrained(device='cuda' if torch.cuda.is_available() else 'cpu')
+        device = 'cuda' if torch.cuda.is_available() else 'cpu'
+        model = _get_cached_model(f'chatterbox:{device}', lambda: ChatterboxTTS.from_pretrained(device=device))
         audio = model.generate(text, **({'audio_prompt_path': str(sample)} if sample else {}))
         torchaudio.save(str(target), audio, model.sr)
     elif engine == 'qwen':
@@ -119,18 +145,29 @@ def synthesize(engine, text, target, sample, preset):
         import soundfile as sf
         from qwen_tts import Qwen3TTSModel
         device = 'cuda:0' if torch.cuda.is_available() else 'cpu'
+        dtype = torch.bfloat16 if torch.cuda.is_available() else torch.float32
+        kwargs = {'device_map': device, 'dtype': dtype, 'attn_implementation': 'sdpa'}
         if sample:
-            model = Qwen3TTSModel.from_pretrained('Qwen/Qwen3-TTS-12Hz-1.7B-Base', device_map=device, dtype=torch.float32)
+            model = _get_cached_model(f'qwen-base:{device}', lambda: Qwen3TTSModel.from_pretrained('Qwen/Qwen3-TTS-12Hz-1.7B-Base', **kwargs))
             wavs, sr = model.generate_voice_clone(text=text, language='English', ref_audio=str(sample), x_vector_only_mode=True)
         else:
-            model = Qwen3TTSModel.from_pretrained('Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign', device_map=device, dtype=torch.float32)
-            wavs, sr = model.generate_voice_design(text=text, language='English', instruct=VOICE_PRESETS[preset]['description'])
+            # Generate one VoiceDesign reference clip and reuse it via Base cloning for consistent narration.
+            ref_dir = work_dir or Path(tempfile.gettempdir())
+            ref_wav = ref_dir / f'qwen-ref-{preset}.wav'
+            if not ref_wav.exists():
+                design = _get_cached_model(f'qwen-design:{device}', lambda: Qwen3TTSModel.from_pretrained('Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign', **kwargs))
+                ref_text = 'In the quiet morning light, a clear and steady voice begins the chapter.'
+                rw, rsr = design.generate_voice_design(text=ref_text, language='English', instruct=VOICE_PRESETS[preset]['description'])
+                ref_dir.mkdir(parents=True, exist_ok=True)
+                sf.write(str(ref_wav), rw[0], rsr)
+            model = _get_cached_model(f'qwen-base:{device}', lambda: Qwen3TTSModel.from_pretrained('Qwen/Qwen3-TTS-12Hz-1.7B-Base', **kwargs))
+            wavs, sr = model.generate_voice_clone(text=text, language='English', ref_audio=str(ref_wav), x_vector_only_mode=True)
         sf.write(str(target), wavs[0], sr)
     elif engine == 'kokoro':
         import soundfile as sf
         import numpy as np
         from kokoro import KPipeline
-        pipeline = KPipeline(lang_code='a')
+        pipeline = _get_cached_model('kokoro:a', lambda: KPipeline(lang_code='a'))
         sf.write(str(target), np.concatenate([audio for _, _, audio in pipeline(text, voice='af_heart')]), 24000)
     else:
         import asyncio
@@ -180,7 +217,7 @@ def main(argv=None):
         mp3 = args.work_dir / f'chapter-{index:02d}.mp3'
         command = ['ffmpeg', '-y', '-v', 'error']
         for path in paths: command += ['-i', str(path)]
-        command += ['-filter_complex', ''.join(f'[{i}:a]' for i in range(len(paths))) + f'concat=n={len(paths)}:v=0:a=1[out]', '-map', '[out]', '-codec:a', 'libmp3lame', '-b:a', '96k', str(mp3)]
+        command += ['-filter_complex', ''.join(f'[{i}:a]' for i in range(len(paths))) + f'concat=n={len(paths)}:v=0:a=1[out]', '-map', '[out]', '-af', 'loudnorm=I=-18:TP=-2:LRA=7', '-ac', '1', '-ar', '24000', '-codec:a', 'libmp3lame', '-b:a', '96k', str(mp3)]
         subprocess.run(command, check=True)
         length = duration(mp3)
         words = align_audio_to_text(mp3, chapter['text'])

@@ -42,5 +42,6 @@ class NarratorTests(unittest.TestCase):
                 self.assertEqual(set(archive.namelist()), {'book.json', 'audio/01.mp3'})
                 self.assertEqual(json.loads(archive.read('book.json')), book)
                 self.assertEqual(book['timing'], 'word')
+                self.assertEqual(book['pdf'], '')
 
 if __name__ == '__main__': unittest.main()
