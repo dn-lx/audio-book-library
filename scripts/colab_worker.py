@@ -68,7 +68,7 @@ def process_claimed_job(
 
     try:
         for index, chapter in enumerate(chapters, 1):
-            pct = max(5, min(75, int(((index - 1) / max(1, total)) * 75)))
+            pct = max(5, min(88, int(((index - 1) / max(1, total)) * 90)))
             patch_job(
                 api_url,
                 secret,
@@ -121,7 +121,7 @@ def process_claimed_job(
                 secret,
                 job_id,
                 status="aligning",
-                progressPct=min(90, 75 + int((index / max(1, total)) * 15)),
+                progressPct=min(92, max(10, int(((index - 0.3) / max(1, total)) * 90))),
                 currentChapter=f"Aligning words ({index}/{total})",
             )
             words = cn.align_audio_to_text(mp3, chapter["text"])

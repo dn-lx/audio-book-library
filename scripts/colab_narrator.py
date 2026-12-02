@@ -114,12 +114,10 @@ def align_audio_to_text(audio_path, chapter_text, model_size='base.en') -> list[
         return [{'word': w.word, 'start': w.start, 'end': w.end} for s in result.segments for w in s.words if w.start is not None and w.end is not None]
     except ImportError:
         from faster_whisper import WhisperModel
-        import torch
-        use_cuda = torch.cuda.is_available()
-        key = f'align:fw:{model_size}:{"cuda" if use_cuda else "cpu"}'
+        key = f'align:fw:{model_size}:cpu'
         model = _MODEL_CACHE.get(key)
         if model is None:
-            model = WhisperModel(model_size, device='cuda' if use_cuda else 'cpu', compute_type='float16' if use_cuda else 'int8')
+            model = WhisperModel(model_size, device='cpu', compute_type='int8')
             _MODEL_CACHE[key] = model
         segments, _ = model.transcribe(str(audio_path), language='en', word_timestamps=True)
         return [
