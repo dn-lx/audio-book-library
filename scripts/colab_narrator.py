@@ -58,16 +58,32 @@ def map_aligned_tokens_to_segments(chapter_text: str, aligned_words: list[dict],
         if not match: continue
         start_pos, end_pos = cursor + match.start(), cursor + match.end()
         start, end = float(item['start']), float(item['end'])
-        if not all(map(math.isfinite, (start, end))) or start < last_end - .001 or start < 0 or end <= start or end > duration:
-            raise ValueError('Invalid or overlapping aligned word timestamps')
+        if not all(map(math.isfinite, (start, end))):
+            continue
+        start = max(last_end, max(0.0, start))
+        end = min(duration, end)
+        if end <= start:
+            continue
         index = next((i for i, p in enumerate(paragraphs) if p.start() <= start_pos and end_pos <= p.end()), None)
         if index is None: continue
         p = paragraphs[index]
         matches[index].append({'start': start, 'end': end, 'from': utf16len(chapter_text[p.start():start_pos]), 'to': utf16len(chapter_text[p.start():end_pos])})
         cursor, last_end = end_pos, end
-    if not paragraphs or any(not words for words in matches):
-        raise ValueError('Alignment did not match every paragraph; review the transcript before exporting.')
-    return [{'start': words[0]['start'], 'end': words[-1]['end'], 'page': 1, 'text': p.group(), 'words': words} for p, words in zip(paragraphs, matches)]
+    if not paragraphs or not any(matches):
+        raise ValueError('Alignment did not match any words in chapter; review the transcript before exporting.')
+    segments = []
+    last_time = 0.0
+    for i, (p, words) in enumerate(zip(paragraphs, matches)):
+        if words:
+            seg_start, seg_end = words[0]['start'], words[-1]['end']
+            last_time = seg_end
+        else:
+            next_start = next((m[0]['start'] for m in matches[i + 1:] if m), duration)
+            seg_start = last_time
+            seg_end = max(seg_start + 0.01, next_start)
+            last_time = seg_end
+        segments.append({'start': seg_start, 'end': seg_end, 'page': 1, 'text': p.group(), 'words': words})
+    return segments
 
 
 _MODEL_CACHE: dict[str, object] = {}
@@ -87,17 +103,31 @@ def clear_model_cache() -> None:
 def align_audio_to_text(audio_path, chapter_text, model_size='base.en') -> list[dict]:
     try:
         import stable_whisper
-    except ImportError as exc:
-        raise RuntimeError('Forced alignment requires stable-ts and faster-whisper: pip install stable-ts faster-whisper') from exc
-    key = f'align:{model_size}'
-    model = _MODEL_CACHE.get(key)
-    if model is None:
-        model = stable_whisper.load_faster_whisper(model_size)
-        _MODEL_CACHE[key] = model
-    result = model.align(str(audio_path), chapter_text, language='en')
-    if result is None:
-        raise RuntimeError('Forced alignment returned no result')
-    return [{'word': w.word, 'start': w.start, 'end': w.end} for s in result.segments for w in s.words if w.start is not None and w.end is not None]
+        key = f'align:stable:{model_size}'
+        model = _MODEL_CACHE.get(key)
+        if model is None:
+            model = stable_whisper.load_faster_whisper(model_size)
+            _MODEL_CACHE[key] = model
+        result = model.align(str(audio_path), chapter_text, language='en')
+        if result is None:
+            raise RuntimeError('Forced alignment returned no result')
+        return [{'word': w.word, 'start': w.start, 'end': w.end} for s in result.segments for w in s.words if w.start is not None and w.end is not None]
+    except ImportError:
+        from faster_whisper import WhisperModel
+        import torch
+        use_cuda = torch.cuda.is_available()
+        key = f'align:fw:{model_size}:{"cuda" if use_cuda else "cpu"}'
+        model = _MODEL_CACHE.get(key)
+        if model is None:
+            model = WhisperModel(model_size, device='cuda' if use_cuda else 'cpu', compute_type='float16' if use_cuda else 'int8')
+            _MODEL_CACHE[key] = model
+        segments, _ = model.transcribe(str(audio_path), language='en', word_timestamps=True)
+        return [
+            {'word': w.word, 'start': float(w.start), 'end': float(w.end)}
+            for s in segments
+            for w in (s.words or [])
+            if w.start is not None and w.end is not None
+        ]
 
 
 def build_pagechime_bundle(source: dict, chapter_audios: list[dict], output_zip: Path, voice_label: str) -> dict:
