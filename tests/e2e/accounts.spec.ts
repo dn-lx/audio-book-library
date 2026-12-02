@@ -31,11 +31,19 @@ async function menu(page: Page) {
     await button.click();
 }
 async function notes(page: Page) {
-  await menu(page);
-  await page.getByRole("button", { name: /My notes/ }).click();
+  const back = page.locator("button.topbar-back");
+  if (await back.isVisible()) await back.click();
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
 }
 async function logout(page: Page) {
-  await menu(page);
+  const back = page.locator("button.topbar-back");
+  if (await back.isVisible()) await back.click();
+  const accountMenu = page.locator("details.account-menu");
+  if (await accountMenu.isVisible()) {
+    await accountMenu.locator("summary").click();
+  } else {
+    await menu(page);
+  }
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Welcome back." }),

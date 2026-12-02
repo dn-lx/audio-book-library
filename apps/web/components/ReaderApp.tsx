@@ -46,7 +46,9 @@ import {
   ArrowCounterClockwise,
   ArrowClockwise,
   DeviceMobile,
+  DotsThree,
   Trash,
+  User,
 } from "@phosphor-icons/react";
 import {
   type Book,
@@ -997,8 +999,8 @@ export default function ReaderApp() {
         )}
         <div className="main-shell">
           <header className="topbar">
-            <div className="topbar-left">{reading ? <><button onClick={showLibrary}>? Library</button><button className="chapter-trigger" onClick={() => setDrawer(true)}>{p.book?.chapters[p.chapter]?.title || 'Contents & Bookmarks'} ?</button></> : <button className="topbar-brand" onClick={showLibrary}>Pagechime<span>.</span></button>}</div>
-            {!reading && <div className="topbar-right"><button className="primary-button topbar-add" onClick={() => openModal(isGuest ? "join" : "import")}>+ Add book</button><IconButton label="Search" onClick={() => openModal("search")}><MagnifyingGlass /></IconButton><IconButton label="Notes" onClick={() => openModal(isGuest ? "join" : "notes")}><TextAa /></IconButton><IconButton label={theme === "night" ? "Use paper theme" : "Use night theme"} onClick={() => setTheme(theme === "night" ? "paper" : "night")}>{theme === "night" ? <Sun /> : <Moon />}</IconButton><details className="account-menu"><summary aria-label="Account menu">?</summary><div><button onClick={() => isGuest ? requestAccount() : openModal("account")}>Account</button><button onClick={() => isGuest ? requestAccount() : void logout()}>{isGuest ? "Sign in" : "Sign out"}</button>{account?.role === "admin" && <button onClick={() => openModal("publish")}>Admin Publish</button>}</div></details></div>}
+            <div className="topbar-left">{reading ? <><button className="topbar-back" onClick={showLibrary}><ArrowLeft size={16} /> Library</button><button className="chapter-trigger" onClick={() => setDrawer(true)}>{p.book?.chapters[p.chapter]?.title || 'Contents & Bookmarks'} <CaretRight size={14} /></button></> : <button className="topbar-brand" onClick={showLibrary}>Pagechime<span>.</span></button>}</div>
+            {!reading && <div className="topbar-right"><button className="primary-button topbar-add" onClick={() => openModal(isGuest ? "join" : "import")}>+ Add book</button><IconButton label="Search" onClick={() => openModal("search")}><MagnifyingGlass /></IconButton><IconButton label="Notes" onClick={() => openModal(isGuest ? "join" : "notes")}><TextAa /></IconButton><IconButton label={theme === "night" ? "Use paper theme" : "Use night theme"} onClick={() => setTheme(theme === "night" ? "paper" : "night")}>{theme === "night" ? <Sun /> : <Moon />}</IconButton><details className="account-menu"><summary aria-label="Account menu"><User size={18} /></summary><div><button onClick={() => isGuest ? requestAccount() : openModal("account")}>Account</button><button onClick={() => isGuest ? requestAccount() : void logout()}>{isGuest ? "Sign in" : "Sign out"}</button>{account?.role === "admin" && <button onClick={() => openModal("publish")}>Admin Publish</button>}</div></details></div>}
           </header>
           <AnimatePresence mode="wait" initial={false}>
             {reading && p.book ? (
@@ -1505,7 +1507,7 @@ function Player({
             ))}
           </select>
         </label>
-        <details className="player-more"><summary aria-label="More playback options">???</summary><div><label className={`timer-control ${p.sleep ? "on" : ""}`}>
+        <details className="player-more"><summary aria-label="More playback options"><DotsThree size={20} weight="bold" /></summary><div><label className={`timer-control ${p.sleep ? "on" : ""}`}>
           <Clock size={18} />
           <select
             aria-label="Sleep timer"
