@@ -101,11 +101,9 @@ def process_claimed_job(
                 cmd += ["-i", str(p)]
             cmd += [
                 "-filter_complex",
-                "".join(f"[{i}:a]" for i in range(len(paths))) + f"concat=n={len(paths)}:v=0:a=1[out]",
+                "".join(f"[{i}:a]" for i in range(len(paths))) + f"concat=n={len(paths)}:v=0:a=1,loudnorm=I=-18:TP=-2:LRA=7[out]",
                 "-map",
                 "[out]",
-                "-af",
-                "loudnorm=I=-18:TP=-2:LRA=7",
                 "-ac",
                 "1",
                 "-ar",

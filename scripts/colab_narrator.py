@@ -247,7 +247,7 @@ def main(argv=None):
         mp3 = args.work_dir / f'chapter-{index:02d}.mp3'
         command = ['ffmpeg', '-y', '-v', 'error']
         for path in paths: command += ['-i', str(path)]
-        command += ['-filter_complex', ''.join(f'[{i}:a]' for i in range(len(paths))) + f'concat=n={len(paths)}:v=0:a=1[out]', '-map', '[out]', '-af', 'loudnorm=I=-18:TP=-2:LRA=7', '-ac', '1', '-ar', '24000', '-codec:a', 'libmp3lame', '-b:a', '96k', str(mp3)]
+        command += ['-filter_complex', ''.join(f'[{i}:a]' for i in range(len(paths))) + f'concat=n={len(paths)}:v=0:a=1,loudnorm=I=-18:TP=-2:LRA=7[out]', '-map', '[out]', '-ac', '1', '-ar', '24000', '-codec:a', 'libmp3lame', '-b:a', '96k', str(mp3)]
         subprocess.run(command, check=True)
         length = duration(mp3)
         words = align_audio_to_text(mp3, chapter['text'])
