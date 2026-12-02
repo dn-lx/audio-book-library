@@ -26,7 +26,7 @@ export async function proxyReader(
       .replace(/^\/api\/reader/, "")
       .replace(/^\/\.netlify\/functions\/reader/, "");
   if (
-    !/^\/(?:me|login|register|activate|logout|state|auth\/(?:config|supabase)|admin\/(?:accounts(?:\/[a-f0-9-]{36})?|invites))$/.test(
+    !/^\/(?:me|login|register|activate|logout|state|jobs(?:\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}(?:\/bundle)?)?|auth\/(?:config|supabase)|admin\/(?:accounts(?:\/[a-f0-9-]{36})?|invites))$/.test(
       route,
     )
   )
@@ -41,7 +41,7 @@ export async function proxyReader(
   let body: string | undefined;
   if (request.method !== "GET") {
     body = await request.text();
-    if (body.length > 24000)
+    if (new TextEncoder().encode(body).length > (route === "/jobs" && request.method === "POST" ? 512000 : 24000))
       return new Response("Request too large", {
         status: 413,
         headers: privateHeaders,

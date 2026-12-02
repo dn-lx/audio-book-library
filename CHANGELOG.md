@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Show narration progress on the shelf and attach completed audio to local books.
+
+- Add account-scoped narration job APIs and worker storage signing.
+
 - Simplify the web library, account, import and reading interfaces.
 
 - Add Supabase email and Google sign-in alongside legacy reader accounts.

@@ -1,3 +1,10 @@
+export type NarrationJob = {
+  id: string; bookId: string; title: string; author: string;
+  engine: "chatterbox" | "qwen" | "kokoro"; voicePreset?: string;
+  status: "queued" | "synthesizing" | "aligning" | "packaging" | "ready" | "failed";
+  progressPct: number; currentChapter: string; workerKind?: string; error?: string;
+  createdAt: string; updatedAt: string;
+};
 export type ReaderAccount = {
   id: string;
   username: string;
@@ -81,6 +88,9 @@ export function readerClient(
     return b as T;
   };
   return Object.assign(request, {
+    createNarrationJob: (input: { bookId: string; source: import("./source-package").NormalizedBookSource; engine: NarrationJob["engine"]; voicePreset?: string }) => request<{ job: NarrationJob }>("/jobs", "POST", input),
+    listNarrationJobs: () => request<{ jobs: NarrationJob[] }>("/jobs"),
+    getNarrationBundle: (jobId: string) => request<{ url: string }>(`/jobs/${encodeURIComponent(jobId)}/bundle`),
     authConfig: () => request<{ supabaseUrl: string; supabaseAnonKey: string; googleEnabled: boolean }>("/auth/config"),
     supabaseLogin: (accessToken: string) => request<ReaderSession>("/auth/supabase", "POST", { accessToken }),
   });

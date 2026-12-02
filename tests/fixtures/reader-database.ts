@@ -39,9 +39,13 @@ export class MemoryDatabase implements Database {
     f: Record<string, string>,
     v: Record<string, unknown>,
   ) {
+    let changed = false;
     for (const row of this.table(t))
-      if (Object.entries(f).every(([k, x]) => row[k] === x))
+      if (Object.entries(f).every(([k, x]) => row[k] === x)) {
         Object.assign(row, v);
+        changed = true;
+      }
+    return changed;
   }
   async remove(t: string, f: Record<string, string>) {
     this.tables[t] = this.table(t).filter(

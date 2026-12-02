@@ -1,3 +1,4 @@
+import { validateNormalizedSource } from "../packages/core/src/source-package.ts";
 import {
   normalizeReaderUsername,
   readerDetailsError,
@@ -14,7 +15,7 @@ export interface Database {
     table: string,
     filters: Record<string, string>,
     value: Record<string, unknown>,
-  ): Promise<void>;
+  ): Promise<boolean>;
   remove(table: string, filters: Record<string, string>): Promise<void>;
   rpc<T>(name: string, args: Record<string, unknown>): Promise<T>;
 }
@@ -107,14 +108,14 @@ export const json = (data: unknown, status = 200) =>
     },
   });
 export function restDatabase(url: string, secret: string): Database {
-  async function call(path: string, method = "GET", body?: unknown) {
+  async function call(path: string, method = "GET", body?: unknown, representation = false) {
     const response = await fetch(`${url}/rest/v1/${path}`, {
       method,
       headers: {
         apikey: secret,
         Authorization: `Bearer ${secret}`,
         "Content-Type": "application/json",
-        Prefer: "return=minimal",
+        Prefer: representation ? "return=representation" : "return=minimal",
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(12000),
@@ -146,7 +147,7 @@ export function restDatabase(url: string, secret: string): Database {
           ? "key"
           : table === "book_reader_accounts"
             ? "id"
-            : "token_hash",
+            : table === "book_narration_jobs" ? "created_at" : "token_hash",
       );
       for (;;) {
         q.set("offset", String(rows.length));
@@ -174,7 +175,8 @@ export function restDatabase(url: string, secret: string): Database {
       await call(t, "POST", v);
     },
     update: async (t, f, v) => {
-      await call(`${t}?${query(f)}`, "PATCH", v);
+      const rows = await call(`${t}?${query(f)}`, "PATCH", v, true);
+      return Array.isArray(rows) && rows.length > 0;
     },
     remove: async (t, f) => {
       await call(`${t}?${query(f)}`, "DELETE");
@@ -184,7 +186,11 @@ export function restDatabase(url: string, secret: string): Database {
   };
 }
 export type SupabaseUser = { id: string; email?: string; user_metadata?: { full_name?: string; name?: string } };
-export type ReaderAuthConfig = { supabaseUrl?: string; supabaseAnonKey?: string; serviceRoleKey?: string; verifySupabaseUser?: (token: string) => Promise<SupabaseUser | null> };
+export type ReaderAuthConfig = { supabaseUrl?: string; supabaseAnonKey?: string; serviceRoleKey?: string; verifySupabaseUser?: (token: string) => Promise<SupabaseUser | null>; workerSecret?: string; modalWebhookUrl?: string; storageSignUpload?: (path: string) => Promise<string>; storageSignDownload?: (path: string) => Promise<string> };
+type JobRow = { id: string; account_id: string; book_id: string; title: string; author: string; engine: string; voice_preset: string | null; source_json: unknown; status: string; progress_pct: number; current_chapter: string; worker_kind: string | null; error: string | null; result_zip_path: string | null; created_at: string; updated_at: string };
+const jobFields = "id,account_id,book_id,title,author,engine,voice_preset,status,progress_pct,current_chapter,worker_kind,error,result_zip_path,created_at,updated_at";
+const presentJob = (r: JobRow) => ({ id: r.id, bookId: r.book_id, title: r.title, author: r.author, engine: r.engine, ...(r.voice_preset != null ? { voicePreset: r.voice_preset } : {}), status: r.status, progressPct: r.progress_pct, currentChapter: r.current_chapter, ...(r.worker_kind != null ? { workerKind: r.worker_kind } : {}), ...(r.error != null ? { error: r.error } : {}), createdAt: r.created_at, updatedAt: r.updated_at });
+const statuses = ["queued", "synthesizing", "aligning", "packaging", "ready", "failed"];
 export function createReaderApi(db: Database, pepper: string, config: ReaderAuthConfig = {}) {
   async function rate(ip: string, username: string, registration = false) {
     const key = await crypto.subtle.importKey(
@@ -363,7 +369,67 @@ export function createReaderApi(db: Database, pepper: string, config: ReaderAuth
           return fail(401, "The username or password could not be accepted.");
         return session(a);
       }
+      if (path.startsWith("/worker/")) {
+        const supplied = req.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1];
+        if (!config.workerSecret || !supplied) return fail(401, "Worker authentication required.");
+        const expectedHash = await digest(config.workerSecret), suppliedHash = await digest(supplied);
+        let diff = 0;
+        for (let i = 0; i < expectedHash.length; i++) diff |= expectedHash.charCodeAt(i) ^ suppliedHash.charCodeAt(i);
+        if (diff) return fail(401, "Worker authentication required.");
+        if (path === "/worker/claim" && req.method === "POST") {
+          const b = await req.json();
+          if (!b || typeof b !== "object" || Array.isArray(b) || (b.workerKind !== undefined && (typeof b.workerKind !== "string" || b.workerKind.length > 100))) return fail(400, "Invalid request.");
+          const rows = await db.read<JobRow>("book_narration_jobs", { status: "queued" });
+          rows.sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+          const row = rows[0];
+          if (!row) return json({ job: null });
+          if (!config.storageSignUpload) return fail(503, "Storage is unavailable.");
+          const resultZipPath = `${row.id}.zip`;
+          const uploadUrl = await config.storageSignUpload(resultZipPath);
+          const updated = { status: "synthesizing", worker_kind: b.workerKind || "colab", updated_at: new Date().toISOString() };
+          if (!(await db.update("book_narration_jobs", { id: row.id, status: "queued" }, updated))) return json({ job: null });
+          return json({ job: presentJob({ ...row, ...updated }), source: row.source_json, resultZipPath, uploadUrl });
+        }
+        const match = path.match(/^\/worker\/jobs\/([a-f0-9-]+)$/);
+        if (match && uuid(match[1]) && req.method === "PATCH") {
+          const b = await req.json();
+          if (!b || typeof b !== "object" || Array.isArray(b) || !Object.keys(b).length || Object.keys(b).some(k => !["status", "progressPct", "currentChapter", "resultZipPath", "error"].includes(k)) || (b.status !== undefined && !statuses.includes(b.status)) || (b.progressPct !== undefined && (!Number.isInteger(b.progressPct) || b.progressPct < 0 || b.progressPct > 100)) || (b.currentChapter !== undefined && (typeof b.currentChapter !== "string" || b.currentChapter.length > 500)) || (b.error !== undefined && (typeof b.error !== "string" || b.error.length > 2000)) || (b.resultZipPath !== undefined && b.resultZipPath !== `${match[1]}.zip`)) return fail(400, "Invalid job update.");
+          const changes: Record<string, unknown> = { updated_at: new Date().toISOString() };
+          for (const [key, column] of Object.entries({ status: "status", progressPct: "progress_pct", currentChapter: "current_chapter", resultZipPath: "result_zip_path", error: "error" })) if (b[key] !== undefined) changes[column] = b[key];
+          await db.update("book_narration_jobs", { id: match[1] }, changes);
+          return json({ ok: true });
+        }
+        return json({ error: "This address was not found." }, 404);
+      }
       const { account: a, hash, expiresAt } = await authenticate(req);
+      if (path === "/jobs" && req.method === "POST") {
+        const raw = await req.text();
+        if (encoder.encode(raw).length > 512000) return fail(413, "Request is too large.");
+        const b = JSON.parse(raw);
+        if (!b || typeof b !== "object" || Array.isArray(b) || typeof b.bookId !== "string" || !b.bookId.trim() || b.bookId.length > 160 || !["chatterbox", "qwen", "kokoro"].includes(b.engine) || (b.voicePreset !== undefined && (typeof b.voicePreset !== "string" || b.voicePreset.length > 200))) return fail(400, "Invalid job.");
+        let source;
+        try { source = validateNormalizedSource(b.source); } catch { return fail(400, "Invalid book source."); }
+        const now = new Date().toISOString();
+        const row: JobRow = { id: crypto.randomUUID(), account_id: a.id, book_id: b.bookId, title: source.title, author: source.author, engine: b.engine, voice_preset: b.voicePreset ?? null, source_json: source, status: "queued", progress_pct: 0, current_chapter: "", result_zip_path: null, worker_kind: null, error: null, created_at: now, updated_at: now };
+        await db.insert("book_narration_jobs", row);
+        if (config.modalWebhookUrl) {
+          try { void fetch(config.modalWebhookUrl, { method: "POST", headers: { "Content-Type": "application/json", "X-Worker-Secret": config.workerSecret || "" }, body: JSON.stringify({ jobId: row.id }), signal: AbortSignal.timeout(10000) }).catch(() => {}); } catch { /* Queueing succeeds even if notification fails. */ }
+        }
+        return json({ job: presentJob(row) });
+      }
+      if (path === "/jobs" && req.method === "GET") {
+        const rows = await db.read<JobRow>("book_narration_jobs", { account_id: a.id }, jobFields);
+        rows.sort((x, y) => y.created_at.localeCompare(x.created_at));
+        return json({ jobs: rows.map(presentJob) });
+      }
+      const bundle = path.match(/^\/jobs\/([a-f0-9-]+)\/bundle$/);
+      if (bundle && uuid(bundle[1]) && req.method === "GET") {
+        const [row] = await db.read<JobRow>("book_narration_jobs", { id: bundle[1], account_id: a.id }, jobFields);
+        if (!row || row.status !== "ready" || !row.result_zip_path) return fail(404, "Bundle not found.");
+        if (!config.storageSignDownload) return fail(503, "Storage is unavailable.");
+        return json({ url: await config.storageSignDownload(row.result_zip_path) });
+      }
+
       if (path === "/me" && req.method === "GET")
         return json({ account: clean(a), expiresAt });
       if (path === "/logout" && req.method === "POST") {

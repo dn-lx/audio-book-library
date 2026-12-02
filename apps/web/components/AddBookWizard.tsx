@@ -1,6 +1,6 @@
 ﻿"use client";
 import { useState } from "react";
-import { parseMarkdownToSource, validateBook, validateTimedBook, type Book, type Chapter, type NormalizedBookSource } from "@pagechime/core";
+import { parseMarkdownToSource, validateBook, validateTimedBook, readerClient, type Book, type Chapter, type NormalizedBookSource } from "@pagechime/core";
 import { useAccount } from "../lib/account";
 import { materialize, type StoredBook } from "../lib/storage";
 import { pdfLibrary } from "../lib/pdf";
@@ -57,8 +57,9 @@ async function githubText(value: string) {
   }
   throw Error("Could not find index.md or README.md in that repository.");
 }
-export default function AddBookWizard({ onClose, onImported }: { onClose: () => void; onImported: (book: Book) => void }) {
-  const { storage: { putLocalBook } } = useAccount();
+const api = readerClient("/api/reader");
+export default function AddBookWizard({ onClose, onImported }: { onClose: () => void; onImported: (book: Book, generating?: boolean) => void }) {
+  const { account, storage: { putLocalBook } } = useAccount();
   const [step, setStep] = useState(1), [tab, setTab] = useState<'text'|'zip'|'pdf'>('text');
   const [text, setText] = useState(''), [github, setGithub] = useState('');
   const [zip, setZip] = useState<File | null>(null), [pdf, setPdf] = useState<File | null>(null), [audio, setAudio] = useState<File[]>([]), [timing, setTiming] = useState<File | null>(null);
@@ -102,10 +103,19 @@ export default function AddBookWizard({ onClose, onImported }: { onClose: () => 
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
     const a = document.createElement('a'); a.href = url; a.download = 'source.json'; a.click(); URL.revokeObjectURL(url);
   }
-  async function save() {
+  async function save(generate = false) {
     if (!record || !title.trim()) { setError('Enter a title.'); return; }
     setBusy(true); setError('');
-    try { const updated = { ...record, book: { ...record.book, title: title.trim(), author: author.trim() } }; await putLocalBook(updated); onImported(materialize(updated)); }
+    try {
+      const narrationSource = source ? { ...source, title: title.trim(), author: author.trim(), voicePreference: { engine, presetId: preset } } : undefined;
+      const updated = { ...record, narrationSource, book: { ...record.book, title: title.trim(), author: author.trim() } };
+      await putLocalBook(updated);
+      if (generate && narrationSource) {
+        try { await api.createNarrationJob({ bookId: updated.book.id, source: narrationSource, engine, voicePreset: preset }); }
+        catch { setError("Book saved. Could not start audio; try again."); return; }
+      }
+      onImported(materialize(updated), generate);
+    }
     catch (e) { setError(e instanceof Error ? e.message : 'Could not save your book.'); } finally { setBusy(false); }
   }
   const words = record?.book.chapters.reduce((n,c) => n + c.segments.reduce((m,s) => m + (s.text.trim().match(/\S+/g)?.length || 0), 0), 0) || 0;
@@ -117,7 +127,7 @@ export default function AddBookWizard({ onClose, onImported }: { onClose: () => 
       {tab === 'pdf' && <><label>Book PDF<input type="file" accept=".pdf,application/pdf" onChange={e => setPdf(e.target.files?.[0] || null)} /></label><label>Audio files<input type="file" accept="audio/*" multiple onChange={e => setAudio(Array.from(e.target.files || []))} /></label><label>Timing JSON (optional)<input type="file" accept=".json,application/json" onChange={e => setTiming(e.target.files?.[0] || null)} /></label></>}
       <button className="primary-button" disabled={busy} onClick={() => void prepare()}>{busy ? 'Opening…' : 'Next'}</button></>}
     {step === 2 && <><label>Title<input value={title} onChange={e => setTitle(e.target.value)} /></label><label>Author<input value={author} onChange={e => setAuthor(e.target.value)} /></label><p>{record?.book.chapters.length} chapters · {words.toLocaleString()} words</p><ol>{record?.book.chapters.map((c,i) => <li key={i}>{c.title}</li>)}</ol><label>Engine<select value={engine} onChange={e => setEngine(e.target.value as typeof engine)}><option value="qwen">Qwen</option><option value="chatterbox">Chatterbox</option></select></label><label>Preset voice<select value={preset} onChange={e => setPreset(e.target.value)}>{['stoic-calm','warm-storyteller','modern-conversational','academic-crisp','british-editorial'].map(v => <option key={v}>{v}</option>)}</select></label><button onClick={() => setStep(1)}>Back</button><button className="primary-button" onClick={() => setStep(3)}>Next</button></>}
-    {step === 3 && <>{source && <><p>Upload the source to Colab.</p><button onClick={download}>Download source.json</button><p><a href="https://github.com/dn-lx/pagechime/blob/develop/colab/pagechime_narrator.ipynb" target="_blank" rel="noreferrer">Open Colab narrator</a></p></>}<button onClick={() => setStep(2)}>Back</button><button className="primary-button" disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save & read'}</button></>}
+    {step === 3 && <>{source && <button className="source-link" type="button" onClick={download}>Download source.json</button>}<button onClick={() => setStep(2)}>Back</button>{source && account && <button className="primary-button" disabled={busy} onClick={() => void save(true)}>{busy ? 'Saving...' : 'Save & generate audio'}</button>}<button className={source && account ? "secondary-button" : "primary-button"} disabled={busy} onClick={() => void save()}>{busy ? 'Saving...' : source ? 'Save text only' : 'Save & read'}</button></>}
     {error && <p className="error-box" role="alert">{error}</p>}
   </div></Modal>;
 }

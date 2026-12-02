@@ -1,0 +1,36 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createReaderApi, digest } from '../server/reader-api';
+import { fixtureDatabase, ids } from './fixtures/reader-database';
+import { parseMarkdownToSource } from '../packages/core/src/source-package';
+
+test('narration jobs enforce ownership and worker authentication through the bundle lifecycle', async () => {
+  const db = await fixtureDatabase();
+  const alice = 'a'.repeat(64), bob = 'b'.repeat(64);
+  for (const [id, token] of [[ids.alice, alice], [ids.bob, bob]]) await db.insert('book_reader_sessions', { account_id: id, token_hash: await digest(token), expires_at: new Date(Date.now() + 60000).toISOString(), session_version: 0 });
+  const api = createReaderApi(db, 'pepper', { workerSecret: 'worker-secret', storageSignUpload: async p => `https://storage.test/upload/${p}`, storageSignDownload: async p => `https://storage.test/download/${p}` });
+  const call = (path: string, method = 'GET', token?: string, body?: unknown) => api(new Request(`https://test/book-reader-api${path}`, { method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json' }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) }));
+  const input = { bookId: 'book', source: parseMarkdownToSource('# Title\n\n## Chapter\nHello.'), engine: 'kokoro' };
+  assert.equal((await call('/jobs', 'POST', alice, { ...input, engine: 'bad' })).status, 400);
+  const created = await call('/jobs', 'POST', alice, input);
+  assert.equal(created.status, 200);
+  const { job } = await created.json();
+  assert.equal(job.status, 'queued');
+  assert.deepEqual((await (await call('/jobs', 'GET', alice)).json()).jobs.map((j: { id: string }) => j.id), [job.id]);
+  assert.deepEqual((await (await call('/jobs', 'GET', bob)).json()).jobs, []);
+  assert.equal((await call(`/jobs/${job.id}/bundle`, 'GET', bob)).status, 404);
+  assert.equal((await call(`/jobs/${job.id}/bundle`, 'GET', alice)).status, 404);
+  assert.equal((await call('/worker/claim', 'POST', undefined, {})).status, 401);
+  assert.equal((await call('/worker/claim', 'POST', 'wrong', {})).status, 401);
+  const claim = await (await call('/worker/claim', 'POST', 'worker-secret', {})).json();
+  assert.equal(claim.job.id, job.id);
+  assert.equal(claim.job.status, 'synthesizing');
+  assert.equal(claim.source.title, 'Title');
+  assert.equal(claim.uploadUrl, `https://storage.test/upload/${job.id}.zip`);
+  assert.equal((await (await call('/worker/claim', 'POST', 'worker-secret', {})).json()).job, null);
+  assert.equal((await call(`/worker/jobs/${job.id}`, 'PATCH', 'wrong', { status: 'ready' })).status, 401);
+  assert.equal((await call(`/worker/jobs/${job.id}`, 'PATCH', 'worker-secret', { resultZipPath: '../other.zip' })).status, 400);
+  assert.equal((await call(`/worker/jobs/${job.id}`, 'PATCH', 'worker-secret', { status: 'ready', progressPct: 100, resultZipPath: `${job.id}.zip` })).status, 200);
+  assert.equal((await call(`/jobs/${job.id}/bundle`, 'GET', bob)).status, 404);
+  assert.equal((await (await call(`/jobs/${job.id}/bundle`, 'GET', alice)).json()).url, `https://storage.test/download/${job.id}.zip`);
+});

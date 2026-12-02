@@ -59,8 +59,11 @@ import {
   segmentAt,
   narrationPosition,
   validateBook,
+  readerClient,
+  type NarrationJob,
 } from "@pagechime/core";
 import { materialize } from "../lib/storage";
+import { unpackZip } from "../lib/zip";
 import { useAccount } from "../lib/account";
 import { type ReaderNote } from "@pagechime/core";
 import AccountPanel from "./AccountPanel";
@@ -74,6 +77,8 @@ import Reader, {
   type AnnotationDraft,
   type ReadingLocation,
 } from "./BookReader";
+const api = readerClient("/api/reader");
+const activeJob = (job: NarrationJob) => ["queued", "synthesizing", "aligning", "packaging"].includes(job.status);
 const spring = { type: "spring" as const, stiffness: 280, damping: 30 };
 function IconButton({
   label,
@@ -155,6 +160,31 @@ export default function ReaderApp() {
     deleteLocalBook,
     cacheName,
   } = storage;
+  const [jobs, setJobs] = useState<NarrationJob[]>([]);
+  const [jobRefresh, setJobRefresh] = useState(0);
+  const [jobError, setJobError] = useState("");
+  const attaching = useRef(new Set<string>());
+  const jobsOwner = useRef<string | undefined>(undefined);
+  const accountId = useRef(account?.id);
+  accountId.current = account?.id;
+  useEffect(() => {
+    if (!account) { setJobs([]); return; }
+    let cancelled = false, timer: ReturnType<typeof setTimeout> | undefined;
+    async function poll() {
+      try {
+        const result = await api.listNarrationJobs();
+        if (cancelled) return;
+        jobsOwner.current = account?.id;
+        setJobs(result.jobs);
+        setJobError("");
+        if (result.jobs.some(activeJob)) timer = setTimeout(poll, 5000);
+      } catch {
+        if (!cancelled) { setJobError("Audio progress unavailable."); timer = setTimeout(poll, 5000); }
+      }
+    }
+    void poll();
+    return () => { cancelled = true; if (timer) clearTimeout(timer); };
+  }, [account?.id, jobRefresh]);
   const [notes, setNotes] = useState<ReaderNote[]>(() =>
     readSaved("notes", []),
   );
@@ -295,6 +325,55 @@ export default function ReaderApp() {
       );
     setBoot(false);
   }, [notify]);
+  useEffect(() => {
+    if (!account || boot || jobsOwner.current !== account.id) return;
+    const owner = account.id;
+    const cancelled = () => accountId.current !== owner;
+    async function attach(job: NarrationJob) {
+      attaching.current.add(job.id);
+      try {
+        const records = await getLocalBooks();
+        const record = records.find(r => r.book.id === job.bookId);
+        if (!record || record.book.chapters.some(c => c.audio) || record.audio.length) return;
+        const { url } = await api.getNarrationBundle(job.id);
+        const response = await fetch(url);
+        if (!response.ok) throw Error("Bundle download failed.");
+        const bundle = await unpackZip(await response.blob());
+        const raw = bundle.bookJson as Book;
+        if (!raw || !Array.isArray(raw.chapters) || !raw.chapters.length) throw Error("Invalid audio bundle.");
+        const orderedAudio = raw.chapters.map(c => {
+          const name = c.file || c.audio, blob = bundle.files.get(name);
+          if (!blob || !blob.size) throw Error("Audio file missing from bundle.");
+          return { name, blob };
+        });
+        const book = validateBook({ ...raw, id: record.book.id, pdf: '', cover: undefined });
+        if (cancelled()) return;
+        const current = (await getLocalBooks()).find(r => r.book.id === job.bookId);
+        if (!current || current.audio.length || current.book.chapters.some(c => c.audio) || cancelled()) return;
+        const updated = { ...current, book, audio: orderedAudio, cover: bundle.files.get('cover.webp') || current.cover };
+        await putLocalBook(updated);
+        if (cancelled()) return;
+        const materialized = materialize(updated);
+        objects.current.push(materialized.pdf, ...(materialized.cover ? [materialized.cover] : []), ...materialized.chapters.map(c => c.audio));
+        setBooks(bs => bs.map(b => b.id === book.id && b.local ? materialized : b));
+        notify("Audio ready");
+      } catch {
+        if (!cancelled()) setJobError("Could not attach audio. Refresh the library to retry.");
+        attaching.current.delete(job.id);
+      }
+    }
+    const latest = new Map<string, NarrationJob>();
+    for (const job of jobs) if (!latest.has(job.bookId) || latest.get(job.bookId)!.createdAt < job.createdAt) latest.set(job.bookId, job);
+    for (const job of latest.values()) if (job.status === "ready" && !attaching.current.has(job.id)) void attach(job);
+  }, [account?.id, jobs, boot, getLocalBooks, putLocalBook, notify]);
+  async function retryNarration(job: NarrationJob) {
+    try {
+      const record = (await getLocalBooks()).find(r => r.book.id === job.bookId);
+      if (!record?.narrationSource) throw Error("Source unavailable.");
+      await api.createNarrationJob({ bookId: job.bookId, source: record.narrationSource, engine: job.engine, voicePreset: job.voicePreset });
+      setJobError(""); setJobRefresh(n => n + 1);
+    } catch { setJobError("Could not retry audio. Please try again."); }
+  }
   async function moreSharedBooks() {
     if (!sharedNext || sharedBusy) return;
     setSharedBusy(true);
@@ -1042,7 +1121,7 @@ export default function ReaderApp() {
                   </div>
                   <IconButton
                     label="Refresh library"
-                    onClick={() => void loadBooks()}
+                    onClick={() => { void loadBooks(); setJobRefresh(n => n + 1); }}
                   >
                     <ArrowClockwise size={18} />
                   </IconButton>
@@ -1098,6 +1177,7 @@ export default function ReaderApp() {
                               100,
                             )
                           : 0;
+                      const job = (jobsOwner.current === account?.id ? jobs : []).filter(j => j.bookId === b.id).sort((a, z) => z.createdAt.localeCompare(a.createdAt))[0];
                       return (
                         <motion.article
                           className={`featured-book ${i ? "secondary-book" : ""}`}
@@ -1121,6 +1201,10 @@ export default function ReaderApp() {
                           <div className="featured-info">
                             <h3>{b.title}</h3>
                             <p className="book-author">{b.author}</p>
+                            {job && (activeJob(job) || (b.local && b.chapters.every(c => !c.audio))) && <div className="narration-progress" role="status">
+                              <span>{job.status === "failed" ? `Audio failed${job.error ? ` - ${job.error}` : ""}` : job.status === "queued" ? "Queued - waiting for worker" : job.status === "ready" ? "Attaching audio..." : `${job.status[0].toUpperCase() + job.status.slice(1)}${job.currentChapter ? ` - ${job.currentChapter}` : ""} - ${Math.round(job.progressPct)}%`}</span>
+                              {job.status === "failed" && <button type="button" onClick={() => void retryNarration(job)}>Retry</button>}
+                            </div>}
                             {progress && (
                               <div className="library-progress">
                                 <div>
@@ -1172,6 +1256,7 @@ export default function ReaderApp() {
                     </button>
                   </div>
                 )}
+                {jobError && <p role="status">{jobError}</p>}
                 {sharedNext && (
                   <button
                     className="secondary-button"
@@ -1204,11 +1289,12 @@ export default function ReaderApp() {
         {modal === "import" && !isGuest && (
           <AddBookWizard
             onClose={() => setModal("")}
-            onImported={(b) => {
+            onImported={(b, generating) => {
               objects.current.push(b.pdf, ...(b.cover ? [b.cover] : []), ...b.chapters.map((c) => c.audio));
               setBooks((x) => [...x, b]);
               setModal("");
-              open(b);
+              if (generating) { setJobRefresh(n => n + 1); setReading(false); }
+              else open(b);
               notify("Your book is on the shelf.");
             }}
           />

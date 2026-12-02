@@ -1,7 +1,8 @@
-import type { Book } from "@pagechime/core";
+import type { Book, NormalizedBookSource } from "@pagechime/core";
 // Legacy names are a persistence contract; retain account data across brand updates.
 export type StoredBook = {
   book: Book;
+  narrationSource?: NormalizedBookSource;
   pdf?: Blob | null;
   cover?: Blob | null;
   audio: { name: string; blob: Blob }[];

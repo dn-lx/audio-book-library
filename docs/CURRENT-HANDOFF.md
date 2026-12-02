@@ -15,3 +15,7 @@ Supabase sign-in bridge (REQ-024) is uncommitted on develop. Typecheck and 19 AP
 <!-- AGENT_TASK_STATE_END -->
 
 Web UI simplification is uncommitted on develop; requested Node suite passed (32 tests). Typecheck remains pending; local dev asset preparation is blocked by esbuild ancestor-directory access denial, so rendered desktop/mobile verification remains pending. See UI-SIMPLIFICATION-OUTPUT.md. No deployment occurred.
+
+Narration job backend (Step 2) is uncommitted on develop. The migration is local only; worker deployment, storage signing against Supabase, and an independent security review remain pending. See NARRATION-JOBS-OUTPUT.md. No external writes occurred.
+
+Narration progress UI and local bundle attachment are uncommitted on develop. Typecheck passes; build is blocked by esbuild directory access denial. Budget checked an existing export only. Browser host unavailable; rendered flows and attachment/retry regressions remain unverified. See NARRATION-PROGRESS-OUTPUT.md. No deployment or external writes occurred.
