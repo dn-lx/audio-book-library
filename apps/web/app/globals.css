@@ -3860,3 +3860,23 @@ button.player-book {
 .player .player-more .timer-control, .player .player-more .volume-control { display: flex; }
 
 .audio-status { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 25; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); font-size: 12px; }
+/* Reader controls and floating menus */
+.brand-logo { flex: none; }
+.topbar .icon-button, .account-menu summary { width: 36px; height: 36px; min-width: 36px; min-height: 36px; display: grid; place-items: center; padding: 0; }
+.account-menu > div { top: calc(100% + 8px); right: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(41,46,36,0.12); padding: 6px; min-width: 170px; z-index: 40; }
+.player-more > div { bottom: calc(100% + 12px); right: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 14px 36px rgba(41,46,36,0.16); padding: 12px; min-width: 240px; z-index: 40; }
+.ebook-heading { position: static; height: auto; }
+.ebook-tools { max-width: 820px; margin: 0 auto 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+.ebook-tool-actions { flex: 0 1 auto; justify-content: center; flex-wrap: wrap; }
+.ebook-actions { width: auto; }
+.ebook-follow { width: auto; }
+.ebook-download { width: auto; display: flex; align-items: center; gap: 6px; padding: 0 8px; }
+.ebook-paper { max-width: 820px; }
+.book-metadata { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.book-metadata span { border: 1px solid var(--line); border-radius: 999px; padding: 4px 8px; color: var(--muted); font-size: 12px; }
+.generate-audio { border: 1px solid var(--line); border-radius: 999px; padding: 8px 12px; min-height: 36px; }
+@media (max-width: 600px) { .topbar-left { gap: 3px; } .chapter-trigger { max-width: 16vw; } .topbar-right { gap: 0; } }
+
+.focus-reading .topbar { display: flex; }
+@media (max-width: 600px) { .topbar-left .chapter-trigger { min-width: 0; } .topbar-back { white-space: nowrap; } }
+@media (max-width: 380px) { .topbar { padding-inline: 4px; } .topbar-brand { font-size: 15px; } .topbar-add { font-size: 11px; padding-inline: 6px; } .chapter-trigger { max-width: 12vw; } }

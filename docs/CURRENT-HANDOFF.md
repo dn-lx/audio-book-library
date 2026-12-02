@@ -21,3 +21,5 @@ Narration job backend (Step 2) is uncommitted on develop. The migration is local
 Narration progress UI and local bundle attachment are uncommitted on develop. Typecheck passes; build is blocked by esbuild directory access denial. Budget checked an existing export only. Browser host unavailable; rendered flows and attachment/retry regressions remain unverified. See NARRATION-PROGRESS-OUTPUT.md. No deployment or external writes occurred.
 
 Web UI modernization is in progress on develop. The compact shell and four-step wizard are implemented but need rendered desktop/mobile verification and remaining polish; asset preparation fails with esbuild directory access denial. See UI-MODERNIZATION-OUTPUT.md. No deployment occurred.
+
+Reader control restoration is uncommitted on develop. Requested 33-test Node suite passed. Typecheck did not complete in this environment; the dev server is blocked by esbuild ancestor-directory access denial, so rendered desktop/mobile verification and the generate-audio interaction remain pending. No deployment or external writes occurred. See UI-CONTROLS-OUTPUT.md.

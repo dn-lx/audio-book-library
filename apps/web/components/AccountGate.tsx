@@ -417,7 +417,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
       </div>
       <section className="account-panel">
         <div className="account-wordmark">
-          <Leaf weight="duotone" /> Pagechime.
+          <img src="/icons/pagechime.svg" alt="" width={32} height={32} className="brand-logo" /> Pagechime.
         </div>
         <h1>
           {loading

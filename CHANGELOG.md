@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Restore reader controls, shelf metadata and one-click narration for local text books.
+
 - Begin a compact web reading layout and four-step audiobook creation flow.
 
 - Show narration progress on the shelf and attach completed audio to local books.

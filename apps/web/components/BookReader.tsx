@@ -543,33 +543,15 @@ export default function BookReader({
             {book.chapters.length}
           </p>
         </div>
-        <div className="ebook-actions">
-          <button
-            className="icon-button"
-            aria-label="Bookmark this moment"
-            title="Bookmark this moment"
-            onClick={bookmark}
-          >
-            <BookmarkSimple />
-          </button>
-          <button
-            className="fullscreen-button"
-            aria-label={focus ? "Exit fullscreen" : "Enter fullscreen"}
-            aria-pressed={focus}
-            onClick={() => void toggleFullscreen()}
-          >
-            {focus ? <ArrowsIn /> : <ArrowsOut />}
-            <span>{focus ? "Exit" : "Fullscreen"}</span>
-          </button>
-        </div>
+
       </div>
       {focus && fullscreenNotice && (
         <p className="fullscreen-notice" role="status">
           {fullscreenNotice}
         </p>
       )}
-      <details className="reader-settings"><summary aria-label="Reader settings">Aa</summary><div className="ebook-tools">
-        <div className="view-switch" aria-label="Reading view">
+      <div className="ebook-tools">
+        {book.pdf && <div className="view-switch" aria-label="Reading view">
           <button
             aria-pressed={mode === "text"}
             className={mode === "text" ? "active" : ""}
@@ -588,7 +570,7 @@ export default function BookReader({
             <FilePdf size={16} />
             {libraryMenu ? "PDF" : "Original PDF"}
           </button>}
-        </div>
+        </div>}
         {book.pdf && mode === "pdf" && book.editions?.some((e) => e.kind === "pdf") && (
           <label className="edition-choice">
             Edition
@@ -621,7 +603,7 @@ export default function BookReader({
             <Waveform size={16} />
             <span>Voice</span>
           </button>}
-          <button
+          {!!chapter.segments.length && !!book.chapters.some(c => c.audio) && <button
             className="ebook-follow"
             aria-label="Follow audio"
             aria-pressed={follow}
@@ -632,7 +614,7 @@ export default function BookReader({
             }}
           >
             Follow audio <span>{follow ? "On" : "Off"}</span>
-          </button>
+          </button>}
           {voiceChoices && (
             <Modal
               title="A voice to read with"
@@ -750,6 +732,7 @@ export default function BookReader({
               </fieldset>
             </Modal>
           )}
+          {mode === "text" && !isGuest && first && <button onClick={() => { const seg = chapter.segments[first.segment]; onAnnotate({ quote: first.text, chapter: readingChapter, page: seg.page, time: seg.start, segment: first.segment, offset: first.start, endSegment: first.segment, endOffset: first.end }, "note"); }}><NotePencil size={16} /> Make a note</button>}
           <button
             className="icon-button ebook-download"
             aria-label={offlineLabel}
@@ -761,11 +744,29 @@ export default function BookReader({
             }
             aria-pressed={isOffline}
           >
-            <DownloadSimple />
+            <DownloadSimple /> <span>{offlineLabel}</span>
+          </button>
+        <div className="ebook-actions">
+          <button
+            className="icon-button"
+            aria-label="Bookmark this moment"
+            title="Bookmark this moment"
+            onClick={bookmark}
+          >
+            <BookmarkSimple />
+          </button>
+          <button
+            className="fullscreen-button"
+            aria-label={focus ? "Exit fullscreen" : "Enter fullscreen"}
+            aria-pressed={focus}
+            onClick={() => void toggleFullscreen()}
+          >
+            {focus ? <ArrowsIn /> : <ArrowsOut />}
+            <span>{focus ? "Exit" : "Fullscreen"}</span>
           </button>
         </div>
+        </div>
       </div>
-      </details>
       {mode === "pdf" ? (
         <div
           className="reading-page pdf-page"

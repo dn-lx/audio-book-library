@@ -63,6 +63,7 @@ import {
   validateBook,
   readerClient,
   type NarrationJob,
+  type NormalizedBookSource,
 } from "@pagechime/core";
 import { materialize } from "../lib/storage";
 import { unpackZip } from "../lib/zip";
@@ -164,6 +165,7 @@ export default function ReaderApp() {
   } = storage;
   const [jobs, setJobs] = useState<NarrationJob[]>([]);
   const [jobRefresh, setJobRefresh] = useState(0);
+  const [generatingBooks, setGeneratingBooks] = useState<string[]>([]);
   const [jobError, setJobError] = useState("");
   const attaching = useRef(new Set<string>());
   const jobsOwner = useRef<string | undefined>(undefined);
@@ -368,6 +370,27 @@ export default function ReaderApp() {
     for (const job of jobs) if (!latest.has(job.bookId) || latest.get(job.bookId)!.createdAt < job.createdAt) latest.set(job.bookId, job);
     for (const job of latest.values()) if (job.status === "ready" && !attaching.current.has(job.id)) void attach(job);
   }, [account?.id, jobs, boot, getLocalBooks, putLocalBook, notify]);
+  async function generateAudioForBook(book: Book) {
+    if (generatingBooks.includes(book.id)) return;
+    setGeneratingBooks(ids => [...ids, book.id]);
+    try {
+      const record = (await getLocalBooks()).find(r => r.book.id === book.id);
+      if (!record) throw Error("Book unavailable.");
+      const source: NormalizedBookSource = record.narrationSource || {
+        schemaVersion: 1, id: book.id, title: book.title, author: book.author, sourceType: "text",
+        chapters: book.chapters.map((chapter, i) => {
+          const paragraphs = chapter.segments.map(segment => segment.text.trim()).filter(Boolean);
+          return { id: `chapter-${i + 1}`, title: chapter.title, paragraphs, text: paragraphs.join("\n\n") };
+        }),
+      };
+      if (source.chapters.some(chapter => !chapter.text.trim())) throw Error("Text unavailable.");
+      if (!record.narrationSource) await putLocalBook({ ...record, narrationSource: source });
+      const { job } = await api.createNarrationJob({ bookId: book.id, source, engine: "qwen", voicePreset: "stoic-calm" });
+      setJobs(current => [job, ...current.filter(existing => existing.id !== job.id)]);
+      setJobError(""); setJobRefresh(n => n + 1);
+    } catch { setJobError("Could not start audio. Please check the book text and try again."); }
+    finally { setGeneratingBooks(ids => ids.filter(id => id !== book.id)); }
+  }
   async function retryNarration(job: NarrationJob) {
     try {
       const record = (await getLocalBooks()).find(r => r.book.id === job.bookId);
@@ -999,8 +1022,8 @@ export default function ReaderApp() {
         )}
         <div className="main-shell">
           <header className="topbar">
-            <div className="topbar-left">{reading ? <><button className="topbar-back" onClick={showLibrary}><ArrowLeft size={16} /> Library</button><button className="chapter-trigger" onClick={() => setDrawer(true)}>{p.book?.chapters[p.chapter]?.title || 'Contents & Bookmarks'} <CaretRight size={14} /></button></> : <button className="topbar-brand" onClick={showLibrary}>Pagechime<span>.</span></button>}</div>
-            {!reading && <div className="topbar-right"><button className="primary-button topbar-add" onClick={() => openModal(isGuest ? "join" : "import")}>+ Add book</button><IconButton label="Search" onClick={() => openModal("search")}><MagnifyingGlass /></IconButton><IconButton label="Notes" onClick={() => openModal(isGuest ? "join" : "notes")}><TextAa /></IconButton><IconButton label={theme === "night" ? "Use paper theme" : "Use night theme"} onClick={() => setTheme(theme === "night" ? "paper" : "night")}>{theme === "night" ? <Sun /> : <Moon />}</IconButton><details className="account-menu"><summary aria-label="Account menu"><User size={18} /></summary><div><button onClick={() => isGuest ? requestAccount() : openModal("account")}>Account</button><button onClick={() => isGuest ? requestAccount() : void logout()}>{isGuest ? "Sign in" : "Sign out"}</button>{account?.role === "admin" && <button onClick={() => openModal("publish")}>Admin Publish</button>}</div></details></div>}
+            <div className="topbar-left"><img src="/icons/pagechime.svg" alt="" width={28} height={28} className="brand-logo" />{reading ? <><button className="topbar-back" onClick={showLibrary}><ArrowLeft size={16} /> Library</button><button className="chapter-trigger" onClick={() => setDrawer(true)}>{p.book?.chapters[p.chapter]?.title || 'Contents & Bookmarks'} <CaretRight size={14} /></button></> : <button className="topbar-brand" onClick={showLibrary}>Pagechime<span>.</span></button>}</div>
+            <div className="topbar-right">{!reading && <button className="primary-button topbar-add" onClick={() => openModal(isGuest ? "join" : "import")}>+ Add book</button>}<IconButton label="Search" onClick={() => openModal("search")}><MagnifyingGlass /></IconButton><IconButton label="Notes" onClick={() => openModal(isGuest ? "join" : "notes")}><TextAa /></IconButton><IconButton label={theme === "night" ? "Use paper theme" : "Use night theme"} onClick={() => setTheme(theme === "night" ? "paper" : "night")}>{theme === "night" ? <Sun /> : <Moon />}</IconButton><details className="account-menu"><summary aria-label="Account menu"><User size={18} /></summary><div><button onClick={() => isGuest ? requestAccount() : openModal("account")}>Account</button><button onClick={() => isGuest ? requestAccount() : void logout()}>{isGuest ? "Sign in" : "Sign out"}</button>{account?.role === "admin" && <button onClick={() => openModal("publish")}>Admin Publish</button>}</div></details></div>
           </header>
           <AnimatePresence mode="wait" initial={false}>
             {reading && p.book ? (
@@ -1181,6 +1204,7 @@ export default function ReaderApp() {
                           <div className="featured-info">
                             <h3>{b.title}</h3>
                             <p className="book-author">{b.author}</p>
+                            <div className="book-metadata"><span>{b.chapters.length} chapters</span><span>{b.chapters.some(c => c.audio) ? listeningLength(b.duration) : "Text only"}</span>{b.chapters.some(c => c.audio) && <span>{b.voice}</span>}</div>
                             {job && (activeJob(job) || (b.local && b.chapters.every(c => !c.audio))) && <div className="narration-progress" role="status">
                               <span>{job.status === "failed" ? `Audio failed${job.error ? ` - ${job.error}` : ""}` : job.status === "queued" ? "Queued - waiting for worker" : job.status === "ready" ? "Attaching audio..." : `${job.status[0].toUpperCase() + job.status.slice(1)}${job.currentChapter ? ` - ${job.currentChapter}` : ""} - ${Math.round(job.progressPct)}%`}</span>
                               {job.status === "failed" && <button type="button" onClick={() => void retryNarration(job)}>Retry</button>}<progress max="100" value={job.progressPct} />
@@ -1202,6 +1226,7 @@ export default function ReaderApp() {
                                 {progress ? "Continue" : "Read"}
                                 <ArrowRight size={18} />
                               </button>
+                              {b.local && b.chapters.every(c => !c.audio) && (!job || job.status === "failed") && <button className="generate-audio" disabled={generatingBooks.includes(b.id)} onClick={() => void generateAudioForBook(b)}>{generatingBooks.includes(b.id) ? "Starting?" : "Generate audio"}</button>}
                               {b.chapters.some(c => !!c.audio) && <button
                                 className="round-play"
                                 aria-label={`Listen to ${b.title}`}
