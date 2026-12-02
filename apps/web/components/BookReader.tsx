@@ -568,7 +568,7 @@ export default function BookReader({
           {fullscreenNotice}
         </p>
       )}
-      <div className="ebook-tools">
+      <details className="reader-settings"><summary aria-label="Reader settings">Aa</summary><div className="ebook-tools">
         <div className="view-switch" aria-label="Reading view">
           <button
             aria-pressed={mode === "text"}
@@ -765,6 +765,7 @@ export default function BookReader({
           </button>
         </div>
       </div>
+      </details>
       {mode === "pdf" ? (
         <div
           className="reading-page pdf-page"

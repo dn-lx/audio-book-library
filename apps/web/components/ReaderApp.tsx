@@ -985,8 +985,7 @@ export default function ReaderApp() {
       <div
         className={`app-shell ${p.book ? "has-player" : ""} ${reading ? "is-reading" : ""} ${fullscreen.active ? "focus-reading" : ""}`}
       >
-        {!narrow && <aside className="sidebar">{sidebar}</aside>}
-        {narrow && drawer && (
+        {drawer && (
           <Modal
             title="Your library"
             className="library-drawer"
@@ -998,29 +997,8 @@ export default function ReaderApp() {
         )}
         <div className="main-shell">
           <header className="topbar">
-            <div className="topbar-left">
-              {!fullscreen.active && libraryMenu}
-              <span className="breadcrumb">
-                MY LIBRARY
-                {reading && (
-                  <>
-                    <CaretRight size={12} />
-                    <span>{p.book?.title}</span>
-                  </>
-                )}
-              </span>
-            </div>
-            <div className="topbar-right">
-              <span className="topbar-note">
-                <span className="status-dot" />A place to slow down
-              </span>
-              <IconButton
-                label="Reading help"
-                onClick={() => openModal("help")}
-              >
-                <Question />
-              </IconButton>
-            </div>
+            <div className="topbar-left">{reading ? <><button onClick={showLibrary}>? Library</button><button className="chapter-trigger" onClick={() => setDrawer(true)}>{p.book?.chapters[p.chapter]?.title || 'Contents & Bookmarks'} ?</button></> : <button className="topbar-brand" onClick={showLibrary}>Pagechime<span>.</span></button>}</div>
+            {!reading && <div className="topbar-right"><button className="primary-button topbar-add" onClick={() => openModal(isGuest ? "join" : "import")}>+ Add book</button><IconButton label="Search" onClick={() => openModal("search")}><MagnifyingGlass /></IconButton><IconButton label="Notes" onClick={() => openModal(isGuest ? "join" : "notes")}><TextAa /></IconButton><IconButton label={theme === "night" ? "Use paper theme" : "Use night theme"} onClick={() => setTheme(theme === "night" ? "paper" : "night")}>{theme === "night" ? <Sun /> : <Moon />}</IconButton><details className="account-menu"><summary aria-label="Account menu">?</summary><div><button onClick={() => isGuest ? requestAccount() : openModal("account")}>Account</button><button onClick={() => isGuest ? requestAccount() : void logout()}>{isGuest ? "Sign in" : "Sign out"}</button>{account?.role === "admin" && <button onClick={() => openModal("publish")}>Admin Publish</button>}</div></details></div>}
           </header>
           <AnimatePresence mode="wait" initial={false}>
             {reading && p.book ? (
@@ -1203,7 +1181,7 @@ export default function ReaderApp() {
                             <p className="book-author">{b.author}</p>
                             {job && (activeJob(job) || (b.local && b.chapters.every(c => !c.audio))) && <div className="narration-progress" role="status">
                               <span>{job.status === "failed" ? `Audio failed${job.error ? ` - ${job.error}` : ""}` : job.status === "queued" ? "Queued - waiting for worker" : job.status === "ready" ? "Attaching audio..." : `${job.status[0].toUpperCase() + job.status.slice(1)}${job.currentChapter ? ` - ${job.currentChapter}` : ""} - ${Math.round(job.progressPct)}%`}</span>
-                              {job.status === "failed" && <button type="button" onClick={() => void retryNarration(job)}>Retry</button>}
+                              {job.status === "failed" && <button type="button" onClick={() => void retryNarration(job)}>Retry</button>}<progress max="100" value={job.progressPct} />
                             </div>}
                             {progress && (
                               <div className="library-progress">
@@ -1222,13 +1200,13 @@ export default function ReaderApp() {
                                 {progress ? "Continue" : "Read"}
                                 <ArrowRight size={18} />
                               </button>
-                              <button
+                              {b.chapters.some(c => !!c.audio) && <button
                                 className="round-play"
                                 aria-label={`Listen to ${b.title}`}
                                 onClick={() => open(b, true)}
                               >
                                 <Play weight="fill" />
-                              </button>
+                              </button>}
                               {b.local && (
                                 <IconButton
                                   label={`Remove ${b.title}`}
@@ -1270,7 +1248,8 @@ export default function ReaderApp() {
             )}
           </AnimatePresence>
         </div>
-        {p.book && <Player p={p} reading={reading} onOpen={showReader} />}
+        {p.book && p.book.chapters.some(c => !!c.audio) && <Player p={p} reading={reading} onOpen={showReader} />}
+        {reading && p.book && !p.book.chapters.some(c => !!c.audio) && jobs.some(j => j.bookId === p.book!.id && activeJob(j)) && <div className="audio-status" role="status">Generating audio?</div>}
         <AnimatePresence>
           {notice && (
             <motion.div
@@ -1289,12 +1268,12 @@ export default function ReaderApp() {
         {modal === "import" && !isGuest && (
           <AddBookWizard
             onClose={() => setModal("")}
-            onImported={(b, generating) => {
+            onImported={(b, generating, stay) => {
               objects.current.push(b.pdf, ...(b.cover ? [b.cover] : []), ...b.chapters.map((c) => c.audio));
-              setBooks((x) => [...x, b]);
-              setModal("");
+              setBooks((x) => [...x.filter(book => book.id !== b.id), b]);
+              if (!stay) setModal("");
               if (generating) { setJobRefresh(n => n + 1); setReading(false); }
-              else open(b);
+              else open(b, b.chapters.some(c => !!c.audio));
               notify("Your book is on the shelf.");
             }}
           />
@@ -1526,7 +1505,7 @@ function Player({
             ))}
           </select>
         </label>
-        <label className={`timer-control ${p.sleep ? "on" : ""}`}>
+        <details className="player-more"><summary aria-label="More playback options">???</summary><div><label className={`timer-control ${p.sleep ? "on" : ""}`}>
           <Clock size={18} />
           <select
             aria-label="Sleep timer"
@@ -1559,7 +1538,7 @@ function Player({
             defaultValue="1"
             onChange={(e) => p.setVolume(Number(e.target.value))}
           />
-        </label>
+        </label></div></details>
       </div>
     </section>
   );

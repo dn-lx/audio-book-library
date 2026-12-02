@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Begin a compact web reading layout and four-step audiobook creation flow.
+
 - Show narration progress on the shelf and attach completed audio to local books.
 
 - Add account-scoped narration job APIs and worker storage signing.

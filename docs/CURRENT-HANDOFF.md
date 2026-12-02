@@ -19,3 +19,5 @@ Web UI simplification is uncommitted on develop; requested Node suite passed (32
 Narration job backend (Step 2) is uncommitted on develop. The migration is local only; worker deployment, storage signing against Supabase, and an independent security review remain pending. See NARRATION-JOBS-OUTPUT.md. No external writes occurred.
 
 Narration progress UI and local bundle attachment are uncommitted on develop. Typecheck passes; build is blocked by esbuild directory access denial. Budget checked an existing export only. Browser host unavailable; rendered flows and attachment/retry regressions remain unverified. See NARRATION-PROGRESS-OUTPUT.md. No deployment or external writes occurred.
+
+Web UI modernization is in progress on develop. The compact shell and four-step wizard are implemented but need rendered desktop/mobile verification and remaining polish; asset preparation fails with esbuild directory access denial. See UI-MODERNIZATION-OUTPUT.md. No deployment occurred.

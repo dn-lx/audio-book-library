@@ -8,7 +8,7 @@ Accepted scope: Next.js website and Expo React Native app, based on Agent Projec
 - Local implementation and API tests are present; build, browser verification and independent security review remain pending. Existing legacy accounts are not automatically linked by email.
 
 ## [ ] REQ-023 ? Import text and Colab books
-- Import text, GitHub Markdown, Colab ZIP bundles, or PDF/audio through a three-step wizard; support text-only reading and synchronized bundle audio.
+- Import text, GitHub Markdown, Colab ZIP bundles, or PDF/audio through a four-step wizard with live narration status; support text-only reading and synchronized bundle audio.
 - Verify storage, validation, browser import and reader behavior on desktop and mobile, build and budget. Local implementation and unit tests are present; rendered and build verification remain pending.
 
 ## [ ] REQ-022 ? Normalize multi-source book text
