@@ -25,7 +25,7 @@ test("live audio highlights actual word intervals, pauses, seeks and preserves s
     data: { username: u.username, password: u.password },
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Open book", exact: true }).click();
+  await page.getByRole("button", { name: "Read", exact: true }).click();
   // Observe in the browser so runner polling cannot skip this short real cue.
   const quietWord = page.waitForFunction(
     () => document.querySelector(".spoken-word")?.textContent === "quiet",
@@ -139,7 +139,7 @@ test("mixed-cue chapters keep following a long uncued passage without invented w
     data: { username: u.username, password: u.password },
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Open book", exact: true }).click();
+  await page.getByRole("button", { name: "Read", exact: true }).click();
   await page.getByLabel("Chapter playback position").fill("4.2");
   await page
     .getByRole("button", { name: "Play narration", exact: true })
@@ -180,7 +180,7 @@ test.describe("seeking while audio metadata loads", () => {
     try {
       await page.goto("/");
       await page
-        .getByRole("button", { name: "Open book", exact: true })
+        .getByRole("button", { name: "Read", exact: true })
         .click();
       const position = page.getByLabel("Chapter playback position");
       await position.fill("4.2");

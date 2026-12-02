@@ -326,8 +326,8 @@ kbd {
   padding: 0 58px 32px;
 }
 .library-intro {
-  min-height: 309px;
-  padding-top: 46px;
+  min-height: 190px;
+  padding-top: 24px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1689,7 +1689,7 @@ button.player-book {
     padding-right: 90px;
   }
   .library-intro {
-    min-height: 350px;
+    min-height: 200px;
   }
   .featured-book {
     min-height: 415px;
@@ -1805,8 +1805,8 @@ button.player-book {
     padding-right: 25px;
   }
   .library-intro {
-    min-height: 290px;
-    padding-top: 35px;
+    min-height: 180px;
+    padding-top: 24px;
   }
   .library-intro h1 {
     font-size: 55px;
@@ -1992,8 +1992,8 @@ button.player-book {
   }
   .library-intro {
     padding-top: 28px;
-    min-height: 270px;
-    align-items: flex-start;
+    min-height: 160px;
+    align-items: center;
   }
   .library-intro .eyebrow {
     font-size: 7px;

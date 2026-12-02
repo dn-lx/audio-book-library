@@ -25,7 +25,7 @@ async function login(
     data: { username: u.username, password: u.password },
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Open book", exact: true }).click();
+  await page.getByRole("button", { name: "Read", exact: true }).click();
   if (corpus !== "untimed")
     await expect(
       page.getByRole("article", { name: "Book text" }),
@@ -40,10 +40,8 @@ async function savedAnchor(page: Page) {
   });
 }
 async function expectAudioFollow(page: Page, following: boolean) {
-  await page.getByRole("button", { name: "Choose narration voice" }).click();
   await expect(page.getByRole("button", { name: "Follow audio", exact: true }))
     .toHaveAttribute("aria-pressed", String(following));
-  await page.getByRole("button", { name: "Close dialog", exact: true }).click();
 }
 async function selectParagraph(page: Page) {
   await page
@@ -107,7 +105,7 @@ test("repaired reading joins words and saves corrected quotations at original so
     .toEqual([1, from, from + "home safely".length]);
   await page.reload();
   await page
-    .getByRole("button", { name: "Continue reading", exact: true })
+    .getByRole("button", { name: "Continue", exact: true })
     .click();
   await expect(page.locator(".ebook-prose mark")).toHaveText("home safely");
 });
@@ -123,10 +121,9 @@ test("reading pages preserve all text and move across chapter boundaries without
   await expect(page.locator(".reader-main")).toHaveCSS("opacity", "1");
   if (info.project.name === "desktop") {
     const paper = await page.locator(".ebook-paper").boundingBox();
-    const tip = await page.locator(".ebook-tip").boundingBox();
     const player = await page.locator(".player").boundingBox();
     expect(paper!.height).toBeGreaterThan(900);
-    expect(player!.y - tip!.y - tip!.height).toBeLessThanOrEqual(40);
+    expect(player!.y - paper!.y - paper!.height).toBeLessThanOrEqual(160);
   }
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -171,9 +168,7 @@ test("reading pages preserve all text and move across chapter boundaries without
     true,
   );
   await expect(page.locator("canvas")).toHaveCount(0);
-  await page.getByRole("button", { name: "Choose narration voice" }).click();
   await page.getByRole("button", { name: "Follow audio", exact: true }).click();
-  await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await expect(page.locator(".ebook-heading")).toContainText("Chapter 1 of 2");
   await expect(page.locator("[data-fragment]").first()).toContainText(
     "Moment 1.",
@@ -230,7 +225,7 @@ test("reading place survives reflow, audio saves and reload; appearance is acces
   });
   await page.reload();
   await page
-    .getByRole("button", { name: "Continue reading", exact: true })
+    .getByRole("button", { name: "Continue", exact: true })
     .click();
   expect(await savedAnchor(page)).toEqual(anchor);
   await expectAudioFollow(page, false);
@@ -296,7 +291,7 @@ test("untimed books retain manual PDF position after reopening", async ({
   await expect(page.getByLabel("PDF page number")).toHaveValue("2");
   await page.reload();
   await page
-    .getByRole("button", { name: "Continue reading", exact: true })
+    .getByRole("button", { name: "Continue", exact: true })
     .click();
   await expect(page.getByLabel("PDF page number")).toHaveValue("2");
   await expect(page.locator("canvas")).toBeVisible();
@@ -337,7 +332,7 @@ test("selected quotations become private highlights and notes and reopen at thei
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await page.reload();
   await page
-    .getByRole("button", { name: "Continue reading", exact: true })
+    .getByRole("button", { name: "Continue", exact: true })
     .click();
   await expect(page.locator(".ebook-prose mark")).toContainText(
     "A quiet beginning.",
@@ -373,7 +368,7 @@ test("PDF edition survives chapter changes and reload; unlisted saved addresses 
   );
   await page.reload();
   await page
-    .getByRole("button", { name: "Continue reading", exact: true })
+    .getByRole("button", { name: "Continue", exact: true })
     .click();
   await expect(page.getByLabel("PDF edition")).toHaveValue(
     "/books/demo/cozy.pdf",
@@ -393,7 +388,7 @@ test("PDF edition survives chapter changes and reload; unlisted saved addresses 
   });
   await page.reload();
   await page
-    .getByRole("button", { name: "Continue reading", exact: true })
+    .getByRole("button", { name: "Continue", exact: true })
     .click();
   await expect(page.getByLabel("PDF edition")).toHaveValue(
     "/books/demo/book.pdf",

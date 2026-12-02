@@ -1017,20 +1017,7 @@ export default function ReaderApp() {
               >
                 <div className="library-intro">
                   <div>
-                    <p className="eyebrow">
-                      <span className="small-line" />
-                      READ A LITTLE. FEEL A LITTLE MORE.
-                    </p>
-                    <h1>
-                      Your next
-                      <br />
-                      quiet <em>moment.</em>
-                    </h1>
-                    <p className="intro-copy">
-                      A good book, a familiar voice.
-                      <br />
-                      Pick up wherever life left you.
-                    </p>
+                    <h1>Your <em>library.</em></h1>
                   </div>
                   <div className="intro-ornament" aria-hidden="true">
                     <svg viewBox="0 0 160 160">
@@ -1042,11 +1029,6 @@ export default function ReaderApp() {
                       />
                       <circle cx="112" cy="124" r="3" />
                     </svg>
-                    <span>
-                      MAKE ROOM
-                      <br />
-                      FOR YOURSELF
-                    </span>
                   </div>
                 </div>
                 <div className="section-heading">
@@ -1135,41 +1117,14 @@ export default function ReaderApp() {
                             >
                               <Cover book={b} />
                             </motion.div>
-                            <div className="cover-caption">
-                              <Headphones size={15} />
-                              READ & LISTEN
-                            </div>
                           </div>
                           <div className="featured-info">
-                            <span className="book-category">
-                              {b.local
-                                ? "YOUR PERSONAL LIBRARY"
-                                : "A PRACTICE IN POSSIBILITY"}
-                            </span>
                             <h3>{b.title}</h3>
-                            <p className="book-author">by {b.author}</p>
-                            <p className="book-description">
-                              {b.description ||
-                                "Some pages are better with a little company. Read and listen at your own pace."}
-                            </p>
-                            <div className="book-facts">
-                              <span>
-                                <BookOpen />
-                                {b.pageCount} pages
-                              </span>
-                              <span>
-                                <Clock />
-                                {listeningLength(b.duration)}
-                              </span>
-                              <span>
-                                <Headphones />
-                                {b.chapters.length} chapters
-                              </span>
-                            </div>
+                            <p className="book-author">{b.author}</p>
                             {progress && (
                               <div className="library-progress">
                                 <div>
-                                  <span>Your place is waiting</span>
+                                  <span>Progress</span>
                                   <span>{Math.round(percent)}%</span>
                                 </div>
                                 <progress max="100" value={percent} />
@@ -1180,7 +1135,7 @@ export default function ReaderApp() {
                                 className="primary-button"
                                 onClick={() => open(b, false)}
                               >
-                                {progress ? "Continue reading" : "Open book"}
+                                {progress ? "Continue" : "Read"}
                                 <ArrowRight size={18} />
                               </button>
                               <button
@@ -1199,10 +1154,6 @@ export default function ReaderApp() {
                                 </IconButton>
                               )}
                             </div>
-                            <span className="voice-note">
-                              <span className="status-dot" />
-                              {b.voice || "Your audio, your pace"}
-                            </span>
                           </div>
                         </motion.article>
                       );
@@ -1211,11 +1162,7 @@ export default function ReaderApp() {
                 ) : (
                   <div className="empty-library">
                     <BookOpen size={48} weight="thin" />
-                    <h3>Every shelf starts with one book.</h3>
-                    <p>
-                      Add a PDF and its audio to make a little space for
-                      reading.
-                    </p>
+                    <h3>Your library is empty.</h3>
                     <button
                       className="primary-button"
                       onClick={() => openModal(isGuest ? "join" : "import")}
@@ -1234,21 +1181,6 @@ export default function ReaderApp() {
                     {sharedBusy ? "Loading books…" : "More shared books"}
                   </button>
                 )}
-                <div className="library-footer">
-                  <div>
-                    <Leaf size={20} />
-                    <p>
-                      No rush. No reading streaks.
-                      <br />
-                      <span>Just you and the next page.</span>
-                    </p>
-                  </div>
-                  <span>
-                    {isGuest
-                      ? "Sign in to save your reading place."
-                      : "Your place, saved just for you."}
-                  </span>
-                </div>
               </motion.main>
             )}
           </AnimatePresence>

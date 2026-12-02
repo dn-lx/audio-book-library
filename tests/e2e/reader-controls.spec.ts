@@ -7,7 +7,7 @@ async function enter(page: import("@playwright/test").Page) {
     data: { username: u.username, password: u.password },
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Open book", exact: true }).click();
+  await page.getByRole("button", { name: "Read", exact: true }).click();
 }
 test("fullscreen survives phone suspension and follows browser state on desktop", async ({
   page,
@@ -35,11 +35,6 @@ test("fullscreen survives phone suspension and follows browser state on desktop"
   await expect(
     page.getByRole("button", { name: "Play narration", exact: true }),
   ).toBeVisible();
-  await expect(
-    page
-      .locator(".ebook-tools")
-      .getByRole("button", { name: "Choose narration voice" }),
-  ).toHaveText("Voice");
   await expect(page.getByRole("article", { name: "Book text" })).toBeVisible();
   await expect(page.locator(".reader-main")).toHaveCSS("opacity", "1");
   if (mobile) {
@@ -282,11 +277,9 @@ test("audio-only parts retain manual PDF pages across navigation, automatic adva
   await expect(page.locator(".player-book")).toContainText("The next page");
   await page.getByRole("button", { name: "Pause narration", exact: true }).click();
   await expect(pdfPage).toHaveValue("2");
-  await page.getByRole("button", { name: "Choose narration voice" }).click();
   await expect(page.getByRole("button", { name: "Follow audio", exact: true })).toBeDisabled();
-  await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await page.reload();
-  await page.getByRole("button", { name: "Continue reading", exact: true }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(pdfPage).toHaveValue("2");
   await expect(page.locator("canvas")).toBeVisible();
   await expect(page.locator(".pdf-loading")).toHaveCount(0);

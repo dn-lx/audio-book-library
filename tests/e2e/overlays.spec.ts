@@ -6,7 +6,7 @@ async function guest(page: Page, read = true) {
   await page
     .getByRole("button", { name: "Continue as guest", exact: true })
     .click();
-  const open = page.getByRole("button", { name: "Open book", exact: true });
+  const open = page.getByRole("button", { name: "Read", exact: true });
   await expect(open).toBeVisible();
   if (read) {
     await open.click();

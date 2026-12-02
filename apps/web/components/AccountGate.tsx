@@ -191,8 +191,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
     const initial = generation.current;
     (async () => {
       try {
-        const config = await api.authConfig().catch(() => null);
-        setAuthEnabled(!!config?.googleEnabled);
+        void api.authConfig().then((c) => setAuthEnabled(!!c?.googleEnabled)).catch(() => {});
         const callback = await completeOAuthCallback();
         if (callback) { await enter(callback); return; }
         if (localStorage.getItem("leaf.reader.logged-out")) {
@@ -219,8 +218,10 @@ export default function AccountGate({ children }: { children: ReactNode }) {
           } catch {}
         }
         if (e instanceof ReaderApiError && e.status === 401) {
+          const hadRemembered = !!localStorage.getItem(remembered);
           localStorage.removeItem(remembered);
-          await workerScope(null).catch(() => {});
+          if (hadRemembered) await workerScope(null).catch(() => {});
+          else void workerScope(null).catch(() => {});
         }
         if (!(e instanceof ReaderApiError && e.status === 401)) setError(e instanceof Error ? e.message : "Please try again.");
         setLoading(false);
@@ -418,7 +419,6 @@ export default function AccountGate({ children }: { children: ReactNode }) {
         <div className="account-wordmark">
           <Leaf weight="duotone" /> Pagechime.
         </div>
-        <p className="eyebrow">YOUR READING SPACE</p>
         <h1>
           {loading
             ? "Settling you in…"
@@ -426,11 +426,6 @@ export default function AccountGate({ children }: { children: ReactNode }) {
               ? "Make yourself at home."
               : "Welcome back."}
         </h1>
-        <p className="account-intro">
-          {invite || register
-            ? "Choose your account details. Your books, thoughts and little bookmarks will have a place of their own."
-            : "Your next chapter is waiting. Sign in to pick up where you left off."}
-        </p>
         {!loading && (
           <form
             onSubmit={async (e) => {
@@ -543,7 +538,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
             </div>
             {(invite || register) && (
               <p className="account-hint">
-                Use at least 12 characters for your password.
+                At least 12 characters.
               </p>
             )}
             {notice && <p role="status" className="account-hint">{notice}</p>}
@@ -556,8 +551,8 @@ export default function AccountGate({ children }: { children: ReactNode }) {
               {busy
                 ? "A moment…"
                 : invite || register
-                  ? "Create my account"
-                  : "Enter my library"}
+                  ? "Create account"
+                  : "Sign in"}
               <ArrowRight />
             </button>
           </form>
@@ -565,7 +560,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
         <div className="account-options">
           {authEnabled && !invite && <>
             <button type="button" className="guest-button" disabled={busy} onClick={() => { setBusy(true); void startGoogleSignIn().catch(e => { setError(e instanceof Error ? e.message : "Please try again."); setBusy(false); }); }}>Continue with Google</button>
-            <button type="button" className="text-button" disabled={busy} onClick={() => { setLegacy(v => !v); setError(""); setNotice(""); }}>{legacy ? "Use email sign-in" : "Use legacy username sign-in"}</button>
+            <button type="button" className="text-button" disabled={busy} onClick={() => { setLegacy(v => !v); setError(""); setNotice(""); }}>{legacy ? "Use email" : "Use username"}</button>
           </>}
           {!invite && !loading && (
             <button
@@ -579,8 +574,8 @@ export default function AccountGate({ children }: { children: ReactNode }) {
               }}
             >
               {register
-                ? "Already have an account? Sign in"
-                : "New here? Create an account"}
+                ? "Sign in"
+                : "Create account"}
             </button>
           )}
           <button
@@ -591,15 +586,6 @@ export default function AccountGate({ children }: { children: ReactNode }) {
           >
             Continue as guest <ArrowRight />
           </button>
-          <p className="account-hint">
-            Guests can read and listen. Create an account to save bookmarks,
-            notes, reading progress and offline books.
-          </p>
-          {invite && (
-            <p className="account-hint">
-              Your invitation is private and can be used once.
-            </p>
-          )}
         </div>
       </section>
     </main>

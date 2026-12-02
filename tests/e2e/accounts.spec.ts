@@ -10,9 +10,11 @@ async function signIn(
   navigate = true,
 ) {
   if (navigate) await page.goto("/");
+  const legacy = page.getByRole("button", { name: "Use username", exact: true });
+  if (await legacy.isVisible()) await legacy.click();
   await page.getByLabel("Username or email", { exact: true }).fill(u.username);
   await page.getByLabel("Password", { exact: true }).fill(u.password);
-  await page.getByRole("button", { name: "Enter my library" }).click();
+  await page.getByRole("button", { name: "Sign in" }).click();
   await expect(
     page.getByRole("heading", { name: "A Quiet Beginning", exact: true }),
   ).toBeVisible();
@@ -40,7 +42,7 @@ async function logout(page: Page) {
   ).toBeVisible();
   // The reader closes immediately; the form becomes available after worker cleanup/revocation.
   await expect(
-    page.getByRole("button", { name: "Enter my library", exact: true }),
+    page.locator("form").getByRole("button", { name: "Sign in", exact: true }),
   ).toBeEnabled();
 }
 test("sign-in is accessible and only shared catalog files allow guests", async ({
@@ -80,7 +82,7 @@ test("notes and bookmarks stay private across account switches and a fresh brows
   const alice = await user(page),
     bob = await user(page);
   await signIn(page, alice);
-  await page.getByRole("button", { name: "Open book", exact: true }).click();
+  await page.getByRole("button", { name: "Read", exact: true }).click();
   await page.getByRole("button", { name: "Bookmark this moment" }).click();
   await notes(page);
   await page
@@ -159,7 +161,7 @@ test("offline outbox survives reload, restarts workers, and logout clears other 
 }) => {
   const alice = await user(page);
   await signIn(page, alice);
-  await page.getByRole("button", { name: "Open book", exact: true }).click();
+  await page.getByRole("button", { name: "Read", exact: true }).click();
   await page.getByRole("button", { name: "Save offline", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Remove offline copy", exact: true }),
@@ -282,7 +284,7 @@ test("guest reading has no personal saves, account requests or persistent progre
   await expect(
     page.getByRole("heading", { name: "A Quiet Beginning", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Open book", exact: true }).click();
+  await page.getByRole("button", { name: "Read", exact: true }).click();
   await page.getByRole("button", { name: "Bookmark this moment" }).click();
   await expect(
     page.getByRole("heading", { name: "Keep your place" }),
@@ -342,7 +344,7 @@ test("email signup and password reveal create an account that can sign in again"
   });
   await page.goto("/");
   await page
-    .getByRole("button", { name: "New here? Create an account" })
+    .getByRole("button", { name: "Create account" })
     .click();
   await page.getByLabel("Your name", { exact: true }).fill("A new reader");
   const email = `reader-${Date.now()}-${info.project.name}@example.com`;
@@ -368,7 +370,7 @@ test("email signup and password reveal create an account that can sign in again"
     .analyze();
   expect(a11y.violations).toEqual([]);
   await page
-    .getByRole("button", { name: "Create my account", exact: true })
+    .locator("form").getByRole("button", { name: "Create account", exact: true })
     .click();
   await expect(
     page.getByRole("heading", { name: "A Quiet Beginning", exact: true }),
@@ -378,7 +380,7 @@ test("email signup and password reveal create an account that can sign in again"
     username: email.toUpperCase(),
     password: "A long test password, for reading.",
   });
-  await page.getByRole("button", { name: "Open book", exact: true }).click();
+  await page.getByRole("button", { name: "Read", exact: true }).click();
   await expect(page.getByRole("article", { name: "Book text" })).toBeVisible();
   await notes(page);
   await page
@@ -417,7 +419,7 @@ test("created accounts recover through sign-in after an initial sync failure", a
 }, info) => {
   await page.goto("/");
   await page
-    .getByRole("button", { name: "New here? Create an account" })
+    .getByRole("button", { name: "Create account" })
     .click();
   await page.getByLabel("Your name", { exact: true }).fill("A reader");
   const email = `recover-${Date.now()}-${info.project.name}@example.com`;
@@ -429,16 +431,16 @@ test("created accounts recover through sign-in after an initial sync failure", a
     data: { username: email },
   });
   await page
-    .getByRole("button", { name: "Create my account", exact: true })
+    .locator("form").getByRole("button", { name: "Create account", exact: true })
     .click();
   await expect(page.locator(".account-error")).toContainText(
     "Your account was created",
   );
   await expect(
-    page.getByRole("button", { name: "Enter my library", exact: true }),
+    page.locator("form").getByRole("button", { name: "Sign in", exact: true }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "Enter my library", exact: true })
+    .locator("form").getByRole("button", { name: "Sign in", exact: true })
     .click();
   await expect(
     page.getByRole("heading", { name: "A Quiet Beginning", exact: true }),

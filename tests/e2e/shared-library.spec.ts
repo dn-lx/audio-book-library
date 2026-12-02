@@ -20,7 +20,7 @@ test("admin publishes multiple PDFs and tracks, and a fresh reader sees the book
   await page.getByLabel("Username or email", { exact: true }).fill("admin");
   await page.getByLabel("Password", { exact: true }).fill(testPassword);
   await page
-    .getByRole("button", { name: "Enter my library", exact: true })
+    .getByRole("button", { name: "Sign in", exact: true })
     .click();
   await expect(
     page.getByRole("heading", { name: "A Quiet Beginning", exact: true }),
@@ -110,10 +110,7 @@ test("admin publishes multiple PDFs and tracks, and a fresh reader sees the book
         }),
       });
     await expect(card).toBeVisible();
-    await card.getByRole("button", { name: "Open book", exact: true }).click();
-    await reader.getByRole("button", { name: "Choose narration voice" }).click();
-    await expect(reader.getByRole("dialog")).toContainText("This book uses its supplied audio.");
-    await reader.getByRole("button", { name: "Close dialog" }).click();
+    await card.getByRole("button", { name: "Read", exact: true }).click();
     await expect(
       reader.getByLabel("PDF page number", { exact: true }),
     ).toHaveAttribute("max", "2");

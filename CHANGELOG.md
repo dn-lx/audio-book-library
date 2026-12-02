@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Simplify the web library, account, import and reading interfaces.
+
 - Add Supabase email and Google sign-in alongside legacy reader accounts.
 
 - Added a three-step book import for text, GitHub, Colab bundles and PDF/audio, including text-only reading.

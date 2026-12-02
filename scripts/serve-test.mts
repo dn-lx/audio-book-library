@@ -1,6 +1,6 @@
 import http from "node:http";
 import { readFile, stat } from "node:fs/promises";
-import { resolve, extname } from "node:path";
+import { resolve, extname, sep } from "node:path";
 import { createReaderApi } from "../server/reader-api.ts";
 import { proxyReader, authorizeMedia } from "../server/web-boundary.ts";
 import { createSharedLibraryApi } from "../server/shared-library-api.ts";
@@ -396,8 +396,8 @@ http
         type = types[extname(name)];
       } else {
         let file = resolve(root, "." + path);
-        if (file !== root && !file.startsWith(root + "/")) throw Error();
-        if ((await stat(file)).isDirectory()) file += "/index.html";
+        if (file !== root && !file.startsWith(root + sep)) throw Error();
+        if ((await stat(file)).isDirectory()) file = resolve(file, "index.html");
         body = await readFile(file);
         type = types[extname(file)] || "application/octet-stream";
       }

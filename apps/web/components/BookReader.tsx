@@ -621,24 +621,24 @@ export default function BookReader({
             <Waveform size={16} />
             <span>Voice</span>
           </button>}
+          <button
+            className="ebook-follow"
+            aria-label="Follow audio"
+            aria-pressed={follow}
+            disabled={!chapter.segments.length}
+            onClick={() => {
+              pendingFollow.current = null;
+              setFollow(!follow);
+            }}
+          >
+            Follow audio <span>{follow ? "On" : "Off"}</span>
+          </button>
           {voiceChoices && (
             <Modal
               title="A voice to read with"
               onClose={() => onVoiceMenu(false)}
             >
               {voiceChoices}
-              <button
-                className="ebook-follow"
-                aria-label="Follow audio"
-                aria-pressed={follow}
-                disabled={!chapter.segments.length}
-                onClick={() => {
-                  pendingFollow.current = null;
-                  setFollow(!follow);
-                }}
-              >
-                Follow audio <span>{follow ? "On" : "Off"}</span>
-              </button>
             </Modal>
           )}
           <button
@@ -1009,10 +1009,6 @@ export default function BookReader({
       {!!book.editions?.length && (
         <details className="book-editions">
           <summary>Book editions & downloads</summary>
-          <p>
-            Read here with adjustable text, or keep an edition for your
-            preferred reader. The cozy PDF also includes the workbook fields.
-          </p>
           <div>
             {book.editions.map((edition) =>
               isGuest ? (
@@ -1032,33 +1028,6 @@ export default function BookReader({
             </a>
           )}
         </details>
-      )}
-      {mode === "text" && first && (
-        <div className="ebook-tip">
-          <span>Select a sentence to keep it.</span>
-          <button
-            onClick={() => {
-              const f = first,
-                s = chapter.segments[f.segment];
-              onAnnotate(
-                {
-                  quote: f.text.slice(0, 2000),
-                  chapter: readingChapter,
-                  page: s.page,
-                  time: s.start,
-                  segment: f.segment,
-                  offset: f.start,
-                  endSegment: f.segment,
-                  endOffset: Math.min(f.end, f.start + 2000),
-                },
-                "note",
-              );
-            }}
-          >
-            <NotePencil size={16} />
-            Make a note
-          </button>
-        </div>
       )}
     </section>
   );
