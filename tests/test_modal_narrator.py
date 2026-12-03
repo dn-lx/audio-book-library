@@ -220,6 +220,57 @@ class ModalNarratorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, self.assertRaisesRegex(RuntimeError, "gpu down"):
             self.mn._qwen_synthesizer("stoic-calm")(self._items(tmp, 2), mock.Mock())
 
+    def test_failed_part_spawn_cancels_spawned_calls_and_raises(self):
+        spawned = []
+
+        def spawn(texts, ref, preset):
+            if len(spawned) == 3:  # the reference call and two parts are already running
+                raise RuntimeError("spawn failed")
+            spawned.append(_Call({"reference": b"R", "seconds": 0}))
+            return spawned[-1]
+
+        self.mn.qwen_speech.spawn.side_effect = spawn
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaisesRegex(RuntimeError, "spawn failed"):
+            self.mn._qwen_synthesizer("stoic-calm")(self._items(tmp, 5), mock.Mock())
+        spawned[0].cancel.assert_not_called()  # the reference call had already finished
+        for call in spawned[1:]:
+            call.cancel.assert_called_once()
+
+    # The GPU function itself.
+    def _stub_speech(self, synthesize):
+        sys.modules["colab_narrator"].synthesize = mock.Mock(side_effect=synthesize)
+        sf = types.ModuleType("soundfile")
+        sf.read = lambda path: (Path(path).read_bytes(), 24000)
+        sf.write = lambda path, data, rate, subtype: Path(path).write_bytes(f"{subtype}:{rate}:".encode() + data)
+        sys.modules["soundfile"] = sf  # removed again by the sys.modules patch in setUp
+        return sys.modules["colab_narrator"].synthesize
+
+    def test_qwen_speech_designs_the_voice_once(self):
+        def synthesize(engine, text, out, sample, preset, work_dir):
+            (work_dir / f"qwen-ref-{preset}.wav").write_bytes(b"REF")
+
+        synthesize = self._stub_speech(synthesize)
+        result = self.mn.qwen_speech([], None, "stoic-calm")
+        self.assertEqual(set(result), {"reference", "seconds"})
+        self.assertEqual(result["reference"], b"REF")
+        self.assertGreaterEqual(result["seconds"], 0)
+        synthesize.assert_called_once()
+        self.assertIsNone(synthesize.call_args.args[3])
+
+    def test_qwen_speech_clones_the_reference_for_every_text(self):
+        samples = []
+
+        def synthesize(engine, text, out, sample, preset):
+            samples.append(sample.read_bytes())
+            out.write_bytes(text.encode())
+
+        synthesize = self._stub_speech(synthesize)
+        result = self.mn.qwen_speech(["one", "two", "three"], b"REF", "stoic-calm")
+        self.assertEqual(result["wavs"], [b"PCM_16:24000:one", b"PCM_16:24000:two", b"PCM_16:24000:three"])
+        self.assertGreaterEqual(result["seconds"], 0)
+        self.assertEqual(samples, [b"REF"] * 3)
+        self.assertEqual([c.args[1] for c in synthesize.call_args_list], ["one", "two", "three"])
+
 
 if __name__ == "__main__":
     unittest.main()

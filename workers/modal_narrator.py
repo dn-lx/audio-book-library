@@ -75,6 +75,15 @@ def group_parts(texts: list[str], limit: int = PART_CHARS) -> list[list[int]]:
     return parts
 
 
+def _cancel(calls: list) -> None:
+    """Best-effort cancel: one failing cancel never hides the original error or skips the rest."""
+    for call in calls:
+        try:
+            call.cancel()
+        except Exception:
+            pass
+
+
 def _wait_for(calls: list, beat, on_result) -> None:
     """Wait for spawned GPU calls, calling beat(done, total) at least every HEARTBEAT_SECONDS.
     Any failure, including a closed job raised by beat, cancels every call."""
@@ -88,11 +97,7 @@ def _wait_for(calls: list, beat, on_result) -> None:
                 on_result(futures[future], future.result())
             beat(len(calls) - len(pending), len(calls))
     except BaseException:
-        for call in calls:
-            try:
-                call.cancel()
-            except Exception:
-                pass
+        _cancel(calls)
         raise
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
@@ -116,7 +121,13 @@ def _qwen_synthesizer(preset: str):
             for item, wav in zip(parts[index], result["wavs"]):
                 items[item][1].write_bytes(wav)
 
-        calls = [qwen_speech.spawn([items[i][0] for i in part], reference["reference"], preset) for part in parts]
+        calls = []
+        try:
+            for part in parts:
+                calls.append(qwen_speech.spawn([items[i][0] for i in part], reference["reference"], preset))
+        except BaseException:
+            _cancel(calls)
+            raise
         _wait_for(calls, beat, save)
         return seconds
 
