@@ -128,10 +128,107 @@ export class MemoryDatabase implements Database {
         });
         result = id;
       }
+    } else if (name === "book_narration_sweep") {
+      this.sweepNarration();
+      result = null;
+    } else if (name === "book_narration_admit_job") {
+      result = this.admitNarration(a.p_job);
+    } else if (name === "book_narration_capacity") {
+      const admin = this.table("book_reader_accounts").some(
+        (x) => x.id === a.p_account && x.role === "admin",
+      );
+      const { total, readers } = this.activeNarration();
+      result = admin
+        ? { limit: 10, free: Math.max(0, 10 - total) }
+        : { limit: 9, free: Math.max(0, Math.min(10 - total, 9 - readers)) };
     } else throw Error("Unknown RPC");
     return result as T;
   }
+  sweepNarration() {
+    const now = Date.now(),
+      stamp = new Date(now).toISOString();
+    for (const job of this.table("book_narration_jobs"))
+      if (
+        ["synthesizing", "aligning", "packaging"].includes(job.status) &&
+        Date.parse(job.updated_at) < now - 600000
+      )
+        Object.assign(job, {
+          status: "failed",
+          error: "The audio generator stopped responding. Please try again.",
+          updated_at: stamp,
+        });
+      else if (
+        job.status === "queued" &&
+        Date.parse(job.created_at) < now - 1800000
+      )
+        Object.assign(job, {
+          status: "failed",
+          error: "No audio generator picked this book up. Please try again.",
+          updated_at: stamp,
+        });
+  }
+  activeNarration() {
+    const admins = new Set(
+      this.table("book_reader_accounts")
+        .filter((x) => x.role === "admin")
+        .map((x) => x.id),
+    );
+    const active = this.table("book_narration_jobs").filter((x) =>
+      activeStatuses.includes(x.status),
+    );
+    return {
+      total: active.length,
+      readers: active.filter((x) => !admins.has(x.account_id)).length,
+    };
+  }
+  admitNarration(job: Record<string, any>) {
+    this.sweepNarration();
+    const account = this.table("book_reader_accounts").find(
+      (x) => x.id === job.account_id,
+    );
+    if (!account || account.active !== true) return "inactive";
+    const admin = account.role === "admin";
+    if (!admin && (account.supabase_user_id == null || account.email == null))
+      return "unverified";
+    const own = this.table("book_narration_jobs").filter(
+      (x) => x.account_id === account.id,
+    );
+    if (own.some((x) => activeStatuses.includes(x.status)))
+      return "active_limit";
+    const today = own.filter(
+      (x) => Date.parse(x.created_at) > Date.now() - 86400000,
+    );
+    if (
+      !admin &&
+      (today.filter((x) => x.status !== "failed").length >= 3 ||
+        today.length >= 6)
+    )
+      return "daily_limit";
+    const { total, readers } = this.activeNarration();
+    if (total >= 10 || (!admin && readers >= 9)) return "busy";
+    const now = new Date().toISOString();
+    this.table("book_narration_jobs").push({
+      id: job.id,
+      account_id: account.id,
+      book_id: job.book_id,
+      title: job.title,
+      author: job.author ?? "",
+      engine: job.engine,
+      voice_preset: job.voice_preset ?? null,
+      source_json: structuredClone(job.source_json),
+      status: "queued",
+      progress_pct: 0,
+      current_chapter: "",
+      result_zip_path: null,
+      worker_kind: null,
+      error: null,
+      created_at: now,
+      updated_at: now,
+    });
+    return "created";
+  }
 }
+const activeStatuses = ["queued", "synthesizing", "aligning", "packaging"];
 export const testPassword = "Twelve words make a quiet chapter.";
 export const ids = {
   alice: "11111111-1111-4111-8111-111111111111",

@@ -191,7 +191,20 @@ type JobRow = { id: string; account_id: string; book_id: string; title: string; 
 const jobFields = "id,account_id,book_id,title,author,engine,voice_preset,status,progress_pct,current_chapter,worker_kind,error,result_zip_path,created_at,updated_at";
 const presentJob = (r: JobRow) => ({ id: r.id, bookId: r.book_id, title: r.title, author: r.author, engine: r.engine, ...(r.voice_preset != null ? { voicePreset: r.voice_preset } : {}), status: r.status, progressPct: r.progress_pct, currentChapter: r.current_chapter, ...(r.worker_kind != null ? { workerKind: r.worker_kind } : {}), ...(r.error != null ? { error: r.error } : {}), createdAt: r.created_at, updatedAt: r.updated_at });
 const statuses = ["queued", "synthesizing", "aligning", "packaging", "ready", "failed"];
+const refusals: Record<string, [number, string]> = {
+  busy: [429, "Our audio generators are busy right now. Your book is saved. Please try again in a few minutes."],
+  active_limit: [429, "You already have a book generating. Wait for it to finish, then try again."],
+  daily_limit: [429, "You have reached today's limit of 3 audiobooks. Your book is saved. Please try again tomorrow."],
+  unverified: [403, "Audio generation needs a verified email sign-in. Your book is saved."],
+  too_long: [400, "This book is longer than the 5,000 word limit for audio. Your book is saved and you can read it."],
+};
+const refuse = (code: string, extra: Record<string, unknown> = {}) => json({ error: refusals[code][1], code, ...extra }, refusals[code][0]);
 export function createReaderApi(db: Database, pepper: string, config: ReaderAuthConfig = {}) {
+  const capacity = (account: string) => db.rpc<{ limit: number; free: number }>("book_narration_capacity", { p_account: account });
+  function dispatch(jobId: string) {
+    if (!config.modalWebhookUrl) return;
+    try { void fetch(config.modalWebhookUrl, { method: "POST", headers: { "Content-Type": "application/json", "X-Worker-Secret": config.workerSecret || "" }, body: JSON.stringify({ jobId }), signal: AbortSignal.timeout(10000) }).catch(() => {}); } catch { /* Queueing succeeds even if notification fails. */ }
+  }
   async function rate(ip: string, username: string, registration = false) {
     const key = await crypto.subtle.importKey(
       "raw",
@@ -396,7 +409,9 @@ export function createReaderApi(db: Database, pepper: string, config: ReaderAuth
           if (!b || typeof b !== "object" || Array.isArray(b) || !Object.keys(b).length || Object.keys(b).some(k => !["status", "progressPct", "currentChapter", "resultZipPath", "error"].includes(k)) || (b.status !== undefined && !statuses.includes(b.status)) || (b.progressPct !== undefined && (!Number.isInteger(b.progressPct) || b.progressPct < 0 || b.progressPct > 100)) || (b.currentChapter !== undefined && (typeof b.currentChapter !== "string" || b.currentChapter.length > 500)) || (b.error !== undefined && (typeof b.error !== "string" || b.error.length > 2000)) || (b.resultZipPath !== undefined && b.resultZipPath !== `${match[1]}.zip`)) return fail(400, "Invalid job update.");
           const changes: Record<string, unknown> = { updated_at: new Date().toISOString() };
           for (const [key, column] of Object.entries({ status: "status", progressPct: "progress_pct", currentChapter: "current_chapter", resultZipPath: "result_zip_path", error: "error" })) if (b[key] !== undefined) changes[column] = b[key];
-          await db.update("book_narration_jobs", { id: match[1] }, changes);
+          const [current] = await db.read<JobRow>("book_narration_jobs", { id: match[1] }, "id,status");
+          if (!current) return fail(404, "Job not found.");
+          if (current.status === "ready" || current.status === "failed" || !(await db.update("book_narration_jobs", { id: match[1], status: current.status }, changes))) return fail(409, "This job is no longer active.");
           return json({ ok: true });
         }
         return json({ error: "This address was not found." }, 404);
@@ -406,21 +421,35 @@ export function createReaderApi(db: Database, pepper: string, config: ReaderAuth
         const raw = await req.text();
         if (encoder.encode(raw).length > 512000) return fail(413, "Request is too large.");
         const b = JSON.parse(raw);
-        if (!b || typeof b !== "object" || Array.isArray(b) || typeof b.bookId !== "string" || !b.bookId.trim() || b.bookId.length > 160 || !["chatterbox", "qwen", "kokoro"].includes(b.engine) || (b.voicePreset !== undefined && (typeof b.voicePreset !== "string" || b.voicePreset.length > 200))) return fail(400, "Invalid job.");
+        if (!b || typeof b !== "object" || Array.isArray(b) || typeof b.bookId !== "string" || !b.bookId.trim() || b.bookId.length > 160 || b.engine !== "qwen" || (b.voicePreset !== undefined && (typeof b.voicePreset !== "string" || b.voicePreset.length > 200))) return fail(400, "Invalid job.");
         let source;
         try { source = validateNormalizedSource(b.source); } catch { return fail(400, "Invalid book source."); }
+        // The worker speaks each chapter's text; validation guarantees text === paragraphs.join("\n\n").
+        const words = source.chapters.reduce((n, c) => n + c.text.split(/\s+/).filter(Boolean).length, 0);
+        if (words > 5000) return refuse("too_long");
         const now = new Date().toISOString();
         const row: JobRow = { id: crypto.randomUUID(), account_id: a.id, book_id: b.bookId, title: source.title, author: source.author, engine: b.engine, voice_preset: b.voicePreset ?? null, source_json: source, status: "queued", progress_pct: 0, current_chapter: "", result_zip_path: null, worker_kind: null, error: null, created_at: now, updated_at: now };
-        await db.insert("book_narration_jobs", row);
-        if (config.modalWebhookUrl) {
-          try { void fetch(config.modalWebhookUrl, { method: "POST", headers: { "Content-Type": "application/json", "X-Worker-Secret": config.workerSecret || "" }, body: JSON.stringify({ jobId: row.id }), signal: AbortSignal.timeout(10000) }).catch(() => {}); } catch { /* Queueing succeeds even if notification fails. */ }
-        }
+        const result = await db.rpc<string>("book_narration_admit_job", { p_job: row });
+        if (result === "inactive") return fail(401, "Please sign in again.");
+        if (result === "busy") return refuse(result, { capacity: await capacity(a.id) });
+        if (result === "unverified" || result === "active_limit" || result === "daily_limit") return refuse(result);
+        if (result !== "created") return fail(503, "The reader service is temporarily unavailable.");
+        dispatch(row.id);
         return json({ job: presentJob(row) });
       }
       if (path === "/jobs" && req.method === "GET") {
+        await db.rpc("book_narration_sweep", {});
         const rows = await db.read<JobRow>("book_narration_jobs", { account_id: a.id }, jobFields);
+        const stale = Date.now() - 120000;
+        for (const r of rows) {
+          if (r.status !== "queued" || Date.parse(r.updated_at) >= stale) continue;
+          const updatedAt = new Date().toISOString();
+          if (!(await db.update("book_narration_jobs", { id: r.id, status: "queued" }, { updated_at: updatedAt }))) continue;
+          r.updated_at = updatedAt;
+          dispatch(r.id); // Recover from a lost or failed dispatch.
+        }
         rows.sort((x, y) => y.created_at.localeCompare(x.created_at));
-        return json({ jobs: rows.map(presentJob) });
+        return json({ jobs: rows.map(presentJob), capacity: await capacity(a.id) });
       }
       const bundle = path.match(/^\/jobs\/([a-f0-9-]+)\/bundle$/);
       if (bundle && uuid(bundle[1]) && req.method === "GET") {

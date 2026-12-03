@@ -5,6 +5,7 @@ export type NarrationJob = {
   progressPct: number; currentChapter: string; workerKind?: string; error?: string;
   createdAt: string; updatedAt: string;
 };
+export type NarrationCapacity = { limit: number; free: number };
 export type ReaderAccount = {
   id: string;
   username: string;
@@ -36,6 +37,7 @@ export class ReaderApiError extends Error {
   constructor(
     message: string,
     public status: number,
+    public code?: string,
   ) {
     super(message);
   }
@@ -84,12 +86,13 @@ export function readerClient(
       throw new ReaderApiError(
         b.error || "The reader service is unavailable.",
         r.status,
+        typeof b.code === "string" ? b.code : undefined,
       );
     return b as T;
   };
   return Object.assign(request, {
     createNarrationJob: (input: { bookId: string; source: import("./source-package").NormalizedBookSource; engine: NarrationJob["engine"]; voicePreset?: string }) => request<{ job: NarrationJob }>("/jobs", "POST", input),
-    listNarrationJobs: () => request<{ jobs: NarrationJob[] }>("/jobs"),
+    listNarrationJobs: () => request<{ jobs: NarrationJob[]; capacity?: NarrationCapacity }>("/jobs"),
     getNarrationBundle: (jobId: string) => request<{ url: string }>(`/jobs/${encodeURIComponent(jobId)}/bundle`),
     authConfig: () => request<{ supabaseUrl: string; supabaseAnonKey: string; googleEnabled: boolean }>("/auth/config"),
     supabaseLogin: (accessToken: string) => request<ReaderSession>("/auth/supabase", "POST", { accessToken }),
