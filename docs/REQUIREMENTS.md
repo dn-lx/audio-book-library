@@ -2,6 +2,10 @@
 
 Accepted scope: Next.js website and Expo React Native app, based on Agent Project Starter. Updated 2026-10-28.
 
+## [ ] REQ-026 - Hosted Qwen-Audio narration voice
+- Let the narration worker use Alibaba's `qwen-audio-3.1-tts-plus` when configured by environment variables, keeping the self-hosted Qwen path otherwise; never expose the key or workspace address in errors.
+- Verify with a real key on one short chapter (English quality, word timing, cost), tell users their book text is sent to Alibaba, and deploy Modal only with owner authorization. Mocked unit tests pass; the real API has not been called.
+
 ## [ ] REQ-025 - Limit and protect audio generation
 - Allow at most 10 active narration jobs (one held for administrators), one active job per account, three audiobooks and six attempts per reader per day, and 5,000 words per book; only administrators or email-verified Supabase sign-ins may generate. Release stuck jobs, require the worker secret on the Modal trigger, offer only the Qwen engine, show busy and free-slot messages, and show book covers.
 - Verify the migration on a real database, deploy Modal, then the migration, then the Edge Function with owner authorization, and check the screens on desktop and mobile. Unit tests and independent code review pass; the migration has not been run on any database and nothing is deployed to the backend or Modal.

@@ -12,6 +12,8 @@ Supabase sign-in bridge (REQ-024) is uncommitted on develop. Typecheck and 19 AP
 
 Audio generation limits (REQ-025) are on develop: web changes ship with the Netlify branch deploy; the migration `20261203000000_narration_job_limits.sql`, the `book-reader-api` Edge Function and the Modal app are not deployed. Deploy order: Modal, migration, Edge Function, each with owner authorization. Related external writes made earlier on 2026-12-03 with owner authorization: stored PageChime audio recordings deleted from Supabase, a Cloudflare R2 bucket `pagechime-media` and its API token created, four R2 secrets saved in Supabase, and the owner's Supabase sign-in linked to the admin reader account. R2 is not used by the code yet.
 
+Optional hosted voice (REQ-026): the worker can use Alibaba `qwen-audio-3.1-tts-plus` when `DASHSCOPE_API_KEY` and `ALIBABA_TTS_BASE_URL` (optional `ALIBABA_TTS_VOICE`, default `longanhuan_v3.1`) are in the Modal secret `pagechime-narrator`. Not deployed, no key set, never run against the real API; English quality of the voice is unconfirmed. Before activating: owner creates the key and saves the secret, add a notice that book text is sent to Alibaba, test one short chapter, then deploy Modal with owner authorization.
+
 <!-- AGENT_TASK_STATE_START -->
 {"task_id":"supabase-auth-bridge","repository":"dn-lx/pagechime","base":"develop","branch":"develop","pr":null,"status":"testing","last_verified_sha":null,"next_step":"Resolve build access; independently review security and verify migration and rendered sign-in flows.","updated_at":"2026-12-02T00:00:00.000Z"}
 <!-- AGENT_TASK_STATE_END -->
