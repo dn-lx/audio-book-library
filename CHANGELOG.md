@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Use the Alibaba voice first when configured, fall back automatically to the Modal Qwen voice if it fails, and tell users where their book text is sent.
 - Accept existing shorter passwords at sign-in, and create an audiobook from pasted text or a GitHub URL with one button.
 - Add an optional Alibaba Qwen-Audio 3.1 TTS Plus narration voice to the worker, off until its key is configured.
 - Limit audio generation with clear busy, daily-limit and sign-in messages, a "Try again" button and a free-slot count; remove the broken Chatterbox choice, fix stray question marks and show book covers. The new limits take effect only after the backend and worker are deployed.

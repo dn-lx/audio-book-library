@@ -84,7 +84,7 @@ class ColabWorkerTests(unittest.TestCase):
         self.assertEqual(statuses[-1], "ready")
         self.assertEqual(patches[-1]["progressPct"], 100)
 
-    def _run(self, fake_patch, chunks=("One.", "Two.", "Three."), engine="qwen", voice_sample=None, targets=None):
+    def _run(self, fake_patch, chunks=("One.", "Two.", "Three."), engine="qwen", voice_sample=None, targets=None, **options):
         uploads: list[str] = []
         synth_calls: list[str] = []
 
@@ -122,7 +122,7 @@ class ColabWorkerTests(unittest.TestCase):
                 mock.patch.object(cw.subprocess, "run", side_effect=write_fake_mp3),
             ):
                 try:
-                    cw.process_claimed_job("https://api.example", "secret", claimed, Path(tmp), voice_sample)
+                    cw.process_claimed_job("https://api.example", "secret", claimed, Path(tmp), voice_sample, **options)
                     error = None
                 except Exception as exc:  # noqa: BLE001
                     error = exc
@@ -265,6 +265,44 @@ class ColabWorkerTests(unittest.TestCase):
         self.assertEqual(synth, [])
         self.assertEqual(patches[-1]["status"], "failed")
         self.assertNotIn("sk-fake", patches[-1]["error"])
+
+    def test_alibaba_failure_with_fallback_does_not_mark_failed(self):
+        patches: list[dict] = []
+        boom = cw.at.AlibabaTTSError("Hosted voice unavailable.")
+        with self._env(**self._ALIBABA_ENV), mock.patch.object(cw.at, "synthesize", side_effect=boom):
+            uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f), alibaba_fallback=True)
+        self.assertIs(error, boom)
+        self.assertEqual(uploads, [])
+        self.assertNotIn("failed", [p["status"] for p in patches])
+
+    def test_alibaba_failure_without_fallback_marks_failed(self):
+        patches: list[dict] = []
+        with self._env(**self._ALIBABA_ENV), mock.patch.object(cw.at, "synthesize", side_effect=cw.at.AlibabaTTSError("x")):
+            uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f))
+        self.assertIsInstance(error, cw.at.AlibabaTTSError)
+        self.assertEqual(patches[-1]["status"], "failed")
+
+    def test_job_closed_propagates_with_fallback(self):
+        patches: list[dict] = []
+
+        def fake_patch(a, s, j, **f):
+            patches.append(f)
+            raise urllib.error.HTTPError("u", 409, "Conflict", {}, None)
+
+        with self._env(**self._ALIBABA_ENV), mock.patch.object(cw.at, "synthesize") as ali:
+            uploads, synth, error = self._run(fake_patch, alibaba_fallback=True)
+        self.assertIsInstance(error, cw.JobClosedError)
+        ali.assert_not_called()
+        self.assertNotIn("failed", [p["status"] for p in patches])
+
+    def test_allow_alibaba_false_ignores_env_keys(self):
+        for env in (self._ALIBABA_ENV, {"DASHSCOPE_API_KEY": "sk-fake"}):
+            with self._env(**env), mock.patch.object(cw.at, "synthesize") as ali:
+                uploads, synth, error = self._run(lambda a, s, j, **f: None, allow_alibaba=False)
+            self.assertIsNone(error)
+            self.assertEqual(len(synth), 3)
+            self.assertEqual(len(uploads), 1)
+            ali.assert_not_called()
 
 
 if __name__ == "__main__":

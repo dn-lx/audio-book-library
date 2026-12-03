@@ -63,7 +63,12 @@ def process_claimed_job(
     claimed: dict,
     work_dir: Path,
     voice_sample: Path | None = None,
+    allow_alibaba: bool = True,
+    alibaba_fallback: bool = False,
 ) -> Path:
+    """Narrate one claimed job. allow_alibaba=False never uses Alibaba even when keys are set.
+    alibaba_fallback=True: an Alibaba failure (other than JobClosedError) re-raises without
+    marking the job failed, so the caller can hand the same job to the Qwen GPU run."""
     job = claimed["job"]
     job_id = job["id"]
     source = claimed["source"]
@@ -79,6 +84,7 @@ def process_claimed_job(
     audios = []
     sample_hash = hashlib.sha256(voice_sample.read_bytes()).hexdigest() if voice_sample else ""
     last_pct = 0
+    use_alibaba = False
 
     def report(status: str, pct: int, label: str, heartbeat: bool = False) -> None:
         nonlocal last_pct
@@ -95,7 +101,7 @@ def process_claimed_job(
                 raise
 
     try:
-        alibaba = at.load_config()
+        alibaba = at.load_config() if allow_alibaba else None
         use_alibaba = alibaba is not None and engine == "qwen" and voice_sample is None
         for index, chapter in enumerate(chapters, 1):
             paths = []
@@ -183,6 +189,8 @@ def process_claimed_job(
     except JobClosedError:
         raise
     except Exception as exc:
+        if use_alibaba and alibaba_fallback:
+            raise
         try:
             patch_job(api_url, secret, job_id, status="failed", error=str(exc)[:400])
         except Exception:
