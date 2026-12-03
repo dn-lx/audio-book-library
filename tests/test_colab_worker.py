@@ -2,6 +2,7 @@ import hashlib
 import json
 import tempfile
 import unittest
+import urllib.error
 import wave
 from pathlib import Path
 from unittest import mock
@@ -81,6 +82,99 @@ class ColabWorkerTests(unittest.TestCase):
         self.assertIn("packaging", statuses)
         self.assertEqual(statuses[-1], "ready")
         self.assertEqual(patches[-1]["progressPct"], 100)
+
+    def _run(self, fake_patch, chunks=("One.", "Two.", "Three.")):
+        uploads: list[str] = []
+        synth_calls: list[str] = []
+
+        def fake_synth(engine, text, out_wav, sample, preset):
+            synth_calls.append(text)
+            _write_wav(out_wav, 0.2)
+
+        claimed = {
+            "job": {"id": "job-9", "engine": "qwen", "voicePreset": "stoic-calm"},
+            "source": {
+                "schemaVersion": 1,
+                "id": "b",
+                "title": "B",
+                "author": "A",
+                "sourceType": "github",
+                "chapters": [{"id": "c1", "title": "Intro", "text": " ".join(chunks), "paragraphs": list(chunks)}],
+            },
+            "uploadUrl": "https://storage.example/u.zip",
+            "resultZipPath": "u.zip",
+        }
+
+        def write_fake_mp3(cmd, check=True):
+            Path(cmd[-1]).write_bytes(b"ID3" + b"\x00" * 64)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with (
+                mock.patch.object(cw, "patch_job", side_effect=fake_patch),
+                mock.patch.object(cw, "upload_file", side_effect=lambda url, path, ct="application/zip": uploads.append(url)),
+                mock.patch.object(cw.cn, "chunk_text_for_tts", return_value=list(chunks)),
+                mock.patch.object(cw.cn, "synthesize", side_effect=fake_synth),
+                mock.patch.object(cw.cn, "align_audio_to_text", return_value=[{"word": w, "start": i * 0.2, "end": i * 0.2 + 0.2} for i, w in enumerate(chunks)]),
+                mock.patch.object(cw.cn, "duration", return_value=0.6),
+                mock.patch.object(cw.subprocess, "run", side_effect=write_fake_mp3),
+            ):
+                try:
+                    cw.process_claimed_job("https://api.example", "secret", claimed, Path(tmp))
+                    error = None
+                except Exception as exc:  # noqa: BLE001
+                    error = exc
+        return uploads, synth_calls, error
+
+    def test_secret_helper(self):
+        self.assertTrue(cw.worker_secret_matches("abc", "abc"))
+        self.assertFalse(cw.worker_secret_matches("abd", "abc"))
+        self.assertFalse(cw.worker_secret_matches(None, "abc"))
+        self.assertFalse(cw.worker_secret_matches("", "abc"))
+        self.assertFalse(cw.worker_secret_matches("", ""))
+        self.assertFalse(cw.worker_secret_matches("abc", ""))
+        self.assertFalse(cw.worker_secret_matches("abc", None))
+
+    def test_heartbeat_per_chunk_with_monotonic_progress(self):
+        patches: list[dict] = []
+        uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f))
+        self.assertIsNone(error)
+        beats = [p for p in patches if p["status"] == "synthesizing"]
+        self.assertEqual(len(beats), 3)
+        self.assertIn("part 2 of 3", beats[1]["currentChapter"])
+        self.assertTrue(all(len(p.get("currentChapter", "")) <= 500 for p in patches))
+        pcts = [p["progressPct"] for p in patches]
+        self.assertEqual(pcts, sorted(pcts))
+        self.assertEqual(len(uploads), 1)
+
+    def test_stops_on_409(self):
+        patches: list[dict] = []
+
+        def fake_patch(a, s, j, **f):
+            patches.append(f)
+            if f["status"] == "synthesizing" and len(patches) == 2:
+                raise urllib.error.HTTPError("u", 409, "Conflict", {}, None)
+
+        uploads, synth, error = self._run(fake_patch)
+        self.assertIsInstance(error, cw.JobClosedError)
+        self.assertEqual(len(synth), 1)
+        self.assertEqual(uploads, [])
+        self.assertNotIn("failed", [p["status"] for p in patches])
+
+    def test_continues_on_other_heartbeat_error(self):
+        patches: list[dict] = []
+
+        def fake_patch(a, s, j, **f):
+            patches.append(f)
+            if f["status"] == "synthesizing":
+                if len(patches) == 1:
+                    raise urllib.error.HTTPError("u", 503, "Unavailable", {}, None)
+                raise urllib.error.URLError("network down")
+
+        uploads, synth, error = self._run(fake_patch)
+        self.assertIsNone(error)
+        self.assertEqual(len(synth), 3)
+        self.assertEqual(len(uploads), 1)
+        self.assertEqual(patches[-1]["status"], "ready")
 
 
 if __name__ == "__main__":

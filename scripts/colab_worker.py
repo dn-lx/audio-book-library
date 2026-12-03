@@ -1,6 +1,7 @@
 """Automated PageChime narration worker (supports Colab Pro polling fallback and Modal one-shot)."""
 import argparse
 import hashlib
+import hmac
 import json
 import os
 import subprocess
@@ -44,6 +45,17 @@ def patch_job(api_url: str, secret: str, job_id: str, **fields) -> None:
     api_request(f"{api_url.rstrip('/')}/worker/jobs/{job_id}", "PATCH", secret, fields)
 
 
+class JobClosedError(RuntimeError):
+    """The backend reports the job is no longer active (HTTP 409); stop immediately."""
+
+
+def worker_secret_matches(provided: str | None, configured: str | None) -> bool:
+    """Constant-time check of the X-Worker-Secret header; empty/unset secrets never match."""
+    if not provided or not configured:
+        return False
+    return hmac.compare_digest(provided.encode("utf-8"), configured.encode("utf-8"))
+
+
 def process_claimed_job(
     api_url: str,
     secret: str,
@@ -56,7 +68,7 @@ def process_claimed_job(
     source = claimed["source"]
     upload_url = claimed["uploadUrl"]
     result_zip_path = claimed["resultZipPath"]
-    engine = job.get("engine") or "chatterbox"
+    engine = job.get("engine") or "qwen"
     preset = job.get("voicePreset") or "stoic-calm"
 
     job_dir = work_dir / job_id
@@ -65,20 +77,34 @@ def process_claimed_job(
     total = len(chapters)
     audios = []
     sample_hash = hashlib.sha256(voice_sample.read_bytes()).hexdigest() if voice_sample else ""
+    last_pct = 0
+
+    def report(status: str, pct: int, label: str, heartbeat: bool = False) -> None:
+        nonlocal last_pct
+        last_pct = max(last_pct, int(pct))
+        try:
+            patch_job(api_url, secret, job_id, status=status, progressPct=last_pct, currentChapter=label[:500])
+        except urllib.error.HTTPError as exc:
+            if exc.code == 409:
+                raise JobClosedError("This job is no longer active.") from exc
+            if not heartbeat:
+                raise
+        except Exception:
+            if not heartbeat:
+                raise
 
     try:
         for index, chapter in enumerate(chapters, 1):
-            pct = max(5, min(88, int(((index - 1) / max(1, total)) * 90)))
-            patch_job(
-                api_url,
-                secret,
-                job_id,
-                status="synthesizing",
-                progressPct=pct,
-                currentChapter=f"Chapter {index} of {total}: {chapter['title']}",
-            )
             paths = []
-            for chunk in cn.chunk_text_for_tts(chapter["text"]):
+            chunks = cn.chunk_text_for_tts(chapter["text"])
+            for part, chunk in enumerate(chunks, 1):
+                done = (index - 1) + (part - 1) / max(1, len(chunks))
+                report(
+                    "synthesizing",
+                    max(5, min(88, int(done / max(1, total) * 88))),
+                    f"Chapter {index} of {total}: {chapter['title']} (part {part} of {len(chunks)})",
+                    heartbeat=True,
+                )
                 key = hashlib.sha256(
                     json.dumps([chunk, engine, preset, sample_hash, "v1"], ensure_ascii=False).encode()
                 ).hexdigest()
@@ -116,18 +142,15 @@ def process_claimed_job(
             ]
             subprocess.run(cmd, check=True)
             length = cn.duration(mp3)
-            patch_job(
-                api_url,
-                secret,
-                job_id,
-                status="aligning",
-                progressPct=min(92, max(10, int(((index - 0.3) / max(1, total)) * 90))),
-                currentChapter=f"Aligning words ({index}/{total})",
+            report(
+                "aligning",
+                min(92, max(10, int(((index - 0.3) / max(1, total)) * 90))),
+                f"Aligning words ({index}/{total})",
             )
             words = cn.align_audio_to_text(mp3, chapter["text"])
             audios.append({"path": mp3, "duration": length, "aligned_words": words})
 
-        patch_job(api_url, secret, job_id, status="packaging", progressPct=95, currentChapter="Packaging bundle")
+        report("packaging", 95, "Packaging bundle")
         zip_path = job_dir / f"{job_id}.zip"
         voice_label = f"{engine} / {'author sample' if voice_sample else preset}"
         cn.build_pagechime_bundle(source, audios, zip_path, voice_label)
@@ -142,6 +165,8 @@ def process_claimed_job(
             resultZipPath=result_zip_path,
         )
         return zip_path
+    except JobClosedError:
+        raise
     except Exception as exc:
         try:
             patch_job(api_url, secret, job_id, status="failed", error=str(exc)[:400])
