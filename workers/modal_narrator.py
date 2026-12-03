@@ -4,8 +4,8 @@ The `trigger` endpoint requires the `X-Worker-Secret` header to match
 NARRATION_WORKER_SECRET, claims one queued job and routes it by the engine the user chose:
 - `qwen`: the CPU coordinator `run_qwen_job` (never Alibaba).
 - `qwen-audio-plus`: the CPU `run_alibaba_job`, which sends the book text to Alibaba Cloud's
-  hosted `qwen-audio-3.1-tts-plus` model (needs DASHSCOPE_API_KEY and ALIBABA_TTS_BASE_URL in the
-  `pagechime-narrator` secret; ALIBABA_TTS_VOICE is optional). A missing, partial or invalid
+  hosted `qwen-audio-3.1-tts-plus` model (DASHSCOPE_API_KEY and ALIBABA_TTS_BASE_URL live in the
+  `pagechime-alibaba` secret; ALIBABA_TTS_VOICE is optional). A missing, partial or invalid
   config, or a failed run, marks the job failed; no other engine is ever substituted.
 - any other engine: the job is marked failed.
 
@@ -202,7 +202,7 @@ def run_qwen_job(claimed: dict) -> str:
     image=cpu_image,
     timeout=1800,
     max_containers=10,
-    secrets=[modal.Secret.from_name("pagechime-narrator")],
+    secrets=[modal.Secret.from_name("pagechime-narrator"), modal.Secret.from_name("pagechime-alibaba")],
 )
 def run_alibaba_job(claimed: dict) -> str:
     return _execute_claimed(claimed, use_alibaba=True)

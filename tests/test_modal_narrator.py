@@ -17,8 +17,9 @@ class _Chain:
 
 
 class _Function:
-    def __init__(self, fn):
+    def __init__(self, fn, **options):
         self.fn = fn
+        self.options = options
         self.spawn = mock.Mock()
 
     def __call__(self, *a, **k):
@@ -27,7 +28,7 @@ class _Function:
 
 def _fake_modal():
     modal = types.ModuleType("modal")
-    modal.App = lambda name: types.SimpleNamespace(function=lambda **k: _Function)
+    modal.App = lambda name: types.SimpleNamespace(function=lambda **k: (lambda fn: _Function(fn, **k)))
     modal.Image = types.SimpleNamespace(debian_slim=lambda **k: _Chain())
     modal.Secret = types.SimpleNamespace(from_name=lambda name: name)
     modal.asgi_app = lambda: (lambda fn: fn)
@@ -130,6 +131,11 @@ class ModalNarratorTests(unittest.TestCase):
         self.assertFalse(kwargs["allow_alibaba"])
         self.assertTrue(callable(kwargs["synthesize_missing"]))
         self.assertEqual(kwargs["heartbeat_seconds"], self.mn.HEARTBEAT_SECONDS)
+
+    def test_only_alibaba_run_gets_alibaba_secret(self):
+        self.assertEqual(self.mn.run_alibaba_job.options["secrets"], ["pagechime-narrator", "pagechime-alibaba"])
+        for fn in (self.mn.run_qwen_job, self.mn.trigger, self.mn.qwen_speech):
+            self.assertNotIn("pagechime-alibaba", fn.options.get("secrets", []))
 
     def test_alibaba_run_has_no_gpu_hook(self):
         self.mn.run_alibaba_job(self.claimed)
