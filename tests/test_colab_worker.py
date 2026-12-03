@@ -84,16 +84,18 @@ class ColabWorkerTests(unittest.TestCase):
         self.assertEqual(statuses[-1], "ready")
         self.assertEqual(patches[-1]["progressPct"], 100)
 
-    def _run(self, fake_patch, chunks=("One.", "Two.", "Three.")):
+    def _run(self, fake_patch, chunks=("One.", "Two.", "Three."), engine="qwen", voice_sample=None, targets=None):
         uploads: list[str] = []
         synth_calls: list[str] = []
 
         def fake_synth(engine, text, out_wav, sample, preset):
             synth_calls.append(text)
+            if targets is not None:
+                targets.append(Path(out_wav).name)
             _write_wav(out_wav, 0.2)
 
         claimed = {
-            "job": {"id": "job-9", "engine": "qwen", "voicePreset": "stoic-calm"},
+            "job": {"id": "job-9", "engine": engine, "voicePreset": "stoic-calm"},
             "source": {
                 "schemaVersion": 1,
                 "id": "b",
@@ -120,7 +122,7 @@ class ColabWorkerTests(unittest.TestCase):
                 mock.patch.object(cw.subprocess, "run", side_effect=write_fake_mp3),
             ):
                 try:
-                    cw.process_claimed_job("https://api.example", "secret", claimed, Path(tmp))
+                    cw.process_claimed_job("https://api.example", "secret", claimed, Path(tmp), voice_sample)
                     error = None
                 except Exception as exc:  # noqa: BLE001
                     error = exc
@@ -220,6 +222,40 @@ class ColabWorkerTests(unittest.TestCase):
         self.assertEqual(calls[0], ("longanhuan_v3.1", "One.", cw.cn.VOICE_PRESETS["stoic-calm"]["description"]))
         self.assertEqual(bundle.call_args[0][3], "qwen-audio-3.1-tts-plus / longanhuan_v3.1 / stoic-calm")
         self.assertEqual(patches[-1]["status"], "ready")
+
+    _ALIBABA_ENV = {"DASHSCOPE_API_KEY": "sk-fake", "ALIBABA_TTS_BASE_URL": "https://fake.ap-southeast-1.maas.aliyuncs.com"}
+
+    def test_voice_sample_or_other_engine_bypasses_alibaba(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sample = Path(tmp) / "sample.wav"
+            _write_wav(sample)
+            for options in ({"voice_sample": sample}, {"engine": "other"}):
+                with self._env(**self._ALIBABA_ENV), mock.patch.object(cw.at, "synthesize") as ali:
+                    uploads, synth, error = self._run(lambda a, s, j, **f: None, **options)
+                self.assertIsNone(error)
+                self.assertEqual(len(synth), 3)
+                ali.assert_not_called()
+
+    def test_chunk_cache_keys(self):
+        def run_keys(env):
+            targets: list[str] = []
+
+            def fake_ali(config, text, target, instruction):
+                targets.append(Path(target).name)
+                _write_wav(Path(target), 0.2)
+
+            with self._env(**env), mock.patch.object(cw.at, "synthesize", side_effect=fake_ali):
+                uploads, synth, error = self._run(lambda a, s, j, **f: None, chunks=("One.",), targets=targets)
+            self.assertIsNone(error)
+            self.assertEqual(len(targets), 1)
+            return targets[0].split(".")[0]
+
+        existing = run_keys({})
+        first = run_keys({**self._ALIBABA_ENV, "ALIBABA_TTS_VOICE": "voice-a"})
+        second = run_keys({**self._ALIBABA_ENV, "ALIBABA_TTS_VOICE": "voice-b"})
+        expected = hashlib.sha256(json.dumps(["One.", "qwen", "stoic-calm", "", "v1"], ensure_ascii=False).encode()).hexdigest()
+        self.assertEqual(existing, expected)
+        self.assertEqual(len({existing, first, second}), 3)
 
     def test_partial_alibaba_config_fails_job(self):
         patches: list[dict] = []

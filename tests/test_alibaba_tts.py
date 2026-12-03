@@ -1,3 +1,4 @@
+import http.client
 import io
 import json
 import struct
@@ -172,6 +173,25 @@ class AlibabaSynthesizeTests(unittest.TestCase):
         with self.assertRaises(at.AlibabaTTSError) as ctx:
             self._run([urllib.error.URLError(f"cannot reach {BASE}")] * 4)
         self.assertNotIn("fake-workspace", str(ctx.exception))
+
+    def test_oversized_download_rejected(self):
+        with mock.patch.object(at, "MAX_AUDIO_BYTES", 16), self.assertRaises(at.AlibabaTTSError) as ctx:
+            self._run([self._ok(), _wav_bytes()])
+        self.assertIn("too large", str(ctx.exception))
+        self.assertEqual(len(self.requests), 2)
+
+    def test_incomplete_read_retried_with_safe_message(self):
+        for responses, what, count in (
+            ([http.client.IncompleteRead(b"partial-secret")] * 4, "request", 4),
+            ([self._ok(), http.client.IncompleteRead(b"partial-secret")] * 4, "download", 8),
+        ):
+            self.requests.clear()
+            self.sleeps.clear()
+            with self.assertRaises(at.AlibabaTTSError) as ctx:
+                self._run(responses)
+            self.assertEqual(str(ctx.exception), f"Alibaba speech {what} failed (network error).")
+            self.assertEqual(len(self.requests), count)
+            self.assertEqual(len(self.sleeps), 3)
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@
 Enabled only when DASHSCOPE_API_KEY and ALIBABA_TTS_BASE_URL are both set; ALIBABA_TTS_VOICE is optional.
 Book text is sent to Alibaba when enabled. Error messages are safe to show an end user.
 """
+import http.client
 import json
 import os
 import re
@@ -124,7 +125,7 @@ def _request_audio_url(config: dict, text: str, instruction: str) -> str:
             raw = resp.read(1024 * 1024)
     except urllib.error.HTTPError as exc:
         raise _http_error(exc, "request") from None
-    except (urllib.error.URLError, TimeoutError, OSError):
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError):
         raise _RetryableError("Alibaba speech request failed (network error).") from None
     try:
         data = json.loads(raw.decode("utf-8"))
@@ -159,7 +160,7 @@ def _download(url: str) -> bytes:
             data = resp.read(MAX_AUDIO_BYTES + 1)
     except urllib.error.HTTPError as exc:
         raise _http_error(exc, "download") from None
-    except (urllib.error.URLError, TimeoutError, OSError):
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError):
         raise _RetryableError("Alibaba speech download failed (network error).") from None
     if len(data) > MAX_AUDIO_BYTES:
         raise AlibabaTTSError("Alibaba speech audio is too large.")
