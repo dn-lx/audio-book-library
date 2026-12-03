@@ -1,25 +1,35 @@
-"""Modal Serverless GPU worker for automated PageChime narration & word alignment.
+"""Modal Serverless worker for automated PageChime narration & word alignment.
 
-Qwen3-TTS is the only engine (Chatterbox was removed: its float WAV output broke
-packaging). The `trigger` endpoint requires the `X-Worker-Secret` header to match
-NARRATION_WORKER_SECRET, claims one queued job and spawns the Qwen GPU function,
-which runs at most 10 containers at once. The worker sends a progress heartbeat per
-text chunk and stops immediately if the backend reports the job closed (HTTP 409).
+The `trigger` endpoint requires the `X-Worker-Secret` header to match
+NARRATION_WORKER_SECRET, claims one queued job and routes it by the engine the user chose:
+- `qwen`: the CPU coordinator `run_qwen_job` (never Alibaba).
+- `qwen-audio-plus`: the CPU `run_alibaba_job`, which sends the book text to Alibaba Cloud's
+  hosted `qwen-audio-3.1-tts-plus` model (needs DASHSCOPE_API_KEY and ALIBABA_TTS_BASE_URL in the
+  `pagechime-narrator` secret; ALIBABA_TTS_VOICE is optional). A missing, partial or invalid
+  config uses Qwen instead. If that run fails (other than the job closing), the same job is
+  handed once to `run_qwen_job`, which redoes the whole book and never uses Alibaba.
+- any other engine: the job is marked failed.
+
+`run_qwen_job` claims nothing itself: it concatenates, aligns, packages and uploads on CPU and
+fans speech out to the GPU function `qwen_speech`. It first creates the job's VoiceDesign
+reference clip once, then sends that clip to every part (~5,000 characters each, run in
+parallel) so all parts clone the same voice. The coordinator heartbeats while waiting and stops
+(cancelling GPU calls) if the backend reports the job closed (HTTP 409).
 FastAPI is imported only inside the web function (it exists only in the web image).
-
-Optional hosted engine: when both DASHSCOPE_API_KEY and ALIBABA_TTS_BASE_URL are set
-in the `pagechime-narrator` secret (ALIBABA_TTS_VOICE is optional), `trigger` spawns
-the CPU-only `run_alibaba_job` instead, which sends the book text to Alibaba Cloud's
-hosted `qwen-audio-3.1-tts-plus` model for speech; word alignment still runs locally.
-If that run fails (other than the job closing), the same job is handed once to
-`run_qwen_job`, which redoes the whole book on the GPU and never uses Alibaba.
-A partial or invalid Alibaba config logs a warning and uses Qwen.
 """
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 import os
 from pathlib import Path
 import sys
+import tempfile
+import time
 
 import modal
+
+PART_CHARS = 5000
+HEARTBEAT_SECONDS = 60
+WORKER_ENGINES = ("qwen", "qwen-audio-plus")
+UNAVAILABLE_VOICE = "This voice is not available. Choose another voice. Your book is saved."
 
 app = modal.App("pagechime-narrator")
 
@@ -42,12 +52,75 @@ qwen_image = (
     .add_local_dir("scripts", remote_path="/root/scripts")
 )
 
-alibaba_image = (
+# CPU runs (Alibaba and the Qwen coordinator): ffmpeg + faster-whisper, no torch.
+cpu_image = (
     modal.Image.debian_slim(python_version="3.11")
     .apt_install("ffmpeg")
     .pip_install("faster-whisper==1.2.1")
     .add_local_dir("scripts", remote_path="/root/scripts")
 )
+
+
+def group_parts(texts: list[str], limit: int = PART_CHARS) -> list[list[int]]:
+    """Group consecutive chunk indexes into parts of about `limit` characters (at least one chunk each)."""
+    parts: list[list[int]] = []
+    size = 0
+    for index, text in enumerate(texts):
+        if parts and size + len(text) <= limit:
+            parts[-1].append(index)
+            size += len(text)
+        else:
+            parts.append([index])
+            size = len(text)
+    return parts
+
+
+def _wait_for(calls: list, beat, on_result) -> None:
+    """Wait for spawned GPU calls, calling beat(done, total) at least every HEARTBEAT_SECONDS.
+    Any failure, including a closed job raised by beat, cancels every call."""
+    pool = ThreadPoolExecutor(max_workers=len(calls))
+    futures = {pool.submit(call.get): index for index, call in enumerate(calls)}
+    pending = set(futures)
+    try:
+        while pending:
+            done, pending = wait(pending, timeout=HEARTBEAT_SECONDS, return_when=FIRST_COMPLETED)
+            for future in done:
+                on_result(futures[future], future.result())
+            beat(len(calls) - len(pending), len(calls))
+    except BaseException:
+        for call in calls:
+            try:
+                call.cancel()
+            except Exception:
+                pass
+        raise
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
+def _qwen_synthesizer(preset: str):
+    """Hook for colab_worker.process_claimed_job: fills missing chunk WAVs using GPU parts."""
+
+    def synthesize_missing(items: list, beat) -> float:
+        parts = group_parts([text for text, _ in items])
+        beat(0, len(parts))  # stops before any GPU work if the job is already closed
+        reference: dict = {}
+        _wait_for([qwen_speech.spawn([], None, preset)], lambda done, total: beat(0, len(parts)), lambda _, result: reference.update(result))
+        seconds = float(reference["seconds"])
+
+        def save(index: int, result: dict) -> None:
+            nonlocal seconds
+            if len(result["wavs"]) != len(parts[index]):
+                raise RuntimeError("A narration part returned the wrong number of clips.")
+            seconds += float(result["seconds"])
+            for item, wav in zip(parts[index], result["wavs"]):
+                items[item][1].write_bytes(wav)
+
+        calls = [qwen_speech.spawn([items[i][0] for i in part], reference["reference"], preset) for part in parts]
+        _wait_for(calls, beat, save)
+        return seconds
+
+    return synthesize_missing
 
 
 def _execute_claimed(claimed: dict, use_alibaba: bool) -> str:
@@ -57,6 +130,7 @@ def _execute_claimed(claimed: dict, use_alibaba: bool) -> str:
 
     api_url = os.environ["PAGECHIME_API_URL"]
     secret = os.environ["NARRATION_WORKER_SECRET"]
+    extra = {} if use_alibaba else {"synthesize_missing": _qwen_synthesizer(claimed["job"].get("voicePreset") or "stoic-calm")}
     try:
         out_zip = cw.process_claimed_job(
             api_url,
@@ -65,6 +139,8 @@ def _execute_claimed(claimed: dict, use_alibaba: bool) -> str:
             Path("/tmp/pagechime-worker"),
             allow_alibaba=use_alibaba,
             alibaba_fallback=use_alibaba,
+            heartbeat_seconds=HEARTBEAT_SECONDS,
+            **extra,
         )
         return str(out_zip)
     finally:
@@ -74,8 +150,39 @@ def _execute_claimed(claimed: dict, use_alibaba: bool) -> str:
 @app.function(
     image=qwen_image,
     gpu="T4",
-    timeout=1800,
+    timeout=2700,
     max_containers=10,
+    retries=2,
+)
+def qwen_speech(texts: list[str], reference: bytes | None, preset: str) -> dict:
+    """GPU speech. reference=None: design the job's voice once and return {"reference": WAV bytes}.
+    Otherwise clone `reference` for each text and return {"wavs": [16-bit PCM WAV bytes]} in order.
+    Both include "seconds" spent in this call."""
+    sys.path.insert(0, "/root/scripts")
+    import colab_narrator as cn
+    import soundfile as sf
+
+    started = time.monotonic()
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        if reference is None:
+            cn.synthesize("qwen", "Hello.", work / "probe.wav", None, preset, work_dir=work)
+            return {"reference": (work / f"qwen-ref-{preset}.wav").read_bytes(), "seconds": time.monotonic() - started}
+        sample = work / "reference.wav"
+        sample.write_bytes(reference)
+        wavs = []
+        for index, text in enumerate(texts):
+            out = work / f"{index}.wav"
+            cn.synthesize("qwen", text, out, sample, preset)
+            data, rate = sf.read(str(out))
+            sf.write(str(out), data, rate, subtype="PCM_16")
+            wavs.append(out.read_bytes())
+    return {"wavs": wavs, "seconds": time.monotonic() - started}
+
+
+@app.function(
+    image=cpu_image,
+    timeout=7000,
     secrets=[modal.Secret.from_name("pagechime-narrator")],
 )
 def run_qwen_job(claimed: dict) -> str:
@@ -83,7 +190,7 @@ def run_qwen_job(claimed: dict) -> str:
 
 
 @app.function(
-    image=alibaba_image,
+    image=cpu_image,
     timeout=1800,
     max_containers=10,
     secrets=[modal.Secret.from_name("pagechime-narrator")],
@@ -112,6 +219,30 @@ def run_alibaba_job(claimed: dict) -> str:
         raise
 
 
+def _dispatch(claimed: dict) -> str:
+    """Start the run for the engine the user chose; returns the engine that will narrate or "failed"."""
+    sys.path.insert(0, "/root/scripts")
+    import alibaba_tts as at
+    import colab_worker as cw
+
+    job = claimed["job"]
+    engine = job.get("engine")
+    if engine not in WORKER_ENGINES:
+        cw.patch_job(os.environ["PAGECHIME_API_URL"], os.environ["NARRATION_WORKER_SECRET"], job["id"], status="failed", error=UNAVAILABLE_VOICE)
+        return "failed"
+    if engine == "qwen-audio-plus":
+        try:
+            alibaba = at.load_config()
+        except at.AlibabaConfigError:
+            alibaba = None
+        if alibaba is not None:
+            run_alibaba_job.spawn(claimed)
+            return engine
+        print("Alibaba voice config is missing, incomplete or invalid; using Modal Qwen.")
+    run_qwen_job.spawn(claimed)
+    return "qwen"
+
+
 @app.function(
     image=web_image,
     secrets=[modal.Secret.from_name("pagechime-narrator")],
@@ -122,7 +253,6 @@ def trigger():
     from fastapi.responses import JSONResponse
 
     sys.path.insert(0, "/root/scripts")
-    import alibaba_tts as at
     import colab_worker as cw
 
     web = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -132,21 +262,11 @@ def trigger():
         secret = os.environ.get("NARRATION_WORKER_SECRET", "")
         if not cw.worker_secret_matches(request.headers.get("x-worker-secret"), secret):
             return JSONResponse({"error": "Unauthorized."}, status_code=401)
-        try:
-            alibaba = at.load_config()
-        except at.AlibabaConfigError:
-            print("Alibaba voice config is incomplete or invalid; using Modal Qwen.")
-            alibaba = None
         api_url = os.environ["PAGECHIME_API_URL"].rstrip("/")
         claimed = cw.api_request(f"{api_url}/worker/claim", "POST", secret, {"workerKind": "modal"})
         job = claimed.get("job")
         if not job:
             return {"ok": True, "jobId": None}
-        job["engine"] = "qwen"
-        if alibaba is not None:
-            run_alibaba_job.spawn(claimed)
-        else:
-            run_qwen_job.spawn(claimed)
-        return {"ok": True, "jobId": job["id"], "engine": "qwen"}
+        return {"ok": True, "jobId": job["id"], "engine": _dispatch(claimed)}
 
     return web

@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 import tempfile
+import time
 import unittest
 import urllib.error
 import wave
@@ -84,12 +85,18 @@ class ColabWorkerTests(unittest.TestCase):
         self.assertEqual(statuses[-1], "ready")
         self.assertEqual(patches[-1]["progressPct"], 100)
 
-    def _run(self, fake_patch, chunks=("One.", "Two.", "Three."), engine="qwen", voice_sample=None, targets=None, **options):
+    def _run(self, fake_patch, chunks=("One.", "Two.", "Three."), engine="qwen", voice_sample=None, targets=None, align_delay=0.0, engines=None, **options):
         uploads: list[str] = []
         synth_calls: list[str] = []
 
+        def fake_align(mp3_path, text):
+            time.sleep(align_delay)
+            return [{"word": w, "start": i * 0.2, "end": i * 0.2 + 0.2} for i, w in enumerate(chunks)]
+
         def fake_synth(engine, text, out_wav, sample, preset):
             synth_calls.append(text)
+            if engines is not None:
+                engines.append(engine)
             if targets is not None:
                 targets.append(Path(out_wav).name)
             _write_wav(out_wav, 0.2)
@@ -117,7 +124,7 @@ class ColabWorkerTests(unittest.TestCase):
                 mock.patch.object(cw, "upload_file", side_effect=lambda url, path, ct="application/zip": uploads.append(url)),
                 mock.patch.object(cw.cn, "chunk_text_for_tts", return_value=list(chunks)),
                 mock.patch.object(cw.cn, "synthesize", side_effect=fake_synth),
-                mock.patch.object(cw.cn, "align_audio_to_text", return_value=[{"word": w, "start": i * 0.2, "end": i * 0.2 + 0.2} for i, w in enumerate(chunks)]),
+                mock.patch.object(cw.cn, "align_audio_to_text", side_effect=fake_align),
                 mock.patch.object(cw.cn, "duration", return_value=0.6),
                 mock.patch.object(cw.subprocess, "run", side_effect=write_fake_mp3),
             ):
@@ -215,13 +222,16 @@ class ColabWorkerTests(unittest.TestCase):
 
         env = {"DASHSCOPE_API_KEY": "sk-fake", "ALIBABA_TTS_BASE_URL": "https://fake.ap-southeast-1.maas.aliyuncs.com"}
         with self._env(**env), mock.patch.object(cw.at, "synthesize", side_effect=fake_ali), mock.patch.object(cw.cn, "build_pagechime_bundle", wraps=cw.cn.build_pagechime_bundle) as bundle:
-            uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f))
+            uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f), engine="qwen-audio-plus")
         self.assertIsNone(error)
         self.assertEqual(synth, [])
         self.assertEqual(len(calls), 3)
         self.assertEqual(calls[0], ("longanhuan_v3.1", "One.", cw.cn.VOICE_PRESETS["stoic-calm"]["description"]))
         self.assertEqual(bundle.call_args[0][3], "qwen-audio-3.1-tts-plus / longanhuan_v3.1 / stoic-calm")
         self.assertEqual(patches[-1]["status"], "ready")
+        self.assertEqual(patches[-1]["engineUsed"], "qwen-audio-plus")
+        self.assertIsInstance(patches[-1]["computeSeconds"], float)
+        self.assertTrue(all(p["engineUsed"] == "qwen-audio-plus" for p in patches))
 
     _ALIBABA_ENV = {"DASHSCOPE_API_KEY": "sk-fake", "ALIBABA_TTS_BASE_URL": "https://fake.ap-southeast-1.maas.aliyuncs.com"}
 
@@ -229,7 +239,7 @@ class ColabWorkerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             sample = Path(tmp) / "sample.wav"
             _write_wav(sample)
-            for options in ({"voice_sample": sample}, {"engine": "other"}):
+            for options in ({"voice_sample": sample, "engine": "qwen-audio-plus"}, {"engine": "other"}, {"engine": "qwen"}):
                 with self._env(**self._ALIBABA_ENV), mock.patch.object(cw.at, "synthesize") as ali:
                     uploads, synth, error = self._run(lambda a, s, j, **f: None, **options)
                 self.assertIsNone(error)
@@ -245,22 +255,26 @@ class ColabWorkerTests(unittest.TestCase):
                 _write_wav(Path(target), 0.2)
 
             with self._env(**env), mock.patch.object(cw.at, "synthesize", side_effect=fake_ali):
-                uploads, synth, error = self._run(lambda a, s, j, **f: None, chunks=("One.",), targets=targets)
+                uploads, synth, error = self._run(lambda a, s, j, **f: None, chunks=("One.",), targets=targets, engine=engine)
             self.assertIsNone(error)
             self.assertEqual(len(targets), 1)
             return targets[0].split(".")[0]
 
+        engine = "qwen"
         existing = run_keys({})
+        engine = "qwen-audio-plus"
+        qwen_fallback = run_keys({})
         first = run_keys({**self._ALIBABA_ENV, "ALIBABA_TTS_VOICE": "voice-a"})
         second = run_keys({**self._ALIBABA_ENV, "ALIBABA_TTS_VOICE": "voice-b"})
         expected = hashlib.sha256(json.dumps(["One.", "qwen", "stoic-calm", "", "v1"], ensure_ascii=False).encode()).hexdigest()
         self.assertEqual(existing, expected)
+        self.assertEqual(qwen_fallback, expected)
         self.assertEqual(len({existing, first, second}), 3)
 
     def test_partial_alibaba_config_fails_job(self):
         patches: list[dict] = []
         with self._env(DASHSCOPE_API_KEY="sk-fake"):
-            uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f))
+            uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f), engine="qwen-audio-plus")
         self.assertIsInstance(error, cw.at.AlibabaConfigError)
         self.assertEqual(synth, [])
         self.assertEqual(patches[-1]["status"], "failed")
@@ -269,7 +283,7 @@ class ColabWorkerTests(unittest.TestCase):
     def test_partial_alibaba_config_with_fallback_does_not_mark_failed(self):
         patches: list[dict] = []
         with self._env(DASHSCOPE_API_KEY="sk-fake"):
-            uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f), alibaba_fallback=True)
+            uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f), engine="qwen-audio-plus", alibaba_fallback=True)
         self.assertIsInstance(error, cw.at.AlibabaConfigError)
         self.assertEqual(uploads, [])
         self.assertNotIn("failed", [p["status"] for p in patches])
@@ -278,7 +292,7 @@ class ColabWorkerTests(unittest.TestCase):
         patches: list[dict] = []
         boom = cw.at.AlibabaTTSError("Hosted voice unavailable.")
         with self._env(**self._ALIBABA_ENV), mock.patch.object(cw.at, "synthesize", side_effect=boom):
-            uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f), alibaba_fallback=True)
+            uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f), engine="qwen-audio-plus", alibaba_fallback=True)
         self.assertIs(error, boom)
         self.assertEqual(uploads, [])
         self.assertNotIn("failed", [p["status"] for p in patches])
@@ -286,7 +300,7 @@ class ColabWorkerTests(unittest.TestCase):
     def test_alibaba_failure_without_fallback_marks_failed(self):
         patches: list[dict] = []
         with self._env(**self._ALIBABA_ENV), mock.patch.object(cw.at, "synthesize", side_effect=cw.at.AlibabaTTSError("x")):
-            uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f))
+            uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f), engine="qwen-audio-plus")
         self.assertIsInstance(error, cw.at.AlibabaTTSError)
         self.assertEqual(patches[-1]["status"], "failed")
 
@@ -298,19 +312,88 @@ class ColabWorkerTests(unittest.TestCase):
             raise urllib.error.HTTPError("u", 409, "Conflict", {}, None)
 
         with self._env(**self._ALIBABA_ENV), mock.patch.object(cw.at, "synthesize") as ali:
-            uploads, synth, error = self._run(fake_patch, alibaba_fallback=True)
+            uploads, synth, error = self._run(fake_patch, engine="qwen-audio-plus", alibaba_fallback=True)
         self.assertIsInstance(error, cw.JobClosedError)
         ali.assert_not_called()
         self.assertNotIn("failed", [p["status"] for p in patches])
 
     def test_allow_alibaba_false_ignores_env_keys(self):
         for env in (self._ALIBABA_ENV, {"DASHSCOPE_API_KEY": "sk-fake"}):
+            patches: list[dict] = []
+            engines: list[str] = []
             with self._env(**env), mock.patch.object(cw.at, "synthesize") as ali:
-                uploads, synth, error = self._run(lambda a, s, j, **f: None, allow_alibaba=False)
+                uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f), engine="qwen-audio-plus", engines=engines, allow_alibaba=False)
             self.assertIsNone(error)
             self.assertEqual(len(synth), 3)
+            self.assertEqual(engines, ["qwen"] * 3)
             self.assertEqual(len(uploads), 1)
             ali.assert_not_called()
+            self.assertEqual(patches[-1]["engineUsed"], "qwen")  # fallback reports the engine actually used
+
+    def test_engine_used_only_for_worker_engines(self):
+        patches: list[dict] = []
+        uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f), engine="chatterbox")
+        self.assertIsNone(error)
+        self.assertNotIn("engineUsed", patches[-1])
+        self.assertIn("computeSeconds", patches[-1])
+
+    def _hook(self, calls):
+        def synthesize_missing(items, beat):
+            calls.append([text for text, _ in items])
+            beat(0, 1)
+            for _, target in items:
+                _write_wav(target, 0.2)
+            beat(1, 1)
+            return 42.5
+
+        return synthesize_missing
+
+    def test_hook_fills_missing_chunks_and_reports_gpu_seconds(self):
+        patches: list[dict] = []
+        calls: list[list[str]] = []
+        with self._env():
+            uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f), chunks=("One.", "Two.", "One."), synthesize_missing=self._hook(calls))
+        self.assertIsNone(error)
+        self.assertEqual(synth, [])
+        self.assertEqual(calls, [["One.", "Two."]])
+        self.assertIn("Narrating: 1 of 1 parts ready", [p["currentChapter"] for p in patches])
+        self.assertEqual(patches[-1]["status"], "ready")
+        self.assertEqual(patches[-1]["computeSeconds"], 42.5)
+        self.assertEqual(patches[-1]["engineUsed"], "qwen")
+        self.assertEqual(len(uploads), 1)
+
+    def test_hook_not_used_for_alibaba(self):
+        calls: list[list[str]] = []
+
+        def fake_ali(config, text, target, instruction):
+            _write_wav(Path(target), 0.2)
+
+        with self._env(**self._ALIBABA_ENV), mock.patch.object(cw.at, "synthesize", side_effect=fake_ali) as ali:
+            uploads, synth, error = self._run(lambda a, s, j, **f: None, engine="qwen-audio-plus", synthesize_missing=self._hook(calls))
+        self.assertIsNone(error)
+        self.assertEqual(calls, [])
+        self.assertEqual(ali.call_count, 3)
+
+    def test_keepalive_repeats_progress_during_alignment(self):
+        patches: list[dict] = []
+        uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f), align_delay=0.3, heartbeat_seconds=0.02)
+        self.assertIsNone(error)
+        self.assertGreaterEqual([p["status"] for p in patches].count("aligning"), 3)
+        self.assertEqual(patches[-1]["status"], "ready")
+
+    def test_keepalive_409_stops_run(self):
+        patches: list[dict] = []
+
+        def fake_patch(a, s, j, **f):
+            patches.append(f)
+            if f["status"] == "aligning" and [p["status"] for p in patches].count("aligning") > 1:
+                raise urllib.error.HTTPError("u", 409, "Conflict", {}, None)
+
+        uploads, synth, error = self._run(fake_patch, align_delay=0.3, heartbeat_seconds=0.02)
+        self.assertIsInstance(error, cw.JobClosedError)
+        self.assertEqual(uploads, [])
+        self.assertNotIn("packaging", [p["status"] for p in patches])
+        self.assertNotIn("failed", [p["status"] for p in patches])
 
 
 if __name__ == "__main__":

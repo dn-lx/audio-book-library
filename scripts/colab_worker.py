@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -65,16 +66,26 @@ def process_claimed_job(
     voice_sample: Path | None = None,
     allow_alibaba: bool = True,
     alibaba_fallback: bool = False,
+    synthesize_missing=None,
+    heartbeat_seconds: float | None = None,
 ) -> Path:
-    """Narrate one claimed job. allow_alibaba=False never uses Alibaba even when keys are set.
+    """Narrate one claimed job. Alibaba is used only for engine `qwen-audio-plus` with a valid
+    config; allow_alibaba=False never uses it (a `qwen-audio-plus` job is then narrated by Qwen).
     alibaba_fallback=True: an Alibaba failure (other than JobClosedError) re-raises without
-    marking the job failed, so the caller can hand the same job to the Qwen GPU run."""
+    marking the job failed, so the caller can hand the same job to the Qwen GPU run.
+    synthesize_missing(items, beat) -> seconds: optional hook for Qwen runs without a voice sample.
+    It receives every uncached chunk as (text, target_wav), must write a 16-bit PCM WAV to each
+    target, should call beat(done, total) while waiting, and returns the compute seconds used.
+    heartbeat_seconds: when set, a background thread repeats the latest progress update at that
+    interval so long alignment/upload steps keep the job alive."""
+    started = time.monotonic()
     job = claimed["job"]
     job_id = job["id"]
     source = claimed["source"]
     upload_url = claimed["uploadUrl"]
     result_zip_path = claimed["resultZipPath"]
     engine = job.get("engine") or "qwen"
+    synth_engine = "qwen" if engine == "qwen-audio-plus" else engine
     preset = job.get("voicePreset") or "stoic-calm"
 
     job_dir = work_dir / job_id
@@ -84,12 +95,23 @@ def process_claimed_job(
     audios = []
     sample_hash = hashlib.sha256(voice_sample.read_bytes()).hexdigest() if voice_sample else ""
     last_pct = 0
+    used: dict = {}
+    latest: dict = {}
+    lock = threading.Lock()
+    stop = threading.Event()
+    closed = threading.Event()
 
     def report(status: str, pct: int, label: str, heartbeat: bool = False) -> None:
         nonlocal last_pct
+        if closed.is_set():
+            raise JobClosedError("This job is no longer active.")
         last_pct = max(last_pct, int(pct))
+        fields = {"status": status, "progressPct": last_pct, "currentChapter": label[:500], **used}
         try:
-            patch_job(api_url, secret, job_id, status=status, progressPct=last_pct, currentChapter=label[:500])
+            with lock:
+                latest.clear()
+                latest.update(fields)
+                patch_job(api_url, secret, job_id, **fields)
         except urllib.error.HTTPError as exc:
             if exc.code == 409:
                 raise JobClosedError("This job is no longer active.") from exc
@@ -99,37 +121,76 @@ def process_claimed_job(
             if not heartbeat:
                 raise
 
+    def keepalive() -> None:
+        while not stop.wait(heartbeat_seconds):
+            with lock:
+                if stop.is_set() or not latest:
+                    continue
+                try:
+                    patch_job(api_url, secret, job_id, **latest)
+                except urllib.error.HTTPError as exc:
+                    if exc.code == 409:
+                        closed.set()
+                        return
+                except Exception:
+                    pass
+
+    def beat(done: int, parts: int) -> None:
+        report("synthesizing", max(5, min(88, int(done / max(1, parts) * 88))), f"Narrating: {done} of {parts} parts ready", heartbeat=True)
+
+    def chunk_wav(chunk: str) -> Path:
+        key_parts = [chunk, synth_engine, preset, sample_hash, "v1"]
+        if use_alibaba:
+            key_parts += ["alibaba", alibaba["model"], alibaba["voice"]]
+        return job_dir / f"{hashlib.sha256(json.dumps(key_parts, ensure_ascii=False).encode()).hexdigest()}.wav"
+
+    def cached(wav: Path) -> bool:
+        digest = wav.with_suffix(".sha256")
+        return wav.exists() and digest.exists() and hashlib.sha256(wav.read_bytes()).hexdigest() == digest.read_text().strip()
+
+    def store(wav: Path) -> None:
+        tmp = wav.with_suffix(".partial.wav")
+        with wave.open(str(tmp), "rb") as f:
+            if not f.getnframes():
+                raise ValueError("Empty generated audio")
+        tmp.replace(wav)
+        wav.with_suffix(".sha256").write_text(hashlib.sha256(wav.read_bytes()).hexdigest())
+
+    if heartbeat_seconds:
+        threading.Thread(target=keepalive, daemon=True).start()
     try:
-        alibaba = at.load_config() if allow_alibaba else None
-        use_alibaba = alibaba is not None and engine == "qwen" and voice_sample is None
-        for index, chapter in enumerate(chapters, 1):
+        alibaba = at.load_config() if allow_alibaba and engine == "qwen-audio-plus" and voice_sample is None else None
+        use_alibaba = alibaba is not None
+        engine_used = "qwen-audio-plus" if use_alibaba else synth_engine
+        if engine_used in ("qwen", "qwen-audio-plus"):
+            used["engineUsed"] = engine_used
+        use_hook = synthesize_missing is not None and not use_alibaba and voice_sample is None
+        plan = [(chapter, [(chunk, chunk_wav(chunk)) for chunk in cn.chunk_text_for_tts(chapter["text"])]) for chapter in chapters]
+        compute_seconds = 0.0
+        if use_hook:
+            missing = list({wav: (chunk, wav) for _, items in plan for chunk, wav in items if not cached(wav)}.values())
+            if missing:
+                compute_seconds = float(synthesize_missing([(chunk, wav.with_suffix(".partial.wav")) for chunk, wav in missing], beat))
+                for _, wav in missing:
+                    store(wav)
+        for index, (chapter, items) in enumerate(plan, 1):
             paths = []
-            chunks = cn.chunk_text_for_tts(chapter["text"])
-            for part, chunk in enumerate(chunks, 1):
-                done = (index - 1) + (part - 1) / max(1, len(chunks))
-                report(
-                    "synthesizing",
-                    max(5, min(88, int(done / max(1, total) * 88))),
-                    f"Chapter {index} of {total}: {chapter['title']} (part {part} of {len(chunks)})",
-                    heartbeat=True,
-                )
-                key_parts = [chunk, engine, preset, sample_hash, "v1"]
-                if use_alibaba:
-                    key_parts += ["alibaba", alibaba["model"], alibaba["voice"]]
-                key = hashlib.sha256(json.dumps(key_parts, ensure_ascii=False).encode()).hexdigest()
-                wav = job_dir / f"{key}.wav"
-                digest = wav.with_suffix(".sha256")
-                if not wav.exists() or not digest.exists() or hashlib.sha256(wav.read_bytes()).hexdigest() != digest.read_text().strip():
+            for part, (chunk, wav) in enumerate(items, 1):
+                if not use_hook:
+                    done = (index - 1) + (part - 1) / max(1, len(items))
+                    report(
+                        "synthesizing",
+                        max(5, min(88, int(done / max(1, total) * 88))),
+                        f"Chapter {index} of {total}: {chapter['title']} (part {part} of {len(items)})",
+                        heartbeat=True,
+                    )
+                if not cached(wav):
                     tmp = wav.with_suffix(".partial.wav")
                     if use_alibaba:
                         at.synthesize(alibaba, chunk, tmp, cn.VOICE_PRESETS.get(preset, cn.VOICE_PRESETS["stoic-calm"])["description"])
                     else:
-                        cn.synthesize(engine, chunk, tmp, voice_sample, preset)
-                    with wave.open(str(tmp), "rb") as f:
-                        if not f.getnframes():
-                            raise ValueError("Empty generated audio")
-                    tmp.replace(wav)
-                    digest.write_text(hashlib.sha256(wav.read_bytes()).hexdigest())
+                        cn.synthesize(synth_engine, chunk, tmp, voice_sample, preset)
+                    store(wav)
                 paths.append(wav)
             if not paths:
                 raise ValueError(f"Empty chapter: {chapter['title']}")
@@ -167,19 +228,25 @@ def process_claimed_job(
         if use_alibaba:
             voice_label = f"{alibaba['model']} / {alibaba['voice']} / {preset}"
         else:
-            voice_label = f"{engine} / {'author sample' if voice_sample else preset}"
+            voice_label = f"{synth_engine} / {'author sample' if voice_sample else preset}"
         cn.build_pagechime_bundle(source, audios, zip_path, voice_label)
         upload_file(upload_url, zip_path)
+        stop.set()
         try:
-            patch_job(
-                api_url,
-                secret,
-                job_id,
-                status="ready",
-                progressPct=100,
-                currentChapter="Ready",
-                resultZipPath=result_zip_path,
-            )
+            with lock:
+                if closed.is_set():
+                    raise JobClosedError("This job is no longer active.")
+                patch_job(
+                    api_url,
+                    secret,
+                    job_id,
+                    status="ready",
+                    progressPct=100,
+                    currentChapter="Ready",
+                    resultZipPath=result_zip_path,
+                    computeSeconds=round(compute_seconds if use_hook else time.monotonic() - started, 1),
+                    **used,
+                )
         except urllib.error.HTTPError as exc:
             if exc.code == 409:
                 raise JobClosedError("This job is no longer active.") from exc
@@ -195,6 +262,8 @@ def process_claimed_job(
         except Exception:
             pass
         raise
+    finally:
+        stop.set()
 
 
 def main(argv: list[str] | None = None) -> int:

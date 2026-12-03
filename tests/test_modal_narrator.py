@@ -1,6 +1,8 @@
 import importlib.util
 import os
 import sys
+import tempfile
+import time
 import types
 import unittest
 from pathlib import Path
@@ -40,6 +42,22 @@ class AlibabaTTSError(Exception):
     pass
 
 
+class AlibabaConfigError(AlibabaTTSError):
+    pass
+
+
+class _Call:
+    def __init__(self, result=None, delay=0.0, error=None):
+        self.result, self.delay, self.error = result, delay, error
+        self.cancel = mock.Mock()
+
+    def get(self):
+        time.sleep(self.delay)
+        if self.error:
+            raise self.error
+        return self.result
+
+
 class ModalNarratorTests(unittest.TestCase):
     def setUp(self):
         self.cw = types.ModuleType("colab_worker")
@@ -48,6 +66,8 @@ class ModalNarratorTests(unittest.TestCase):
         self.cw.patch_job = mock.Mock()
         self.at = types.ModuleType("alibaba_tts")
         self.at.AlibabaTTSError = AlibabaTTSError
+        self.at.AlibabaConfigError = AlibabaConfigError
+        self.at.load_config = mock.Mock(return_value={"model": "m", "voice": "v"})
         cn = types.ModuleType("colab_narrator")
         cn.clear_model_cache = mock.Mock()
         fakes = {"modal": _fake_modal(), "colab_worker": self.cw, "alibaba_tts": self.at, "colab_narrator": cn}
@@ -88,6 +108,117 @@ class ModalNarratorTests(unittest.TestCase):
         args, kwargs = self.cw.patch_job.call_args
         self.assertEqual(args, ("https://api.example", "fake-secret", "job-1"))
         self.assertEqual(kwargs, {"status": "failed", "error": "spawn failed"})
+
+    # Routing by the claimed engine.
+    def _dispatch(self, engine):
+        claimed = {"job": {"id": "job-1", "engine": engine}}
+        routed = self.mn._dispatch(claimed)
+        self.assertEqual(claimed["job"]["engine"], engine)  # never overridden
+        return routed
+
+    def test_qwen_job_never_uses_alibaba(self):
+        self.assertEqual(self._dispatch("qwen"), "qwen")
+        self.mn.run_qwen_job.spawn.assert_called_once()
+        self.mn.run_alibaba_job.spawn.assert_not_called()
+
+    def test_audio_plus_job_uses_alibaba_when_configured(self):
+        self.assertEqual(self._dispatch("qwen-audio-plus"), "qwen-audio-plus")
+        self.mn.run_alibaba_job.spawn.assert_called_once()
+        self.mn.run_qwen_job.spawn.assert_not_called()
+
+    def test_audio_plus_job_uses_qwen_without_valid_config(self):
+        for config in ({"return_value": None}, {"side_effect": AlibabaConfigError("partial")}):
+            self.at.load_config = mock.Mock(**config)
+            self.mn.run_qwen_job.spawn.reset_mock()
+            self.assertEqual(self._dispatch("qwen-audio-plus"), "qwen")
+            self.mn.run_qwen_job.spawn.assert_called_once()
+            self.mn.run_alibaba_job.spawn.assert_not_called()
+
+    def test_unknown_engine_marks_job_failed(self):
+        self.assertEqual(self._dispatch("kokoro"), "failed")
+        self.mn.run_qwen_job.spawn.assert_not_called()
+        self.mn.run_alibaba_job.spawn.assert_not_called()
+        kwargs = self.cw.patch_job.call_args.kwargs
+        self.assertEqual(kwargs["status"], "failed")
+        self.assertNotIn("kokoro", kwargs["error"])
+
+    def test_qwen_run_uses_gpu_hook_and_never_alibaba(self):
+        self.mn.run_qwen_job({"job": {"id": "job-1", "engine": "qwen-audio-plus"}})
+        kwargs = self.cw.process_claimed_job.call_args.kwargs
+        self.assertFalse(kwargs["allow_alibaba"])
+        self.assertTrue(callable(kwargs["synthesize_missing"]))
+        self.assertEqual(kwargs["heartbeat_seconds"], self.mn.HEARTBEAT_SECONDS)
+
+    def test_alibaba_run_has_no_gpu_hook(self):
+        self.mn.run_alibaba_job(self.claimed)
+        self.assertNotIn("synthesize_missing", self.cw.process_claimed_job.call_args.kwargs)
+
+    # Parts on the GPU.
+    def test_group_parts(self):
+        self.assertEqual(self.mn.group_parts(["a" * 2000] * 5), [[0, 1], [2, 3], [4]])
+        self.assertEqual(self.mn.group_parts(["a" * 6000, "b"]), [[0], [1]])
+        self.assertEqual(self.mn.group_parts([]), [])
+
+    def _items(self, tmp, count):
+        return [(f"Text {i}. " + "x" * 2400, Path(tmp) / f"{i}.partial.wav") for i in range(count)]
+
+    def test_one_reference_per_job_passed_to_every_part(self):
+        def spawn(texts, reference, preset):
+            if reference is None:
+                return _Call({"reference": b"REF", "seconds": 1.5})
+            return _Call({"wavs": [f"wav:{t[:6]}".encode() for t in texts], "seconds": 10.0})
+
+        self.mn.qwen_speech.spawn.side_effect = spawn
+        beat = mock.Mock()
+        with tempfile.TemporaryDirectory() as tmp:
+            items = self._items(tmp, 5)
+            seconds = self.mn._qwen_synthesizer("stoic-calm")(items, beat)
+            self.assertEqual([p.read_bytes() for _, p in items], [f"wav:Text {i}".encode() for i in range(5)])
+        calls = self.mn.qwen_speech.spawn.call_args_list
+        self.assertEqual([c.args[1] for c in calls], [None, b"REF", b"REF", b"REF"])
+        self.assertEqual([len(c.args[0]) for c in calls], [0, 2, 2, 1])
+        self.assertTrue(all(c.args[2] == "stoic-calm" for c in calls))
+        self.assertEqual(seconds, 31.5)
+        beat.assert_called_with(3, 3)
+
+    def test_heartbeat_while_waiting_on_parts(self):
+        self.mn.HEARTBEAT_SECONDS = 0.02
+        self.mn.qwen_speech.spawn.side_effect = lambda texts, ref, preset: _Call({"reference": b"R", "seconds": 0} if ref is None else {"wavs": [b"w"] * len(texts), "seconds": 0}, delay=0 if ref is None else 0.3)
+        beat = mock.Mock()
+        with tempfile.TemporaryDirectory() as tmp:
+            self.mn._qwen_synthesizer("stoic-calm")(self._items(tmp, 2), beat)
+        self.assertGreaterEqual([c.args for c in beat.call_args_list].count((0, 1)), 4)
+
+    def test_closed_job_before_parts_launches_nothing(self):
+        beat = mock.Mock(side_effect=JobClosedError("closed"))
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(JobClosedError):
+            self.mn._qwen_synthesizer("stoic-calm")(self._items(tmp, 3), beat)
+        self.mn.qwen_speech.spawn.assert_not_called()
+
+    def test_closed_job_while_waiting_cancels_parts(self):
+        self.mn.HEARTBEAT_SECONDS = 0.02
+        spawned = []
+
+        def spawn(texts, ref, preset):
+            spawned.append(_Call({"reference": b"R", "seconds": 0} if ref is None else {"wavs": [b"w"] * len(texts), "seconds": 0}, delay=0 if ref is None else 0.3))
+            return spawned[-1]
+
+        def close_once_parts_run(done, total):
+            if len(spawned) > 1:
+                raise JobClosedError("closed")
+
+        self.mn.qwen_speech.spawn.side_effect = spawn
+        beat = mock.Mock(side_effect=close_once_parts_run)
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(JobClosedError):
+            self.mn._qwen_synthesizer("stoic-calm")(self._items(tmp, 3), beat)
+        self.assertEqual(len(spawned), 3)
+        for call in spawned[1:]:
+            call.cancel.assert_called_once()
+
+    def test_failed_part_cancels_others_and_raises(self):
+        self.mn.qwen_speech.spawn.side_effect = lambda texts, ref, preset: _Call({"reference": b"R", "seconds": 0}) if ref is None else _Call(error=RuntimeError("gpu down"))
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaisesRegex(RuntimeError, "gpu down"):
+            self.mn._qwen_synthesizer("stoic-calm")(self._items(tmp, 2), mock.Mock())
 
 
 if __name__ == "__main__":
