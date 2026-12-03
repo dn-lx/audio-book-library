@@ -25,13 +25,9 @@ test("admin publishes multiple PDFs and tracks, and a fresh reader sees the book
   await expect(
     page.getByRole("heading", { name: "A Quiet Beginning", exact: true }),
   ).toBeVisible();
-  const menu = page.getByRole("button", {
-    name: "Open library menu",
-    exact: true,
-  });
-  if (await menu.isVisible()) await menu.click();
+  await page.getByLabel("Account menu", { exact: true }).click();
   await page
-    .getByRole("button", { name: "Publish a book", exact: true })
+    .getByRole("button", { name: "Admin Publish", exact: true })
     .click();
   const dialog = page.getByRole("dialog");
   await dialog

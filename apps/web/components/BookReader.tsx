@@ -732,7 +732,7 @@ export default function BookReader({
               </fieldset>
             </Modal>
           )}
-          {mode === "text" && !isGuest && first && <button onClick={() => { const seg = chapter.segments[first.segment]; onAnnotate({ quote: first.text, chapter: readingChapter, page: seg.page, time: seg.start, segment: first.segment, offset: first.start, endSegment: first.segment, endOffset: first.end }, "note"); }}><NotePencil size={16} /> Make a note</button>}
+          {mode === "text" && !isGuest && first && <button className="ebook-note" aria-label="Make a note" title="Make a note" onClick={() => { const seg = chapter.segments[first.segment]; onAnnotate({ quote: first.text, chapter: readingChapter, page: seg.page, time: seg.start, segment: first.segment, offset: first.start, endSegment: first.segment, endOffset: first.end }, "note"); }}><NotePencil size={16} /> <span>Make a note</span></button>}
           <button
             className="icon-button ebook-download"
             aria-label={offlineLabel}

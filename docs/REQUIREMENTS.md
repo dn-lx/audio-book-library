@@ -109,7 +109,7 @@ Accepted scope: Next.js website and Expo React Native app, based on Agent Projec
 
 
 ## [ ] REQ-005 — Recheck Expo CLI advisory before native signing/OTA delivery
-- Track GHSA-86w9-cpqp-85rv in node-forge 1.4.0 via Expo CLI; upstream has no patched release as of 2026-10-23.
+- GHSA-86w9-cpqp-85rv (node-forge via Expo CLI): patched node-forge 1.4.4 adopted 2026-12-04. Still open: GHSA-mrhx-c7xc-m3w5 (zod <4.6.6 via `@expo/cli`), which needs the Expo SDK 58.1 upgrade.
 - Web/core production dependency audit must remain blocking and pass.
 - Keep full tooling audit visible; update the dependency when a verified patch becomes available.
 - Signed/native store and Expo OTA workflows require renewed dependency/security review and real-device verification.

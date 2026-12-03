@@ -3895,3 +3895,30 @@ button.player-book {
 .account-list > div { flex-wrap: wrap; }
 .account-list form { display: flex; align-items: center; gap: 8px; }
 .account-list input { width: 84px; min-height: 36px; border: 1px solid var(--line); border-radius: 8px; background: var(--canvas); color: var(--ink); padding: 6px 8px; }
+/* Fullscreen reader: stack the topbar above the page and stop above the floating player */
+.focus-reading { --player-gap: 18px; }
+.focus-reading .player { bottom: max(var(--player-gap), env(safe-area-inset-bottom)); }
+.focus-reading .main-shell { display: flex; flex-direction: column; height: calc(100dvh - var(--player) - max(var(--player-gap), env(safe-area-inset-bottom))); }
+.focus-reading .topbar { flex: none; }
+.focus-reading .reader-main { flex: 1; min-height: 0; height: auto; }
+@media (max-width: 767px), (max-height: 550px) and (pointer: coarse) {
+  .focus-reading .ebook-tool-actions { flex-basis: 100%; }
+  .focus-reading .ebook-tool-actions .appearance-trigger span,
+  .focus-reading .ebook-tool-actions .ebook-note span,
+  .focus-reading .ebook-tool-actions .ebook-download span { display: none; }
+  .focus-reading .ebook-tool-actions > button:not(.ebook-follow) { min-width: 44px; min-height: 44px; display: grid; place-items: center; padding: 0; }
+  .focus-reading .ebook-tool-actions .ebook-actions { gap: 0; }
+}
+/* Narrow screens: the seek bar gets its own row so it stays usable */
+@media (max-width: 600px) {
+  .player { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 4px; border-radius: 24px; }
+  .player .player-center { display: contents; }
+  .player .playback-buttons { grid-area: 1 / 1; justify-self: center; margin: 0; }
+  .player .player-options { grid-area: 1 / 2; }
+  .player .seek-row { grid-area: 2 / 1 / auto / -1; }
+  .player .seek-row time:last-child { display: inline; }
+  .app-shell:not(.focus-reading) .player { row-gap: 6px; }
+  .focus-reading { --player-gap: 2px; }
+}
+/* Short pages must not shrink the paper: a narrower paper repaginates mid-read */
+.ebook-paper { width: 100%; }

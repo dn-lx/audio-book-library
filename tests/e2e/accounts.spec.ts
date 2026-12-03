@@ -170,12 +170,10 @@ test("offline outbox survives reload, restarts workers, and logout clears other 
   const alice = await user(page);
   await signIn(page, alice);
   await page.getByRole("button", { name: "Read", exact: true }).click();
-  await page.getByRole("button", { name: "Reading appearance" }).click();
   await page.getByRole("button", { name: "Save offline", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Remove offline copy", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Close dialog" }).click();
   const second = await context.newPage();
   await second.goto("/");
   await expect(
@@ -300,7 +298,6 @@ test("guest reading has no personal saves, account requests or persistent progre
     page.getByRole("heading", { name: "Keep your place" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Close dialog" }).click();
-  await page.getByRole("button", { name: "Reading appearance" }).click();
   await page
     .getByRole("button", { name: "Sign in to save offline", exact: true })
     .click();
@@ -308,10 +305,9 @@ test("guest reading has no personal saves, account requests or persistent progre
     page.getByRole("heading", { name: "Keep your place" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Close dialog" }).click();
-  await page.getByRole("button", { name: "Close dialog" }).click();
   const back = page.locator("button.topbar-back");
   if (await back.isVisible()) await back.click();
-  await page.getByRole("button", { name: /\+ Add book|Add a book/ }).click();
+  await page.getByRole("button", { name: "+ Add book", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Keep your place" }),
   ).toBeVisible();

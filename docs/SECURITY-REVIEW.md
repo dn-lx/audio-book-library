@@ -6,13 +6,15 @@ No application secrets are committed or embedded in clients. The initial release
 
 ## Open tooling advisory — REQ-005
 
-Full-monorepo `npm audit --omit=dev --audit-level=high` reports four high-severity affected dependency nodes from one advisory: [GHSA-86w9-cpqp-85rv](https://github.com/advisories/GHSA-86w9-cpqp-85rv), node-forge <=1.4.0, via Expo CLI and @expo/code-signing-certificates. npm latest is 1.4.0 and upstream lists no patched version. Downgrading to Expo 44 is not an acceptable repair. No crypto fork or audit-result suppression is introduced.
+Update 2026-12-04: patched releases now exist, so the lockfile moved to node-forge 1.4.4 (the originally tracked [GHSA-86w9-cpqp-85rv](https://github.com/advisories/GHSA-86w9-cpqp-85rv)), cross-spawn 7.1.2 and ws 8.23.1 / 7.5.14. No package manifest changed.
 
-The issue concerns RSA PKCS#1 v1.5 signature verification accepting extra nested DigestAlgorithm elements. Independent review traced the affected code to Expo CLI certificate/signature utilities. This app does not configure Expo Updates, an EAS project ID or signed OTA manifests. Static Next.js output and Metro app bundles do not include node-forge or code-signing-certificates. Metro export does not invoke the CLI's manifest signature verification boundary. No affected verification boundary was demonstrated in the deployed web reader or unsigned exported bundles; this does not certify future signing/OTA paths.
+Full-monorepo `npm audit --omit=dev --audit-level=high` still fails on one high advisory: [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5), zod <4.6.6, via `@expo/cli` up to 58.1.17 (the audit also lists five moderate nodes). Newer Expo CLI releases that clear it belong to the Expo SDK 58.1 line, where `expo install --check` also expects expo ~58.1.1 and react-native 0.88.1. That native runtime upgrade needs its own change and device verification. No audit suppression or forced override is introduced.
 
-The **blocking web release audit** is `npm audit --workspace @pagechime/web --workspace @pagechime/core --omit=dev --audit-level=high` and returns zero vulnerabilities. CI additionally runs the full tooling audit as a clearly named, non-blocking diagnostic job; it remains failing and visible until upstream remediation. The whole repository is not claimed audit-clean.
+The earlier reachability review covered only the node-forge advisory (Expo CLI certificate/signature utilities); the zod advisory has not had a separate reachability review. This app does not configure Expo Updates, an EAS project ID or signed OTA manifests.
 
-Recheck when node-forge/Expo releases a fix, and before any signed native, app-store or Expo OTA delivery. REQ-005 remains open. Real-device, signing and OTA verification are outside the completed initial export evidence.
+The **blocking web release audit** is `npm audit --workspace @pagechime/web --workspace @pagechime/core --omit=dev --audit-level=high` and returns zero vulnerabilities. CI additionally runs the full tooling audit as a clearly named, non-blocking diagnostic job; it remains failing and visible until the Expo upgrade. The whole repository is not claimed audit-clean.
+
+Recheck with the Expo SDK 58.1 upgrade, and before any signed native, app-store or Expo OTA delivery. REQ-005 remains open. Real-device, signing and OTA verification are outside the completed initial export evidence.
 
 ## Custom reader accounts — REQ-007
 

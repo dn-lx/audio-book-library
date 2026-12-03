@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix the floating audio player covering the page-turn buttons in the fullscreen reader, give the seek bar its own row on narrow screens, use icon buttons in the phone reader toolbar, and keep short reading pages at full width so text no longer repeats after a page turn.
+
 - Never switch narration engines: if the chosen engine is unavailable or fails, the job fails (and is refunded) so you can retry with another. Needs the matching worker and migration deployed.
 - Choose the narrator engine and voice with an estimated price, keep several audio versions of a book and switch between them without losing your place; administrators can add audio credit. Needs the matching backend deployed.
 - Add the optional Alibaba voice and tell users where their book text is sent.

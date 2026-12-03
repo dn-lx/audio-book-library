@@ -87,8 +87,8 @@ test("dialog padding and an inside-to-outside gesture do not dismiss a card", as
   page,
 }) => {
   await guest(page, false);
-  await page.getByRole("button", { name: "Reading help", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "A little reading room" });
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Find a passage" });
   await expect(dialog).toBeVisible();
   await dialog.click({ position: { x: 5, y: 5 } });
   await expect(dialog).toBeVisible();
@@ -101,7 +101,7 @@ test("dialog padding and an inside-to-outside gesture do not dismiss a card", as
   await page.mouse.click(3, 3);
   await expect(dialog).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Reading help", exact: true }),
+    page.getByRole("button", { name: "Search", exact: true }),
   ).toBeFocused();
 });
 
@@ -168,10 +168,7 @@ test("mobile library traps focus, closes with Escape and hands off to one dialog
   await page.setViewportSize({ width: 390, height: 844 });
   await guest(page);
   await expect(page.locator("aside.sidebar")).toHaveCount(0);
-  const opener = page.getByRole("button", {
-    name: "Open library menu",
-    exact: true,
-  });
+  const opener = page.locator("button.chapter-trigger");
   await opener.click();
   const drawer = page.getByRole("dialog", {
     name: "Your library",
@@ -213,6 +210,9 @@ test("mobile library traps focus, closes with Escape and hands off to one dialog
     .getByRole("button", { name: "Close library menu", exact: true })
     .click();
   await expect(drawer).toHaveCount(0);
+  await opener.click();
+  await expect(drawer).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await expect(page.locator("aside.sidebar")).toBeVisible();
+  await expect(drawer).toHaveCount(0);
+  await expect(opener).toBeVisible();
 });

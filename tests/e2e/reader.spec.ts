@@ -17,8 +17,7 @@ async function open(page: any) {
   );
 }
 async function menu(page: any) {
-  const b = page.getByRole("button", { name: "Open library menu" });
-  if (await b.isVisible()) await b.click();
+  await page.locator("button.chapter-trigger").click();
 }
 test("listen, follow passages, change chapter, bookmark and restore a reading place", async ({
   page,
@@ -87,10 +86,7 @@ test("PDF, voice setup, theme and accessible layout", async ({
     path: info.outputPath("narration-paused.png"),
     fullPage: true,
   });
-  await menu(page);
   await page.getByRole("button", { name: "Use night theme" }).click();
-  const scrim = page.getByRole("button", { name: "Close library menu" });
-  if (await scrim.isVisible()) await scrim.click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "night");
   expect(
     await page.evaluate(
@@ -158,11 +154,8 @@ test("imports a PDF and audio into persistent local storage", async ({
     .setInputFiles(resolve("tests/fixtures/audio.wav"));
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByLabel("Title", { exact: true }).fill("My own book");
-  await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByRole("button", { name: "Save & read" }).click();
-  await expect(
-    page.getByRole("heading", { name: "My own book" }),
-  ).toBeVisible();
+  await expect(page.locator(".ebook-heading h1")).toHaveText("My own book");
   await page.reload();
   await expect(
     page.getByRole("heading", { name: "My own book" }),
@@ -192,7 +185,6 @@ test("imported manual pages remain available offline without a bundled book down
     .setInputFiles(resolve("tests/fixtures/audio.wav"));
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByLabel("Title", { exact: true }).fill("Offline journal");
-  await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByRole("button", { name: "Save & read" }).click();
 
   await page.getByRole("button", { name: "Next PDF page" }).click();

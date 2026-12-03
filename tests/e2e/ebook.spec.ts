@@ -136,7 +136,7 @@ test("reading pages preserve all text and move across chapter boundaries without
       .getByRole("button", { name: "Next reading page", exact: true })
       .click();
   } while (
-    (await page.locator(".ebook-heading").innerText()).includes(
+    (await page.locator(".ebook-heading").textContent())!.includes(
       "Chapter 1 of 2",
     ) &&
     count < 60
@@ -337,9 +337,7 @@ test("selected quotations become private highlights and notes and reopen at thei
   await expect(page.locator(".ebook-prose mark")).toContainText(
     "A quiet beginning.",
   );
-  const menu = page.getByRole("button", { name: "Open library menu", exact: true });
-  if (await menu.isVisible()) await menu.click();
-  await page.getByRole("button", { name: /^My notes/ }).click();
+  await page.getByRole("button", { name: "Notes", exact: true }).click();
   await expect(page.locator(".notes-list")).toContainText(
     "A thought attached to this sentence.",
   );

@@ -106,9 +106,8 @@ test("fullscreen survives phone suspension and follows browser state on desktop"
     await expect(page.locator(".app-shell")).not.toHaveClass(/focus-reading/);
   }
   if (mobile) {
-    await page.getByRole("button", { name: "Open library menu" }).click();
-    await page.getByRole("button", { name: /^My library/ }).click();
-    await page.getByRole("button", { name: "Open current book" }).click();
+    await page.getByRole("button", { name: "Library", exact: true }).click();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(page.getByRole("button", { name: "Exit fullscreen" })).toBeVisible();
   }
   expect(errors).toEqual([]);
@@ -180,19 +179,9 @@ test("10-second controls are readable and seek correctly across chapter boundari
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
     .analyze();
   expect(axe.violations).toEqual([]);
-  const menu = page.getByRole("button", {
-    name: "Open library menu",
-    exact: true,
-  });
-  if (await menu.isVisible()) await menu.click();
   await page
     .getByRole("button", { name: "Use night theme", exact: true })
     .click();
-  const close = page.getByRole("button", {
-    name: "Close library menu",
-    exact: true,
-  });
-  if (await close.isVisible()) await close.click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "night");
   await page.screenshot({
     path: info.outputPath("reader-controls-night.png"),
@@ -238,11 +227,7 @@ test("normal start and automatic advance skip references while Contents retains 
   await expect(
     page.getByRole("button", { name: "Next audio chapter", exact: true }),
   ).toBeDisabled();
-  const menu = page.getByRole("button", {
-    name: "Open library menu",
-    exact: true,
-  });
-  if (await menu.isVisible()) await menu.click();
+  await page.locator(".chapter-trigger").click();
   const contents = page.getByRole("navigation", { name: "Book chapters" });
   await expect(contents.getByRole("button")).toHaveCount(5);
   await contents.getByRole("button").first().click();
@@ -277,7 +262,7 @@ test("audio-only parts retain manual PDF pages across navigation, automatic adva
   await expect(page.locator(".player-book")).toContainText("The next page");
   await page.getByRole("button", { name: "Pause narration", exact: true }).click();
   await expect(pdfPage).toHaveValue("2");
-  await expect(page.getByRole("button", { name: "Follow audio", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Follow audio", exact: true })).toHaveCount(0);
   await page.reload();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(pdfPage).toHaveValue("2");
