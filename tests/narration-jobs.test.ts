@@ -183,3 +183,18 @@ test('queued jobs whose dispatch was lost are dispatched again', async () => {
     globalThis.fetch = original;
   }
 });
+
+test('overlapping job listings dispatch a stale queued job only once', async () => {
+  const original = globalThis.fetch;
+  let dispatched = 0;
+  globalThis.fetch = (async () => { dispatched++; return new Response('{}'); }) as typeof fetch;
+  try {
+    const { call, db } = await setup({ modalWebhookUrl: 'https://modal.test/trigger' });
+    addJob(db, ids.alice, 'queued', 3 * minutes);
+    const responses = await Promise.all([call('/jobs', 'GET', tokens.alice), call('/jobs', 'GET', tokens.alice)]);
+    assert.deepEqual(responses.map(r => r.status), [200, 200]);
+    assert.equal(dispatched, 1);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

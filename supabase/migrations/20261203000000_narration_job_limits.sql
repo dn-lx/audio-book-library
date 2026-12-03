@@ -26,8 +26,8 @@ begin
   select role, active, supabase_user_id, email into v_role, v_active, v_supabase, v_email
     from public.book_reader_accounts where id = v_account;
   if not found or v_active is distinct from true then return 'inactive'; end if;
-  v_admin := v_role = 'admin';
-  if not v_admin and (v_supabase is null or v_email is null) then return 'unverified'; end if;
+  v_admin := coalesce(v_role = 'admin', false);
+  if not v_admin and (v_supabase is null or nullif(btrim(v_email), '') is null) then return 'unverified'; end if;
   if exists (select 1 from public.book_narration_jobs
       where account_id = v_account and status in ('queued', 'synthesizing', 'aligning', 'packaging')) then
     return 'active_limit';

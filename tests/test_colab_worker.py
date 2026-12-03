@@ -160,6 +160,20 @@ class ColabWorkerTests(unittest.TestCase):
         self.assertEqual(uploads, [])
         self.assertNotIn("failed", [p["status"] for p in patches])
 
+    def test_stops_on_409_from_ready_patch(self):
+        patches: list[dict] = []
+
+        def fake_patch(a, s, j, **f):
+            patches.append(f)
+            if f["status"] == "ready":
+                raise urllib.error.HTTPError("u", 409, "Conflict", {}, None)
+
+        uploads, synth, error = self._run(fake_patch)
+        self.assertIsInstance(error, cw.JobClosedError)
+        self.assertEqual(len(uploads), 1)
+        self.assertEqual(patches[-1]["status"], "ready")
+        self.assertNotIn("failed", [p["status"] for p in patches])
+
     def test_continues_on_other_heartbeat_error(self):
         patches: list[dict] = []
 

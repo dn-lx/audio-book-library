@@ -203,7 +203,11 @@ export function createReaderApi(db: Database, pepper: string, config: ReaderAuth
   const capacity = (account: string) => db.rpc<{ limit: number; free: number }>("book_narration_capacity", { p_account: account });
   function dispatch(jobId: string) {
     if (!config.modalWebhookUrl) return;
-    try { void fetch(config.modalWebhookUrl, { method: "POST", headers: { "Content-Type": "application/json", "X-Worker-Secret": config.workerSecret || "" }, body: JSON.stringify({ jobId }), signal: AbortSignal.timeout(10000) }).catch(() => {}); } catch { /* Queueing succeeds even if notification fails. */ }
+    try {
+      const sent = fetch(config.modalWebhookUrl, { method: "POST", headers: { "Content-Type": "application/json", "X-Worker-Secret": config.workerSecret || "" }, body: JSON.stringify({ jobId }), signal: AbortSignal.timeout(10000) }).catch(() => {});
+      const runtime = (globalThis as any).EdgeRuntime;
+      if (runtime?.waitUntil) runtime.waitUntil(sent); // Keeps the Edge Function alive after the response.
+    } catch { /* Queueing succeeds even if notification fails. */ }
   }
   async function rate(ip: string, username: string, registration = false) {
     const key = await crypto.subtle.importKey(
@@ -444,7 +448,7 @@ export function createReaderApi(db: Database, pepper: string, config: ReaderAuth
         for (const r of rows) {
           if (r.status !== "queued" || Date.parse(r.updated_at) >= stale) continue;
           const updatedAt = new Date().toISOString();
-          if (!(await db.update("book_narration_jobs", { id: r.id, status: "queued" }, { updated_at: updatedAt }))) continue;
+          if (!(await db.update("book_narration_jobs", { id: r.id, status: "queued", updated_at: r.updated_at }, { updated_at: updatedAt }))) continue;
           r.updated_at = updatedAt;
           dispatch(r.id); // Recover from a lost or failed dispatch.
         }

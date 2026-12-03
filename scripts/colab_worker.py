@@ -155,15 +155,20 @@ def process_claimed_job(
         voice_label = f"{engine} / {'author sample' if voice_sample else preset}"
         cn.build_pagechime_bundle(source, audios, zip_path, voice_label)
         upload_file(upload_url, zip_path)
-        patch_job(
-            api_url,
-            secret,
-            job_id,
-            status="ready",
-            progressPct=100,
-            currentChapter="Ready",
-            resultZipPath=result_zip_path,
-        )
+        try:
+            patch_job(
+                api_url,
+                secret,
+                job_id,
+                status="ready",
+                progressPct=100,
+                currentChapter="Ready",
+                resultZipPath=result_zip_path,
+            )
+        except urllib.error.HTTPError as exc:
+            if exc.code == 409:
+                raise JobClosedError("This job is no longer active.") from exc
+            raise
         return zip_path
     except JobClosedError:
         raise
