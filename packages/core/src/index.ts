@@ -396,3 +396,5 @@ export * from "./account-details";
 export * from "./shared-book";
 
 export * from "./source-package";
+
+export * from "./editions";

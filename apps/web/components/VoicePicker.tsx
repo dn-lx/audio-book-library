@@ -1,0 +1,84 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { formatUsd, quoteUsd, readerClient, ReaderApiError, sourceChars, type NarrationCatalog, type NarrationEngine, type NormalizedBookSource } from "@pagechime/core";
+import Modal from "./Modal";
+
+const api = readerClient("/api/reader");
+export type VoicePick = { engine?: string; voice?: string };
+export type VoiceRequest = { engine: string; voicePreset: string; acceptedUsd: number };
+export const destinationNote = (engine: NarrationEngine) => `Creating audio sends your book text to ${engine.textDestination}.`;
+/** The sources sent to the server keep "qwen" here: the job's own engine field selects the narrator. */
+export const withVoice = (source: NormalizedBookSource, voice: string): NormalizedBookSource =>
+  ({ ...source, voicePreference: { ...source.voicePreference, engine: "qwen", presetId: voice } });
+
+function resolve(catalog: NarrationCatalog | null, pick: VoicePick, chars: number) {
+  const engine = catalog?.engines.find(e => e.id === pick.engine) ?? catalog?.engines[0];
+  const voice = engine?.voices.find(v => v.id === pick.voice) ?? engine?.voices.find(v => v.id === "stoic-calm") ?? engine?.voices[0];
+  const price = engine ? quoteUsd(chars, engine.usdPer10kChars) : 0;
+  const affordable = !!catalog && (catalog.free || catalog.creditUsd >= price);
+  const request: VoiceRequest | null = engine && voice && affordable ? { engine: engine.id, voicePreset: voice.id, acceptedUsd: price } : null;
+  return { engine, voice, price, affordable, request };
+}
+
+export function useVoiceChoice(enabled: boolean, chars: number, initial: VoicePick = {}) {
+  const [catalog, setCatalog] = useState<NarrationCatalog | null>(null);
+  const [loading, setLoading] = useState(enabled), [failed, setFailed] = useState(false);
+  const [pick, setPick] = useState<VoicePick>(initial);
+  const reload = useCallback(async () => {
+    setLoading(true);
+    try { setCatalog(await api.listNarrationEngines()); setFailed(false); }
+    catch { setCatalog(null); setFailed(true); }
+    finally { setLoading(false); }
+  }, []);
+  useEffect(() => { if (enabled) void reload(); }, [enabled, reload]);
+  const resolved = resolve(catalog, pick, chars);
+  return {
+    ...resolved,
+    // Nothing can be confirmed while the shown price is being refreshed.
+    request: loading ? null : resolved.request,
+    requestFor: (otherChars: number) => (loading ? null : resolve(catalog, pick, otherChars).request),
+    catalog, loading, failed, reload, setPick,
+  };
+}
+export type VoiceChoice = ReturnType<typeof useVoiceChoice>;
+
+export default function VoicePicker({ choice }: { choice: VoiceChoice }) {
+  const { catalog, engine, voice, price, affordable } = choice;
+  if (choice.failed) return <p role="alert">Voices could not load. <button type="button" className="source-link" onClick={() => void choice.reload()}>Retry</button></p>;
+  if (!catalog) return <p role="status">Loading voices…</p>;
+  if (!engine || !voice) return <p role="status">No voices are available right now.</p>;
+  return <div className="voice-picker">
+    <label>Engine<select value={engine.id} onChange={e => choice.setPick({ engine: e.target.value, voice: voice.id })}>{catalog.engines.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
+    <label>Voice<select value={voice.id} onChange={e => choice.setPick({ engine: engine.id, voice: e.target.value })}>{engine.voices.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
+    <p role="status">Estimated price: {formatUsd(price)}</p>
+    <p>{catalog.free ? "Free for you (admin)" : `Your audio credit: ${formatUsd(catalog.creditUsd)}`}</p>
+    {!affordable && <p className="account-error" role="alert">You do not have enough audio credit for this book. Your book is saved; ask the administrator to add credit.</p>}
+    <p className="account-hint">{destinationNote(engine)}</p>
+  </div>;
+}
+
+/** Price and voice confirmation for a book that is already on the shelf. */
+export function CreateAudioDialog({ title, source, initial, note, onCreate, onClose }: {
+  title: string; source: NormalizedBookSource; initial?: VoicePick; note?: string;
+  onCreate: (request: VoiceRequest) => Promise<void>; onClose: () => void;
+}) {
+  const choice = useVoiceChoice(true, sourceChars(source), initial);
+  const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  async function confirm() {
+    if (!choice.request) return;
+    setBusy(true); setError("");
+    try { await onCreate(choice.request); }
+    catch (e) {
+      setError(e instanceof ReaderApiError && e.code ? e.message : "Could not start audio. Please try again.");
+      // A refusal can mean the price or credit changed. Show fresh values; the user decides again.
+      if (e instanceof ReaderApiError) void choice.reload();
+      setBusy(false);
+    }
+  }
+  return <Modal title={`Create audio · ${title}`} onClose={busy ? () => {} : onClose}><div className="import-form">
+    <VoicePicker choice={choice} />
+    {note && <p className="wizard-slots" role="status">{note}</p>}
+    <div className="wizard-actions"><button type="button" className="primary-button" disabled={busy || !choice.request} onClick={() => void confirm()}>{busy ? "Starting…" : "Create audio"}</button><button type="button" disabled={busy} onClick={onClose}>Cancel</button></div>
+    {error && <p className="error-box" role="alert">{error}</p>}
+  </div></Modal>;
+}

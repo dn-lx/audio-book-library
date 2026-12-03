@@ -1,11 +1,10 @@
-import type { Book, NormalizedBookSource } from "@pagechime/core";
+import type { Book, EditionRecord, NormalizedBookSource } from "@pagechime/core";
 // Legacy names are a persistence contract; retain account data across brand updates.
-export type StoredBook = {
-  book: Book;
+/** `book`, `audio` and the optional audio editions come from EditionRecord. */
+export type StoredBook = EditionRecord & {
   narrationSource?: NormalizedBookSource;
   pdf?: Blob | null;
   cover?: Blob | null;
-  audio: { name: string; blob: Blob }[];
 };
 const open = (account = "legacy") =>
   new Promise<IDBDatabase>((resolve, reject) => {

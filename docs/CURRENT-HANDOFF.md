@@ -14,6 +14,8 @@ Audio generation limits (REQ-025) are on develop: web changes ship with the Netl
 
 Optional hosted voice (REQ-026): when `DASHSCOPE_API_KEY` and `ALIBABA_TTS_BASE_URL` (optional `ALIBABA_TTS_VOICE`, default `longanhuan_v3.1`) are in the Modal secret `pagechime-narrator`, Alibaba `qwen-audio-3.1-tts-plus` is the primary voice; any Alibaba failure (except job closed) hands the same job once to the Modal GPU Qwen run, which redoes the whole book and never uses Alibaba. Partial/invalid config logs a warning and uses Qwen. The add-book wizard tells signed-in users their text goes to Alibaba Cloud (Singapore) with Modal as fallback. The deployed book-reader-api already sends X-Worker-Secret, so the Modal app can be deployed without the REQ-025 migration or function deploy (owner authorization still required). The real Alibaba API is untested until the owner saves the keys; English voice quality unconfirmed.
 
+Voice choice (REQ-027 phase 1) is on develop: voice catalog, price estimate, prepaid credit granted by the admin (no payment provider yet), and several audio versions per local book stored on the device. The web UI needs the matching migration, Edge Function and worker deployed (owner authorization required) before voices load or audio can be created. Rendered desktop/mobile flows are unverified. Saved bookmarks and notes keep their old audio times after a voice switch.
+
 <!-- AGENT_TASK_STATE_START -->
 {"task_id":"supabase-auth-bridge","repository":"dn-lx/pagechime","base":"develop","branch":"develop","pr":null,"status":"testing","last_verified_sha":null,"next_step":"Resolve build access; independently review security and verify migration and rendered sign-in flows.","updated_at":"2026-12-02T00:00:00.000Z"}
 <!-- AGENT_TASK_STATE_END -->

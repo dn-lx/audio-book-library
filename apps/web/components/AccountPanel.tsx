@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { readerClient } from "@pagechime/core";
+import { formatUsd, readerClient } from "@pagechime/core";
 import { useAccount } from "../lib/account";
 const api = readerClient("/api/reader");
 type AccountRow = {
@@ -9,12 +9,14 @@ type AccountRow = {
   display_name: string;
   role: string;
   active: boolean;
+  creditUsd: number;
 };
 export default function AccountPanel() {
   const { account, syncMessage, keepLocalChanges } = useAccount(),
     [accounts, setAccounts] = useState<AccountRow[]>([]),
     [error, setError] = useState(""),
     [invitation, setInvitation] = useState(""),
+    [amounts, setAmounts] = useState<Record<string, string>>({}),
     [busy, setBusy] = useState(false);
   const load = () =>
     api<{ accounts: AccountRow[] }>("/admin/accounts").then((x) =>
@@ -105,9 +107,38 @@ export default function AccountPanel() {
                 <span>
                   <strong>{a.display_name}</strong>
                   <small>
-                    @{a.username} · {a.active ? "Active" : "Paused"}
+                    @{a.username} · {a.active ? "Active" : "Paused"} · Credit {formatUsd(a.creditUsd)}
                   </small>
                 </span>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setBusy(true);
+                    setError("");
+                    try {
+                      await api.grantCredit(a.id, Number(amounts[a.id]));
+                      setAmounts((x) => ({ ...x, [a.id]: "" }));
+                      await load();
+                    } catch (e) {
+                      setError((e as Error).message);
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  <input
+                    type="number"
+                    step="0.0001"
+                    min="-1000"
+                    max="1000"
+                    required
+                    placeholder="USD"
+                    aria-label={`Credit in USD for ${a.display_name}`}
+                    value={amounts[a.id] || ""}
+                    onChange={(e) => setAmounts((x) => ({ ...x, [a.id]: e.target.value }))}
+                  />
+                  <button type="submit" disabled={busy}>Add credit</button>
+                </form>
                 <button
                   disabled={busy || a.id === account.id}
                   onClick={async () => {

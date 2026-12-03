@@ -66,8 +66,17 @@ import {
   type NarrationCapacity,
   type NarrationJob,
   type NormalizedBookSource,
+  type BookEdition,
+  addEdition,
+  activateEdition,
+  removeEdition,
+  knowsEdition,
+  switchProgress,
+  editionLabel,
+  fallbackNote,
 } from "@pagechime/core";
-import { materialize } from "../lib/storage";
+import { materialize, type StoredBook } from "../lib/storage";
+import { CreateAudioDialog, withVoice, type VoicePick, type VoiceRequest } from "./VoicePicker";
 import { unpackZip } from "../lib/zip";
 import { useAccount } from "../lib/account";
 import { type ReaderNote } from "@pagechime/core";
@@ -89,9 +98,9 @@ const attachFailed = "Could not attach audio. Refresh the library to retry.";
 /** Server's message for a refused job (new backend sends a code); otherwise the generic text. */
 const jobErrorText = (e: unknown, fallback: string) =>
   e instanceof ReaderApiError && e.code ? e.message : fallback;
-/** Stored sources may still name an old engine; new jobs always use Qwen. */
-const qwenSource = (source: NormalizedBookSource): NormalizedBookSource =>
-  source.voicePreference ? { ...source, voicePreference: { ...source.voicePreference, engine: "qwen" } } : source;
+/** Object URLs created for a materialized local book. */
+const blobUrls = (book: Book) =>
+  [book.pdf, book.cover, ...book.chapters.map((c) => c.audio)].filter((u): u is string => !!u?.startsWith("blob:"));
 const spring = { type: "spring" as const, stiffness: 280, damping: 30 };
 function IconButton({
   label,
@@ -196,11 +205,14 @@ export default function ReaderApp() {
   } = storage;
   const [jobs, setJobs] = useState<NarrationJob[]>([]);
   const [jobRefresh, setJobRefresh] = useState(0);
-  const [generatingBooks, setGeneratingBooks] = useState<string[]>([]);
+  const [versions, setVersions] = useState<Record<string, StoredBook>>({});
+  const [audioDialog, setAudioDialog] = useState<{ bookId: string; title: string; source: NormalizedBookSource; initial?: VoicePick } | null>(null);
   const [jobError, setJobError] = useState("");
   const [capacity, setCapacity] = useState<NarrationCapacity | undefined>(undefined);
   const [refusedBooks, setRefusedBooks] = useState<string[]>([]);
   const attaching = useRef(new Set<string>());
+  const attachFailures = useRef(new Set<string>());
+  const recordQueue = useRef<Promise<unknown>>(Promise.resolve());
   const jobsOwner = useRef<string | undefined>(undefined);
   const accountId = useRef(account?.id);
   accountId.current = account?.id;
@@ -281,7 +293,10 @@ export default function ReaderApp() {
     setBoot(true);
     setError("");
     const localPromise = getLocalBooks()
-      .then((records) => records.map(materialize))
+      .then((records) => {
+        setVersions(Object.fromEntries(records.map((r) => [r.book.id, r])));
+        return records.map(materialize);
+      })
       .catch(() => {
         notify("Local library storage is unavailable in this browser.");
         return [] as Book[];
@@ -364,16 +379,55 @@ export default function ReaderApp() {
       );
     setBoot(false);
   }, [notify]);
+  const booksRef = useRef(books);
+  booksRef.current = books;
+  const playerRef = useRef(p);
+  playerRef.current = p;
+  /** Edits of stored books run one after another, so two versions never overwrite each other. */
+  function inOrder<T>(work: () => Promise<T>) {
+    const run = recordQueue.current.then(work);
+    recordQueue.current = run.catch(() => {});
+    return run;
+  }
+  function changeRecord(bookId: string, change: (record: StoredBook) => StoredBook) {
+    const owner = accountId.current;
+    return inOrder(async () => {
+      const current = (await getLocalBooks()).find(r => r.book.id === bookId);
+      if (!current || accountId.current !== owner) return;
+      const updated = change(current);
+      if (updated === current) return;
+      await putLocalBook(updated);
+      if (accountId.current !== owner) return;
+      setVersions(v => ({ ...v, [bookId]: updated }));
+      if (updated.audio !== current.audio) showRecord(current, updated);
+    });
+  }
+  /** Puts a changed recording on the shelf and in the player, keeping the reading place. */
+  function showRecord(previous: StoredBook, updated: StoredBook) {
+    const id = updated.book.id, player = playerRef.current;
+    const loaded = player.book?.local && player.book.id === id ? player.book : null;
+    const shown = booksRef.current.find(b => b.local && b.id === id);
+    const next = materialize(updated);
+    objects.current.push(...blobUrls(next));
+    if (loaded) player.close(); // Saves the current place and stops the old audio.
+    const saved = readSaved<Progress | null>("progress." + id, null);
+    if (saved) writeSaved("progress." + id, { ...switchProgress(saved, previous.book, updated.book), updated: Date.now() });
+    setBooks(bs => bs.map(b => b.local && b.id === id ? next : b));
+    if (loaded) { player.open(next); setReaderKey(k => k + 1); }
+    const old = new Set([shown, loaded].flatMap(b => b ? blobUrls(b) : []));
+    old.forEach(u => URL.revokeObjectURL(u));
+    objects.current = objects.current.filter(u => !old.has(u));
+  }
   useEffect(() => {
     if (!account || boot || jobsOwner.current !== account.id) return;
     const owner = account.id;
     const cancelled = () => accountId.current !== owner;
+    const newest = new Map<string, NarrationJob>();
+    for (const job of jobs) if (!newest.has(job.bookId) || newest.get(job.bookId)!.createdAt < job.createdAt) newest.set(job.bookId, job);
     async function attach(job: NarrationJob) {
-      attaching.current.add(job.id);
       try {
-        const records = await getLocalBooks();
-        const record = records.find(r => r.book.id === job.bookId);
-        if (!record || record.book.chapters.some(c => c.audio) || record.audio.length) return;
+        const record = (await getLocalBooks()).find(r => r.book.id === job.bookId);
+        if (!record || knowsEdition(record, job.id)) return;
         const { url } = await api.getNarrationBundle(job.id);
         const response = await fetch(url);
         if (!response.ok) throw Error("Bundle download failed.");
@@ -386,69 +440,71 @@ export default function ReaderApp() {
           return { name, blob };
         });
         const book = validateBook({ ...raw, id: record.book.id, pdf: '', cover: undefined });
+        if (cancelled()) { attaching.current.delete(job.id); return; }
+        const engine = job.engine, engineUsed = job.engineUsed, voice = job.voicePreset ?? "";
+        const edition: BookEdition = { id: job.id, engine, ...(engineUsed ? { engineUsed } : {}), voice, label: editionLabel(engineUsed ?? engine, voice), createdAt: job.createdAt, priceUsd: job.chargedUsd, book, audio: orderedAudio };
+        const cover = bundle.files.get('cover.webp');
+        await changeRecord(job.bookId, current => {
+          const added = addEdition(current, edition);
+          return added === current || current.cover || !cover ? added : { ...added, cover };
+        });
         if (cancelled()) return;
-        const current = (await getLocalBooks()).find(r => r.book.id === job.bookId);
-        if (!current || current.audio.length || current.book.chapters.some(c => c.audio) || cancelled()) return;
-        const updated = { ...current, book, audio: orderedAudio, cover: bundle.files.get('cover.webp') || current.cover };
-        await putLocalBook(updated);
-        if (cancelled()) return;
-        const materialized = materialize(updated);
-        objects.current.push(materialized.pdf, ...(materialized.cover ? [materialized.cover] : []), ...materialized.chapters.map(c => c.audio));
-        setBooks(bs => bs.map(b => b.id === book.id && b.local ? materialized : b));
         setJobError(e => e === attachFailed ? "" : e);
         notify("Audio ready");
       } catch {
-        if (!cancelled()) setJobError(attachFailed);
-        attaching.current.delete(job.id);
+        if (cancelled()) { attaching.current.delete(job.id); return; }
+        // Each job is tried once per session; only a book's newest job is worth reporting.
+        if (newest.get(job.bookId)?.id === job.id) {
+          attachFailures.current.add(job.id);
+          setJobError(attachFailed);
+        }
       }
     }
-    const latest = new Map<string, NarrationJob>();
-    for (const job of jobs) if (!latest.has(job.bookId) || latest.get(job.bookId)!.createdAt < job.createdAt) latest.set(job.bookId, job);
-    for (const job of latest.values()) if (job.status === "ready" && !attaching.current.has(job.id)) void attach(job);
+    // Newest first, so a book without audio starts with its latest recording.
+    const pending = jobs.filter(j => j.status === "ready" && !attaching.current.has(j.id)).sort((a, z) => z.createdAt.localeCompare(a.createdAt));
+    pending.forEach(j => attaching.current.add(j.id));
+    void (async () => { for (const job of pending) await attach(job); })();
   }, [account?.id, jobs, boot, getLocalBooks, putLocalBook, notify]);
-  async function generateAudioForBook(book: Book) {
-    if (generatingBooks.includes(book.id)) return;
-    setGeneratingBooks(ids => [...ids, book.id]);
+  async function openAudioDialog(book: Book, initial?: VoicePick) {
     try {
       const record = (await getLocalBooks()).find(r => r.book.id === book.id);
       if (!record) throw Error("Book unavailable.");
       const source: NormalizedBookSource = record.narrationSource || {
         schemaVersion: 1, id: book.id, title: book.title, author: book.author, sourceType: "text",
-        chapters: book.chapters.map((chapter, i) => {
+        chapters: record.book.chapters.map((chapter, i) => {
           const paragraphs = chapter.segments.map(segment => segment.text.trim()).filter(Boolean);
           return { id: `chapter-${i + 1}`, title: chapter.title, paragraphs, text: paragraphs.join("\n\n") };
         }),
       };
       if (source.chapters.some(chapter => !chapter.text.trim())) throw Error("Text unavailable.");
-      if (!record.narrationSource) await putLocalBook({ ...record, narrationSource: source });
-      const { job } = await api.createNarrationJob({ bookId: book.id, source: qwenSource(source), engine: "qwen", voicePreset: "stoic-calm" });
-      setJobs(current => [job, ...current.filter(existing => existing.id !== job.id)]);
-      setRefusedBooks(ids => ids.filter(id => id !== book.id));
-      setJobError(""); setJobRefresh(n => n + 1);
-    } catch (e) {
-      setJobError(jobErrorText(e, "Could not start audio. Please check the book text and try again."));
-      setRefusedBooks(ids => ids.includes(book.id) ? ids : [...ids, book.id]);
-      setJobRefresh(n => n + 1);
+      setAudioDialog({ bookId: book.id, title: book.title, source, initial });
+    } catch {
+      setJobError("Could not start audio. Please check the book text and try again.");
     }
-    finally { setGeneratingBooks(ids => ids.filter(id => id !== book.id)); }
   }
-  async function retryNarration(job: NarrationJob) {
-    if (generatingBooks.includes(job.bookId)) return;
-    setGeneratingBooks(ids => [...ids, job.bookId]);
+  async function createAudio(bookId: string, source: NormalizedBookSource, request: VoiceRequest) {
     try {
-      const record = (await getLocalBooks()).find(r => r.book.id === job.bookId);
-      if (!record?.narrationSource) throw Error("Source unavailable.");
-      // Old Chatterbox/Kokoro jobs are retried with the only engine the backend still accepts.
-      const { job: created } = await api.createNarrationJob({ bookId: job.bookId, source: qwenSource(record.narrationSource), engine: "qwen", voicePreset: job.voicePreset });
-      setJobs(current => [created, ...current.filter(existing => existing.id !== created.id)]);
-      setRefusedBooks(ids => ids.filter(id => id !== job.bookId));
+      await changeRecord(bookId, r => r.narrationSource ? r : { ...r, narrationSource: source });
+      const { job } = await api.createNarrationJob({ bookId, source: withVoice(source, request.voicePreset), ...request });
+      setJobs(current => [job, ...current.filter(existing => existing.id !== job.id)]);
+      setRefusedBooks(ids => ids.filter(id => id !== bookId));
       setJobError(""); setJobRefresh(n => n + 1);
+      setAudioDialog(null);
     } catch (e) {
-      setJobError(jobErrorText(e, "Could not retry audio. Please try again."));
-      setRefusedBooks(ids => ids.includes(job.bookId) ? ids : [...ids, job.bookId]);
+      setJobError(jobErrorText(e, "Could not start audio. Please try again."));
+      setRefusedBooks(ids => ids.includes(bookId) ? ids : [...ids, bookId]);
       setJobRefresh(n => n + 1);
+      throw e; // The dialog stays open and explains.
     }
-    finally { setGeneratingBooks(ids => ids.filter(id => id !== job.bookId)); }
+  }
+  function switchVersion(bookId: string, editionId: string) {
+    void changeRecord(bookId, r => activateEdition(r, editionId))
+      .catch(() => notify("The voice could not be changed. Please try again."));
+  }
+  function deleteVersion(book: Book, edition: BookEdition) {
+    if (!confirm(`Delete the “${edition.label}” version of “${book.title}” from this device?`)) return;
+    void changeRecord(book.id, r => removeEdition(r, edition.id))
+      .catch(() => notify("The version could not be deleted. Please try again."));
   }
   async function moreSharedBooks() {
     if (!sharedNext || sharedBusy) return;
@@ -643,7 +699,7 @@ export default function ReaderApp() {
     )
       return;
     try {
-      await deleteLocalBook(b.id);
+      await inOrder(() => deleteLocalBook(b.id));
       if (p.book?.id === b.id) {
         p.close();
         showLibrary();
@@ -1175,7 +1231,11 @@ export default function ReaderApp() {
                   </div>
                   <IconButton
                     label="Refresh library"
-                    onClick={() => { void loadBooks(); setJobError(""); setJobRefresh(n => n + 1); }}
+                    onClick={() => {
+                      attachFailures.current.forEach(id => attaching.current.delete(id));
+                      attachFailures.current.clear();
+                      void loadBooks(); setJobError(""); setJobRefresh(n => n + 1);
+                    }}
                   >
                     <ArrowClockwise size={18} />
                   </IconButton>
@@ -1232,6 +1292,10 @@ export default function ReaderApp() {
                             )
                           : 0;
                       const job = (jobsOwner.current === account?.id ? jobs : []).filter(j => j.bookId === b.id).sort((a, z) => z.createdAt.localeCompare(a.createdAt))[0];
+                      const stored = b.local ? versions[b.id] : undefined;
+                      const editions = stored?.editions ?? [];
+                      const edition = editions.find(e => e.id === stored?.activeEditionId);
+                      const editionNote = edition ? fallbackNote(edition.engine, edition.engineUsed) : "";
                       return (
                         <motion.article
                           className={`featured-book ${i ? "secondary-book" : ""}`}
@@ -1256,9 +1320,15 @@ export default function ReaderApp() {
                             <h3>{b.title}</h3>
                             <p className="book-author">{b.author}</p>
                             <div className="book-metadata"><span>{b.chapters.length} chapters</span><span>{b.chapters.some(c => c.audio) ? listeningLength(b.duration) : "Text only"}</span>{b.chapters.some(c => c.audio) && <span>{b.voice}</span>}</div>
-                            {job && (activeJob(job) || (b.local && b.chapters.every(c => !c.audio))) && <div className="narration-progress" role="status">
+                            {editions.length > 1 && edition && <div className="edition-controls">
+                              <select aria-label={`Voice for ${b.title}`} value={edition.id} onChange={e => switchVersion(b.id, e.target.value)}>{editions.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
+                              <button type="button" className="source-link" onClick={() => deleteVersion(b, edition)}>Delete this version</button>
+                            </div>}
+                            {editionNote && <p className="quiet-note">{editionNote}</p>}
+                            {job && (activeJob(job) || (b.local && (job.status === "failed" || (b.chapters.every(c => !c.audio) && !attachFailures.current.has(job.id))))) && <div className="narration-progress" role="status">
                               <span>{job.status === "failed" ? `Audio failed${job.error ? ` - ${job.error}` : ""}` : job.status === "queued" ? "Queued - waiting for worker" : job.status === "ready" ? "Attaching audio..." : `${job.status[0].toUpperCase() + job.status.slice(1)}${job.currentChapter ? ` - ${job.currentChapter}` : ""} - ${Math.round(job.progressPct)}%`}</span>
-                              {job.status === "failed" && <button type="button" disabled={generatingBooks.includes(b.id)} onClick={() => void retryNarration(job)}>{generatingBooks.includes(b.id) ? "Retrying…" : refusedBooks.includes(b.id) ? "Try again" : "Retry"}</button>}<progress max="100" value={job.progressPct} />
+                              {activeJob(job) && fallbackNote(job.engine, job.engineUsed) && <span> · {fallbackNote(job.engine, job.engineUsed)}</span>}
+                              {job.status === "failed" && b.local && <button type="button" onClick={() => void openAudioDialog(b, { engine: job.engine, voice: job.voicePreset })}>{refusedBooks.includes(b.id) ? "Try again" : "Retry"}</button>}<progress max="100" value={job.progressPct} />
                             </div>}
                             {progress && (
                               <div className="library-progress">
@@ -1277,7 +1347,7 @@ export default function ReaderApp() {
                                 {progress ? "Continue" : "Read"}
                                 <ArrowRight size={18} />
                               </button>
-                              {b.local && b.chapters.every(c => !c.audio) && (!job || job.status === "failed") && <button className="generate-audio" disabled={generatingBooks.includes(b.id)} onClick={() => void generateAudioForBook(b)}>{generatingBooks.includes(b.id) ? "Starting…" : refusedBooks.includes(b.id) ? "Try again" : "Generate audio"}</button>}
+                              {b.local && b.chapters.some(c => c.segments.some(s => s.text.trim())) && (!job || !activeJob(job)) && <button className="generate-audio" onClick={() => void openAudioDialog(b)}>{refusedBooks.includes(b.id) ? "Try again" : b.chapters.some(c => c.audio) ? "Add another voice" : "Create audio"}</button>}
                               {b.chapters.some(c => !!c.audio) && <button
                                 className="round-play"
                                 aria-label={`Listen to ${b.title}`}
@@ -1354,6 +1424,17 @@ export default function ReaderApp() {
               else open(b, b.chapters.some(c => !!c.audio));
               notify("Your book is on the shelf.");
             }}
+          />
+        )}
+        {audioDialog && !isGuest && (
+          <CreateAudioDialog
+            key={audioDialog.bookId}
+            title={audioDialog.title}
+            source={audioDialog.source}
+            initial={audioDialog.initial}
+            note={capacity ? slotsText(capacity) : undefined}
+            onCreate={(request) => createAudio(audioDialog.bookId, audioDialog.source, request)}
+            onClose={() => setAudioDialog(null)}
           />
         )}
         {modal === "publish" && account?.role === "admin" && (

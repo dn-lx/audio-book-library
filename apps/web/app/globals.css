@@ -3886,3 +3886,12 @@ button.player-book {
 .mini-cover { position: relative; overflow: hidden; }
 .job-message { color: var(--ink); overflow-wrap: anywhere; }
 .job-slots, .wizard-slots { display: block; margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+/* Voice choice and audio versions */
+.voice-picker { display: flex; flex-direction: column; gap: 12px; }
+.voice-picker p { margin: 0; font-size: 13px; }
+.voice-picker select, .edition-controls select { border: 1px solid var(--line); border-radius: 8px; background: var(--canvas); color: var(--ink); padding: 8px 10px; min-height: 40px; max-width: 100%; }
+.edition-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.edition-controls .source-link { align-self: center; }
+.account-list > div { flex-wrap: wrap; }
+.account-list form { display: flex; align-items: center; gap: 8px; }
+.account-list input { width: 84px; min-height: 36px; border: 1px solid var(--line); border-radius: 8px; background: var(--canvas); color: var(--ink); padding: 6px 8px; }
