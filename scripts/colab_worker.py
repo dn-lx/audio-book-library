@@ -84,7 +84,6 @@ def process_claimed_job(
     audios = []
     sample_hash = hashlib.sha256(voice_sample.read_bytes()).hexdigest() if voice_sample else ""
     last_pct = 0
-    use_alibaba = False
 
     def report(status: str, pct: int, label: str, heartbeat: bool = False) -> None:
         nonlocal last_pct
@@ -189,7 +188,7 @@ def process_claimed_job(
     except JobClosedError:
         raise
     except Exception as exc:
-        if use_alibaba and alibaba_fallback:
+        if alibaba_fallback:
             raise
         try:
             patch_job(api_url, secret, job_id, status="failed", error=str(exc)[:400])

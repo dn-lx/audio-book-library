@@ -266,6 +266,14 @@ class ColabWorkerTests(unittest.TestCase):
         self.assertEqual(patches[-1]["status"], "failed")
         self.assertNotIn("sk-fake", patches[-1]["error"])
 
+    def test_partial_alibaba_config_with_fallback_does_not_mark_failed(self):
+        patches: list[dict] = []
+        with self._env(DASHSCOPE_API_KEY="sk-fake"):
+            uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f), alibaba_fallback=True)
+        self.assertIsInstance(error, cw.at.AlibabaConfigError)
+        self.assertEqual(uploads, [])
+        self.assertNotIn("failed", [p["status"] for p in patches])
+
     def test_alibaba_failure_with_fallback_does_not_mark_failed(self):
         patches: list[dict] = []
         boom = cw.at.AlibabaTTSError("Hosted voice unavailable.")
