@@ -1,6 +1,6 @@
 ﻿"use client";
 import { useEffect, useState } from "react";
-import { parseMarkdownToSource, validateBook, validateTimedBook, readerClient, type Book, type Chapter, type NormalizedBookSource, type NarrationJob } from "@pagechime/core";
+import { parseMarkdownToSource, validateBook, validateTimedBook, readerClient, ReaderApiError, type Book, type Chapter, type NormalizedBookSource, type NarrationJob, type NarrationCapacity } from "@pagechime/core";
 import { useAccount } from "../lib/account";
 import { materialize, type StoredBook } from "../lib/storage";
 import { pdfLibrary } from "../lib/pdf";
@@ -58,14 +58,23 @@ async function githubText(value: string) {
   throw Error("Could not find index.md or README.md in that repository.");
 }
 const api = readerClient("/api/reader");
+const engine = "qwen" as const;
+export const slotsText = (c: NarrationCapacity) => c.free > 0 ? `${c.free} of ${c.limit} audio slots free` : "All audio generators are busy right now";
 export default function AddBookWizard({ onClose, onImported }: { onClose: () => void; onImported: (book: Book, generating?: boolean, stay?: boolean) => void }) {
   const { account, storage: { putLocalBook, getLocalBooks } } = useAccount();
   const [step, setStep] = useState(1), [tab, setTab] = useState<'github'|'text'|'zip'|'pdf'>('github');
   const [text, setText] = useState(''), [github, setGithub] = useState('');
   const [zip, setZip] = useState<File | null>(null), [pdf, setPdf] = useState<File | null>(null), [audio, setAudio] = useState<File[]>([]), [timing, setTiming] = useState<File | null>(null);
   const [record, setRecord] = useState<StoredBook | null>(null), [source, setSource] = useState<NormalizedBookSource | null>(null);
-  const [title, setTitle] = useState(''), [author, setAuthor] = useState(''), [engine, setEngine] = useState<'qwen'|'chatterbox'>('qwen'), [preset, setPreset] = useState('stoic-calm');
+  const [title, setTitle] = useState(''), [author, setAuthor] = useState(''), [preset, setPreset] = useState('stoic-calm');
   const [job, setJob] = useState<NarrationJob | null>(null), [savedId, setSavedId] = useState('');
+  const [capacity, setCapacity] = useState<NarrationCapacity | undefined>(undefined), [slotsCheck, setSlotsCheck] = useState(0), [refused, setRefused] = useState(false);
+  useEffect(() => {
+    if (step !== 2 || !account || !source) return;
+    let cancelled = false;
+    api.listNarrationJobs().then(r => { if (!cancelled) setCapacity(r.capacity); }, () => { if (!cancelled) setCapacity(undefined); });
+    return () => { cancelled = true; };
+  }, [step, account?.id, source, slotsCheck]);
   useEffect(() => {
     if (!savedId || step !== 3) return;
     let cancelled = false;
@@ -79,7 +88,7 @@ export default function AddBookWizard({ onClose, onImported }: { onClose: () => 
           const saved = (await getLocalBooks()).find(r => r.book.id === savedId);
           if (!cancelled && saved?.audio.length) { setRecord(saved); setStep(4); }
         }
-      } catch { if (!cancelled) setError('Could not refresh audio status. Retrying?'); }
+      } catch { if (!cancelled) setError('Could not refresh audio status. Retrying…'); }
     }
     void poll(); const timer = setInterval(() => void poll(), 4000);
     return () => { cancelled = true; clearInterval(timer); };
@@ -113,7 +122,7 @@ export default function AddBookWizard({ onClose, onImported }: { onClose: () => 
         else chapters = await Promise.all(files.map(async f => ({ title: f.name.replace(/\.[^.]+$/, '').replace(/[_-]/g, ' '), file: f.name, audio: f.name, duration: await audioDuration(f), segments: [] })));
         next = { book: { id: 'local-' + crypto.randomUUID(), title: pdf.name.replace(/\.pdf$/i, '').replace(/[_-]/g, ' '), author: '', pdf: '', pageCount, chapters, duration: chapters.reduce((n,c) => n+c.duration,0) }, pdf, audio: chapters.map(c => { const f = files.find(x => x.name === c.file)!; return { name: f.name, blob: f }; }) };
       }
-      setRecord(next); setSource(src); setTitle(next.book.title); setAuthor(next.book.author); setStep(2);
+      setRecord(next); setSource(src); setTitle(next.book.title); setAuthor(next.book.author); setRefused(false); setStep(2);
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not open this source.'); } finally { setBusy(false); }
   }
   function download() {
@@ -131,9 +140,15 @@ export default function AddBookWizard({ onClose, onImported }: { onClose: () => 
       await putLocalBook(updated);
       if (generate && narrationSource) {
         try { await api.createNarrationJob({ bookId: updated.book.id, source: narrationSource, engine, voicePreset: preset }); }
-        catch { setError("Book saved. Could not start audio; try again."); return; }
+        catch (e) {
+          // The book is already saved (same id on every attempt): show it in the library and stay on this step.
+          setError(e instanceof ReaderApiError && e.code ? e.message : "Book saved. Could not start audio; try again.");
+          setRefused(true); setSlotsCheck(n => n + 1);
+          onImported(materialize(updated), true, true);
+          return;
+        }
       }
-      if (generate) { setSavedId(updated.book.id); setStep(3); onImported(materialize(updated), true, true); }
+      if (generate) { setRefused(false); setSavedId(updated.book.id); setStep(3); onImported(materialize(updated), true, true); }
       else onImported(materialize(updated), false);
     }
     catch (e) { setError(e instanceof Error ? e.message : 'Could not save your book.'); } finally { setBusy(false); }
@@ -146,9 +161,9 @@ export default function AddBookWizard({ onClose, onImported }: { onClose: () => 
       {tab === 'text' && <><label>Upload text<input type="file" accept=".md,.txt,text/plain,text/markdown" onChange={e => { const f=e.target.files?.[0]; if(f) void f.text().then(setText); }} /></label><label>Paste text<textarea rows={8} value={text} onChange={e => setText(e.target.value)} /></label></>}
       {tab === 'zip' && <label className="file-picker">Colab ZIP bundle {zip?.name}<input type="file" accept=".zip,application/zip" onChange={e => setZip(e.target.files?.[0] || null)} /></label>}
       {tab === 'pdf' && <><label>Book PDF<input type="file" accept=".pdf,application/pdf" onChange={e => setPdf(e.target.files?.[0] || null)} /></label><label>Audio files<input type="file" accept="audio/*" multiple onChange={e => setAudio(Array.from(e.target.files || []))} /></label><label>Timing JSON (optional)<input type="file" accept=".json,application/json" onChange={e => setTiming(e.target.files?.[0] || null)} /></label></>}
-      <button className="primary-button" disabled={busy} onClick={() => void prepare()}>{busy ? 'Opening?' : 'Next'}</button></>}
-    {step === 2 && <><label>Title<input value={title} onChange={e => setTitle(e.target.value)} /></label><label>Author<input value={author} onChange={e => setAuthor(e.target.value)} /></label><p className="wizard-summary">{record?.book.chapters.length} chapters ? {words.toLocaleString()} words</p>{source && <><fieldset><legend>Writer?s Voice</legend><div className="source-cards">{(['chatterbox','qwen'] as const).map(v => <button type="button" key={v} aria-pressed={engine === v} onClick={() => setEngine(v)}>{v === 'qwen' ? 'Qwen' : 'Chatterbox'}</button>)}</div></fieldset><label>Preset voice<select value={preset} onChange={e => setPreset(e.target.value)}>{['stoic-calm','warm-storyteller','modern-conversational','academic-crisp','british-editorial'].map(v => <option key={v}>{v}</option>)}</select></label></>}<div className="wizard-actions"><button onClick={() => setStep(1)}>Back</button>{source && account && <button className="primary-button" disabled={busy} onClick={() => void save(true)}>Create Audiobook</button>}<button disabled={busy} onClick={() => void save()}>{source ? 'Read without audio' : 'Save & read'}</button></div></>}
-    {step === 3 && <><h2>Generating audio</h2><ol className="generation-stages"><li>Text prepared ?</li><li>Queued{job && job.status !== 'queued' ? ' ?' : '?'}</li><li>Synthesizing chapters {job?.status === 'synthesizing' ? `${Math.round(job.progressPct)}%` : ''}</li><li>Aligning words</li><li>Packaging</li></ol><p role="status">{job?.status === 'failed' ? `Audio generation failed${job.error ? `: ${job.error}` : '.'}` : job?.status === 'ready' ? 'Attaching audio?' : job ? `${job.status} ? ${Math.round(job.progressPct)}%` : 'Waiting for status?'}</p><p>Audio generation takes a few minutes. You can read the text now while it finishes.</p><div className="wizard-actions"><button className="primary-button" onClick={() => { if (record) onImported(materialize(record), false); }}>Read while it generates</button><button className="source-link" type="button" onClick={download}>Download source.json</button></div></>}
+      <button className="primary-button" disabled={busy} onClick={() => void prepare()}>{busy ? 'Opening…' : 'Next'}</button></>}
+    {step === 2 && <><label>Title<input value={title} onChange={e => setTitle(e.target.value)} /></label><label>Author<input value={author} onChange={e => setAuthor(e.target.value)} /></label><p className="wizard-summary">{record?.book.chapters.length} chapters · {words.toLocaleString()} words</p>{source && <label>Voice<select value={preset} onChange={e => setPreset(e.target.value)}>{['stoic-calm','warm-storyteller','modern-conversational','academic-crisp','british-editorial'].map(v => <option key={v}>{v}</option>)}</select></label>}{source && account && capacity && <p className="wizard-slots" role="status">{slotsText(capacity)}</p>}<div className="wizard-actions"><button onClick={() => setStep(1)}>Back</button>{source && account && <button className="primary-button" disabled={busy} onClick={() => void save(true)}>{refused ? 'Try again' : 'Create Audiobook'}</button>}<button disabled={busy} onClick={() => void save()}>{source ? 'Read without audio' : 'Save & read'}</button></div></>}
+    {step === 3 && <><h2>Generating audio</h2><ol className="generation-stages"><li>Text prepared ✓</li><li>Queued{job && job.status !== 'queued' ? ' ✓' : '…'}</li><li>Synthesizing chapters {job?.status === 'synthesizing' ? `${Math.round(job.progressPct)}%` : ''}</li><li>Aligning words</li><li>Packaging</li></ol><p role="status">{job?.status === 'failed' ? `Audio generation failed${job.error ? `: ${job.error}` : '.'}` : job?.status === 'ready' ? 'Attaching audio…' : job ? `${job.status} · ${Math.round(job.progressPct)}%` : 'Waiting for status…'}</p><p>Audio generation takes a few minutes. You can read the text now while it finishes.</p><div className="wizard-actions"><button className="primary-button" onClick={() => { if (record) onImported(materialize(record), false); }}>Read while it generates</button><button className="source-link" type="button" onClick={download}>Download source.json</button></div></>}
     {step === 4 && <><h2>Audiobook ready</h2><p>Your book is ready to listen to.</p><button className="primary-button" onClick={() => { if (record) onImported(materialize(record), false); }}>Start Listening</button></>}
     {error && <p className="error-box" role="alert">{error}</p>}
   </div></Modal>;

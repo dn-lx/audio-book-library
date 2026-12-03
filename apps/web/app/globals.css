@@ -3880,3 +3880,9 @@ button.player-book {
 .focus-reading .topbar { display: flex; }
 @media (max-width: 600px) { .topbar-left .chapter-trigger { min-width: 0; } .topbar-back { white-space: nowrap; } }
 @media (max-width: 380px) { .topbar { padding-inline: 4px; } .topbar-brand { font-size: 15px; } .topbar-add { font-size: 11px; padding-inline: 6px; } .chapter-trigger { max-width: 12vw; } }
+/* Book cover images and audio slot messages */
+.book-cover.has-image { padding: 0; }
+.book-cover .cover-image, .mini-cover > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.mini-cover { position: relative; overflow: hidden; }
+.job-message { color: var(--ink); overflow-wrap: anywhere; }
+.job-slots, .wizard-slots { display: block; margin: 4px 0 0; color: var(--muted); font-size: 13px; }

@@ -62,6 +62,8 @@ import {
   narrationPosition,
   validateBook,
   readerClient,
+  ReaderApiError,
+  type NarrationCapacity,
   type NarrationJob,
   type NormalizedBookSource,
 } from "@pagechime/core";
@@ -70,7 +72,7 @@ import { unpackZip } from "../lib/zip";
 import { useAccount } from "../lib/account";
 import { type ReaderNote } from "@pagechime/core";
 import AccountPanel from "./AccountPanel";
-import AddBookWizard from "./AddBookWizard";
+import AddBookWizard, { slotsText } from "./AddBookWizard";
 import Modal from "./Modal";
 import SharedBookUpload from "./SharedBookUpload";
 import { sharedCatalog } from "../lib/shared-library";
@@ -82,6 +84,14 @@ import Reader, {
 } from "./BookReader";
 const api = readerClient("/api/reader");
 const activeJob = (job: NarrationJob) => ["queued", "synthesizing", "aligning", "packaging"].includes(job.status);
+const progressUnavailable = "Audio progress unavailable.";
+const attachFailed = "Could not attach audio. Refresh the library to retry.";
+/** Server's message for a refused job (new backend sends a code); otherwise the generic text. */
+const jobErrorText = (e: unknown, fallback: string) =>
+  e instanceof ReaderApiError && e.code ? e.message : fallback;
+/** Stored sources may still name an old engine; new jobs always use Qwen. */
+const qwenSource = (source: NormalizedBookSource): NormalizedBookSource =>
+  source.voicePreference ? { ...source, voicePreference: { ...source.voicePreference, engine: "qwen" } } : source;
 const spring = { type: "spring" as const, stiffness: 280, damping: 30 };
 function IconButton({
   label,
@@ -110,7 +120,28 @@ function IconButton({
     </button>
   );
 }
+/** Cover image URL for a book, or undefined after it fails; resets when the book or URL changes. */
+function useCoverImage(book: Book) {
+  const key = book.cover ? `${book.id}\n${book.cover}` : "";
+  const [failed, setFailed] = useState("");
+  return {
+    src: key && failed !== key ? book.cover : undefined,
+    onError: () => setFailed(key),
+  };
+}
 function Cover({ book, small = false }: { book: Book; small?: boolean }) {
+  const image = useCoverImage(book);
+  if (image.src)
+    return (
+      <div className={`book-cover has-image ${small ? "small" : ""}`}>
+        <img
+          className="cover-image"
+          src={image.src}
+          alt="Book cover"
+          onError={image.onError}
+        />
+      </div>
+    );
   return (
     <div
       className={`book-cover ${small ? "small" : ""}`}
@@ -167,12 +198,14 @@ export default function ReaderApp() {
   const [jobRefresh, setJobRefresh] = useState(0);
   const [generatingBooks, setGeneratingBooks] = useState<string[]>([]);
   const [jobError, setJobError] = useState("");
+  const [capacity, setCapacity] = useState<NarrationCapacity | undefined>(undefined);
+  const [refusedBooks, setRefusedBooks] = useState<string[]>([]);
   const attaching = useRef(new Set<string>());
   const jobsOwner = useRef<string | undefined>(undefined);
   const accountId = useRef(account?.id);
   accountId.current = account?.id;
   useEffect(() => {
-    if (!account) { setJobs([]); return; }
+    if (!account) { setJobs([]); setCapacity(undefined); setRefusedBooks([]); setJobError(""); return; }
     let cancelled = false, timer: ReturnType<typeof setTimeout> | undefined;
     async function poll() {
       try {
@@ -180,10 +213,12 @@ export default function ReaderApp() {
         if (cancelled) return;
         jobsOwner.current = account?.id;
         setJobs(result.jobs);
-        setJobError("");
+        setCapacity(result.capacity);
+        // Only clear this poll's own error; keep messages from refused attempts.
+        setJobError(e => e === progressUnavailable ? "" : e);
         if (result.jobs.some(activeJob)) timer = setTimeout(poll, 5000);
       } catch {
-        if (!cancelled) { setJobError("Audio progress unavailable."); timer = setTimeout(poll, 5000); }
+        if (!cancelled) { setJobError(e => e || progressUnavailable); timer = setTimeout(poll, 5000); }
       }
     }
     void poll();
@@ -360,9 +395,10 @@ export default function ReaderApp() {
         const materialized = materialize(updated);
         objects.current.push(materialized.pdf, ...(materialized.cover ? [materialized.cover] : []), ...materialized.chapters.map(c => c.audio));
         setBooks(bs => bs.map(b => b.id === book.id && b.local ? materialized : b));
+        setJobError(e => e === attachFailed ? "" : e);
         notify("Audio ready");
       } catch {
-        if (!cancelled()) setJobError("Could not attach audio. Refresh the library to retry.");
+        if (!cancelled()) setJobError(attachFailed);
         attaching.current.delete(job.id);
       }
     }
@@ -385,19 +421,34 @@ export default function ReaderApp() {
       };
       if (source.chapters.some(chapter => !chapter.text.trim())) throw Error("Text unavailable.");
       if (!record.narrationSource) await putLocalBook({ ...record, narrationSource: source });
-      const { job } = await api.createNarrationJob({ bookId: book.id, source, engine: "qwen", voicePreset: "stoic-calm" });
+      const { job } = await api.createNarrationJob({ bookId: book.id, source: qwenSource(source), engine: "qwen", voicePreset: "stoic-calm" });
       setJobs(current => [job, ...current.filter(existing => existing.id !== job.id)]);
+      setRefusedBooks(ids => ids.filter(id => id !== book.id));
       setJobError(""); setJobRefresh(n => n + 1);
-    } catch { setJobError("Could not start audio. Please check the book text and try again."); }
+    } catch (e) {
+      setJobError(jobErrorText(e, "Could not start audio. Please check the book text and try again."));
+      setRefusedBooks(ids => ids.includes(book.id) ? ids : [...ids, book.id]);
+      setJobRefresh(n => n + 1);
+    }
     finally { setGeneratingBooks(ids => ids.filter(id => id !== book.id)); }
   }
   async function retryNarration(job: NarrationJob) {
+    if (generatingBooks.includes(job.bookId)) return;
+    setGeneratingBooks(ids => [...ids, job.bookId]);
     try {
       const record = (await getLocalBooks()).find(r => r.book.id === job.bookId);
       if (!record?.narrationSource) throw Error("Source unavailable.");
-      await api.createNarrationJob({ bookId: job.bookId, source: record.narrationSource, engine: job.engine, voicePreset: job.voicePreset });
+      // Old Chatterbox/Kokoro jobs are retried with the only engine the backend still accepts.
+      const { job: created } = await api.createNarrationJob({ bookId: job.bookId, source: qwenSource(record.narrationSource), engine: "qwen", voicePreset: job.voicePreset });
+      setJobs(current => [created, ...current.filter(existing => existing.id !== created.id)]);
+      setRefusedBooks(ids => ids.filter(id => id !== job.bookId));
       setJobError(""); setJobRefresh(n => n + 1);
-    } catch { setJobError("Could not retry audio. Please try again."); }
+    } catch (e) {
+      setJobError(jobErrorText(e, "Could not retry audio. Please try again."));
+      setRefusedBooks(ids => ids.includes(job.bookId) ? ids : [...ids, job.bookId]);
+      setJobRefresh(n => n + 1);
+    }
+    finally { setGeneratingBooks(ids => ids.filter(id => id !== job.bookId)); }
   }
   async function moreSharedBooks() {
     if (!sharedNext || sharedBusy) return;
@@ -1124,7 +1175,7 @@ export default function ReaderApp() {
                   </div>
                   <IconButton
                     label="Refresh library"
-                    onClick={() => { void loadBooks(); setJobRefresh(n => n + 1); }}
+                    onClick={() => { void loadBooks(); setJobError(""); setJobRefresh(n => n + 1); }}
                   >
                     <ArrowClockwise size={18} />
                   </IconButton>
@@ -1207,7 +1258,7 @@ export default function ReaderApp() {
                             <div className="book-metadata"><span>{b.chapters.length} chapters</span><span>{b.chapters.some(c => c.audio) ? listeningLength(b.duration) : "Text only"}</span>{b.chapters.some(c => c.audio) && <span>{b.voice}</span>}</div>
                             {job && (activeJob(job) || (b.local && b.chapters.every(c => !c.audio))) && <div className="narration-progress" role="status">
                               <span>{job.status === "failed" ? `Audio failed${job.error ? ` - ${job.error}` : ""}` : job.status === "queued" ? "Queued - waiting for worker" : job.status === "ready" ? "Attaching audio..." : `${job.status[0].toUpperCase() + job.status.slice(1)}${job.currentChapter ? ` - ${job.currentChapter}` : ""} - ${Math.round(job.progressPct)}%`}</span>
-                              {job.status === "failed" && <button type="button" onClick={() => void retryNarration(job)}>Retry</button>}<progress max="100" value={job.progressPct} />
+                              {job.status === "failed" && <button type="button" disabled={generatingBooks.includes(b.id)} onClick={() => void retryNarration(job)}>{generatingBooks.includes(b.id) ? "Retrying…" : refusedBooks.includes(b.id) ? "Try again" : "Retry"}</button>}<progress max="100" value={job.progressPct} />
                             </div>}
                             {progress && (
                               <div className="library-progress">
@@ -1226,7 +1277,7 @@ export default function ReaderApp() {
                                 {progress ? "Continue" : "Read"}
                                 <ArrowRight size={18} />
                               </button>
-                              {b.local && b.chapters.every(c => !c.audio) && (!job || job.status === "failed") && <button className="generate-audio" disabled={generatingBooks.includes(b.id)} onClick={() => void generateAudioForBook(b)}>{generatingBooks.includes(b.id) ? "Starting?" : "Generate audio"}</button>}
+                              {b.local && b.chapters.every(c => !c.audio) && (!job || job.status === "failed") && <button className="generate-audio" disabled={generatingBooks.includes(b.id)} onClick={() => void generateAudioForBook(b)}>{generatingBooks.includes(b.id) ? "Starting…" : refusedBooks.includes(b.id) ? "Try again" : "Generate audio"}</button>}
                               {b.chapters.some(c => !!c.audio) && <button
                                 className="round-play"
                                 aria-label={`Listen to ${b.title}`}
@@ -1261,7 +1312,7 @@ export default function ReaderApp() {
                     </button>
                   </div>
                 )}
-                {jobError && <p role="status">{jobError}</p>}
+                {jobError && <p role="status" className="job-message">{jobError}{capacity && jobError !== progressUnavailable && <span className="job-slots">{slotsText(capacity)}</span>}</p>}
                 {sharedNext && (
                   <button
                     className="secondary-button"
@@ -1276,7 +1327,7 @@ export default function ReaderApp() {
           </AnimatePresence>
         </div>
         {p.book && p.book.chapters.some(c => !!c.audio) && <Player p={p} reading={reading} onOpen={showReader} />}
-        {reading && p.book && !p.book.chapters.some(c => !!c.audio) && jobs.some(j => j.bookId === p.book!.id && activeJob(j)) && <div className="audio-status" role="status">Generating audio?</div>}
+        {reading && p.book && !p.book.chapters.some(c => !!c.audio) && jobs.some(j => j.bookId === p.book!.id && activeJob(j)) && <div className="audio-status" role="status">Generating audio…</div>}
         <AnimatePresence>
           {notice && (
             <motion.div
@@ -1433,6 +1484,7 @@ function Player({
   const b = p.book!,
     ch = b.chapters[p.chapter];
   const BookInfo = reading ? "div" : "button";
+  const cover = useCoverImage(b);
   return (
     <section ref={host} className="player" aria-label="Audiobook player">
       <BookInfo
@@ -1441,7 +1493,11 @@ function Player({
         aria-label={reading ? undefined : "Open current book"}
       >
         <div className="mini-cover">
-          <BookOpen size={24} />
+          {cover.src ? (
+            <img src={cover.src} alt="" onError={cover.onError} />
+          ) : (
+            <BookOpen size={24} />
+          )}
         </div>
         <div>
           <strong>{b.title}</strong>
