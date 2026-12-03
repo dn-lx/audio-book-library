@@ -2,6 +2,10 @@
 
 Accepted scope: Next.js website and Expo React Native app, based on Agent Project Starter. Updated 2026-10-28.
 
+## [ ] REQ-025 - Limit and protect audio generation
+- Allow at most 10 active narration jobs (one held for administrators), one active job per account, three audiobooks and six attempts per reader per day, and 5,000 words per book; only administrators or email-verified Supabase sign-ins may generate. Release stuck jobs, require the worker secret on the Modal trigger, offer only the Qwen engine, show busy and free-slot messages, and show book covers.
+- Verify the migration on a real database, deploy Modal, then the migration, then the Edge Function with owner authorization, and check the screens on desktop and mobile. Unit tests and independent code review pass; the migration has not been run on any database and nothing is deployed to the backend or Modal.
+
 ## [ ] REQ-024 ? Supabase sign-in bridge
 - Support Supabase email/password and Google sign-in while retaining legacy reader sign-in and account-scoped storage.
 - Verify migration, token validation and revocation boundaries, account reuse, browser flows and desktop/mobile behavior; deploy only with owner authorization.

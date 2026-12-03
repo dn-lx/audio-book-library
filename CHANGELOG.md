@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Limit audio generation with clear busy, daily-limit and sign-in messages, a "Try again" button and a free-slot count; remove the broken Chatterbox choice, fix stray question marks and show book covers. The new limits take effect only after the backend and worker are deployed.
+
 - Restore reader controls, shelf metadata and one-click narration for local text books.
 
 - Begin a compact web reading layout and four-step audiobook creation flow.

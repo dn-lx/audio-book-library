@@ -10,6 +10,8 @@ REQ-023 implementation is uncommitted on develop. Text/Colab import, reader chan
 
 Supabase sign-in bridge (REQ-024) is uncommitted on develop. Typecheck and 19 API tests pass; build is blocked by esbuild ancestor-directory access denial. Verify rendered OAuth/email and legacy flows, independent security review, migration and clean build/budget before delivery. No database or external configuration was changed. Existing legacy accounts are not linked by email. See docs/plans/REQ-024-supabase-auth.md and SUPABASE-AUTH-OUTPUT.md.
 
+Audio generation limits (REQ-025) are on develop: web changes ship with the Netlify branch deploy; the migration `20261203000000_narration_job_limits.sql`, the `book-reader-api` Edge Function and the Modal app are not deployed. Deploy order: Modal, migration, Edge Function, each with owner authorization. Related external writes made earlier on 2026-12-03 with owner authorization: stored PageChime audio recordings deleted from Supabase, a Cloudflare R2 bucket `pagechime-media` and its API token created, four R2 secrets saved in Supabase, and the owner's Supabase sign-in linked to the admin reader account. R2 is not used by the code yet.
+
 <!-- AGENT_TASK_STATE_START -->
 {"task_id":"supabase-auth-bridge","repository":"dn-lx/pagechime","base":"develop","branch":"develop","pr":null,"status":"testing","last_verified_sha":null,"next_step":"Resolve build access; independently review security and verify migration and rendered sign-in flows.","updated_at":"2026-12-02T00:00:00.000Z"}
 <!-- AGENT_TASK_STATE_END -->
