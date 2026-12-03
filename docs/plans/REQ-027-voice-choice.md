@@ -76,7 +76,7 @@ Estimate = characters x catalog rate, shown before confirmation and stored on th
 
 ### Fallback
 
-Once the reader chooses an engine and a price, a silent switch is misleading. Proposed: on failure, offer "Retry with another voice"; if automatic fallback stays, label the edition with `engine_used`. This changes the REQ-026 behaviour and needs the owner's decision.
+None (owner decision 2026-12-03): the reader chooses the engine, and the audio is made with that engine or the job fails, is refunded and can be retried with another.
 
 ### Safety
 
@@ -91,8 +91,6 @@ Keys stay in Modal secrets. Each engine states where book text goes before confi
 
 ## Open decisions
 
-- Who pays: owner only (estimates for information), or readers (payments needed)?
-- Keep automatic fallback, or ask the reader?
 - Lift the Google $0 policy?
 
 ## Sources
