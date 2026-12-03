@@ -14,6 +14,7 @@ import wave
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import alibaba_tts as at  # noqa: E402
 import colab_narrator as cn  # noqa: E402
 
 
@@ -94,6 +95,8 @@ def process_claimed_job(
                 raise
 
     try:
+        alibaba = at.load_config()
+        use_alibaba = alibaba is not None and engine == "qwen" and voice_sample is None
         for index, chapter in enumerate(chapters, 1):
             paths = []
             chunks = cn.chunk_text_for_tts(chapter["text"])
@@ -105,14 +108,18 @@ def process_claimed_job(
                     f"Chapter {index} of {total}: {chapter['title']} (part {part} of {len(chunks)})",
                     heartbeat=True,
                 )
-                key = hashlib.sha256(
-                    json.dumps([chunk, engine, preset, sample_hash, "v1"], ensure_ascii=False).encode()
-                ).hexdigest()
+                key_parts = [chunk, engine, preset, sample_hash, "v1"]
+                if use_alibaba:
+                    key_parts += ["alibaba", alibaba["model"], alibaba["voice"]]
+                key = hashlib.sha256(json.dumps(key_parts, ensure_ascii=False).encode()).hexdigest()
                 wav = job_dir / f"{key}.wav"
                 digest = wav.with_suffix(".sha256")
                 if not wav.exists() or not digest.exists() or hashlib.sha256(wav.read_bytes()).hexdigest() != digest.read_text().strip():
                     tmp = wav.with_suffix(".partial.wav")
-                    cn.synthesize(engine, chunk, tmp, voice_sample, preset)
+                    if use_alibaba:
+                        at.synthesize(alibaba, chunk, tmp, cn.VOICE_PRESETS.get(preset, cn.VOICE_PRESETS["stoic-calm"])["description"])
+                    else:
+                        cn.synthesize(engine, chunk, tmp, voice_sample, preset)
                     with wave.open(str(tmp), "rb") as f:
                         if not f.getnframes():
                             raise ValueError("Empty generated audio")
@@ -152,7 +159,10 @@ def process_claimed_job(
 
         report("packaging", 95, "Packaging bundle")
         zip_path = job_dir / f"{job_id}.zip"
-        voice_label = f"{engine} / {'author sample' if voice_sample else preset}"
+        if use_alibaba:
+            voice_label = f"{alibaba['model']} / {alibaba['voice']} / {preset}"
+        else:
+            voice_label = f"{engine} / {'author sample' if voice_sample else preset}"
         cn.build_pagechime_bundle(source, audios, zip_path, voice_label)
         upload_file(upload_url, zip_path)
         try:

@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 import tempfile
 import unittest
 import urllib.error
@@ -189,6 +190,45 @@ class ColabWorkerTests(unittest.TestCase):
         self.assertEqual(len(synth), 3)
         self.assertEqual(len(uploads), 1)
         self.assertEqual(patches[-1]["status"], "ready")
+
+    def _env(self, **values):
+        env = {k: v for k, v in os.environ.items() if k not in ("DASHSCOPE_API_KEY", "ALIBABA_TTS_BASE_URL", "ALIBABA_TTS_VOICE")}
+        env.update(values)
+        return mock.patch.dict(os.environ, env, clear=True)
+
+    def test_uses_cn_synthesize_without_alibaba_config(self):
+        with self._env(), mock.patch.object(cw.at, "synthesize") as ali:
+            uploads, synth, error = self._run(lambda a, s, j, **f: None)
+        self.assertIsNone(error)
+        self.assertEqual(len(synth), 3)
+        ali.assert_not_called()
+
+    def test_uses_alibaba_when_configured(self):
+        calls: list[tuple] = []
+        patches: list[dict] = []
+
+        def fake_ali(config, text, target, instruction):
+            calls.append((config["voice"], text, instruction))
+            _write_wav(Path(target), 0.2)
+
+        env = {"DASHSCOPE_API_KEY": "sk-fake", "ALIBABA_TTS_BASE_URL": "https://fake.ap-southeast-1.maas.aliyuncs.com"}
+        with self._env(**env), mock.patch.object(cw.at, "synthesize", side_effect=fake_ali), mock.patch.object(cw.cn, "build_pagechime_bundle", wraps=cw.cn.build_pagechime_bundle) as bundle:
+            uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f))
+        self.assertIsNone(error)
+        self.assertEqual(synth, [])
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(calls[0], ("longanhuan_v3.1", "One.", cw.cn.VOICE_PRESETS["stoic-calm"]["description"]))
+        self.assertEqual(bundle.call_args[0][3], "qwen-audio-3.1-tts-plus / longanhuan_v3.1 / stoic-calm")
+        self.assertEqual(patches[-1]["status"], "ready")
+
+    def test_partial_alibaba_config_fails_job(self):
+        patches: list[dict] = []
+        with self._env(DASHSCOPE_API_KEY="sk-fake"):
+            uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f))
+        self.assertIsInstance(error, cw.at.AlibabaConfigError)
+        self.assertEqual(synth, [])
+        self.assertEqual(patches[-1]["status"], "failed")
+        self.assertNotIn("sk-fake", patches[-1]["error"])
 
 
 if __name__ == "__main__":
