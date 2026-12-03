@@ -94,7 +94,8 @@ export default function AddBookWizard({ onClose, onImported }: { onClose: () => 
     return () => { cancelled = true; clearInterval(timer); };
   }, [savedId, step, getLocalBooks]);
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
-  async function prepare() {
+  const oneClick = !!account && (tab === 'text' || tab === 'github');
+  async function prepare(generate = false) {
     setBusy(true); setError('');
     try {
       let next: StoredBook, src: NormalizedBookSource | null = null;
@@ -102,6 +103,10 @@ export default function AddBookWizard({ onClose, onImported }: { onClose: () => 
         const contents = tab === 'github' ? await githubText(github.trim()) : text;
         src = parseMarkdownToSource(contents, { sourceType: tab === 'github' ? 'github' : 'text' });
         if (!src.chapters.length || src.chapters.some(c => !c.text.trim())) throw Error('Add text for each chapter.');
+        if (src.title === 'Untitled') {
+          const first = src.chapters[0].paragraphs[0].trim().replace(/\s+/g, ' ');
+          src = { ...src, title: first.length > 60 ? first.slice(0, 61).replace(/ [^ ]*$/, '').slice(0, 60) : first };
+        }
         const chapters: Chapter[] = src.chapters.map(c => ({ title: c.title, audio: '', duration: 0, segments: c.paragraphs.map(p => ({ text: p, start: 0, end: 0, page: 1 })) }));
         next = { book: validateBook({ id: 'local-' + crypto.randomUUID(), title: src.title, author: src.author, pdf: '', pageCount: 1, duration: 0, chapters }), audio: [] };
       } else if (tab === 'zip') {
@@ -122,7 +127,9 @@ export default function AddBookWizard({ onClose, onImported }: { onClose: () => 
         else chapters = await Promise.all(files.map(async f => ({ title: f.name.replace(/\.[^.]+$/, '').replace(/[_-]/g, ' '), file: f.name, audio: f.name, duration: await audioDuration(f), segments: [] })));
         next = { book: { id: 'local-' + crypto.randomUUID(), title: pdf.name.replace(/\.pdf$/i, '').replace(/[_-]/g, ' '), author: '', pdf: '', pageCount, chapters, duration: chapters.reduce((n,c) => n+c.duration,0) }, pdf, audio: chapters.map(c => { const f = files.find(x => x.name === c.file)!; return { name: f.name, blob: f }; }) };
       }
-      setRecord(next); setSource(src); setTitle(next.book.title); setAuthor(next.book.author); setRefused(false); setStep(2);
+      setRecord(next); setSource(src); setTitle(next.book.title); setAuthor(next.book.author); setRefused(false);
+      if (generate) await save(true, { record: next, source: src, title: next.book.title, author: next.book.author });
+      else setStep(2);
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not open this source.'); } finally { setBusy(false); }
   }
   function download() {
@@ -131,7 +138,8 @@ export default function AddBookWizard({ onClose, onImported }: { onClose: () => 
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
     const a = document.createElement('a'); a.href = url; a.download = 'source.json'; a.click(); URL.revokeObjectURL(url);
   }
-  async function save(generate = false) {
+  async function save(generate = false, draft = { record, source, title, author }) {
+    const { record, source, title, author } = draft;
     if (!record || !title.trim()) { setError('Enter a title.'); return; }
     setBusy(true); setError('');
     try {
@@ -143,7 +151,7 @@ export default function AddBookWizard({ onClose, onImported }: { onClose: () => 
         catch (e) {
           // The book is already saved (same id on every attempt): show it in the library and stay on this step.
           setError(e instanceof ReaderApiError && e.code ? e.message : "Book saved. Could not start audio; try again.");
-          setRefused(true); setSlotsCheck(n => n + 1);
+          setRefused(true); setSlotsCheck(n => n + 1); setStep(2);
           onImported(materialize(updated), true, true);
           return;
         }
@@ -151,7 +159,7 @@ export default function AddBookWizard({ onClose, onImported }: { onClose: () => 
       if (generate) { setRefused(false); setSavedId(updated.book.id); setStep(3); onImported(materialize(updated), true, true); }
       else onImported(materialize(updated), false);
     }
-    catch (e) { setError(e instanceof Error ? e.message : 'Could not save your book.'); } finally { setBusy(false); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Could not save your book.'); if (generate) setStep(2); } finally { setBusy(false); }
   }
   const words = record?.book.chapters.reduce((n,c) => n + c.segments.reduce((m,s) => m + (s.text.trim().match(/\S+/g)?.length || 0), 0), 0) || 0;
   return <Modal title="Add a book" onClose={busy ? () => {} : onClose} wide><div className="import-form">
@@ -161,9 +169,9 @@ export default function AddBookWizard({ onClose, onImported }: { onClose: () => 
       {tab === 'text' && <><label>Upload text<input type="file" accept=".md,.txt,text/plain,text/markdown" onChange={e => { const f=e.target.files?.[0]; if(f) void f.text().then(setText); }} /></label><label>Paste text<textarea rows={8} value={text} onChange={e => setText(e.target.value)} /></label></>}
       {tab === 'zip' && <label className="file-picker">Colab ZIP bundle {zip?.name}<input type="file" accept=".zip,application/zip" onChange={e => setZip(e.target.files?.[0] || null)} /></label>}
       {tab === 'pdf' && <><label>Book PDF<input type="file" accept=".pdf,application/pdf" onChange={e => setPdf(e.target.files?.[0] || null)} /></label><label>Audio files<input type="file" accept="audio/*" multiple onChange={e => setAudio(Array.from(e.target.files || []))} /></label><label>Timing JSON (optional)<input type="file" accept=".json,application/json" onChange={e => setTiming(e.target.files?.[0] || null)} /></label></>}
-      <button className="primary-button" disabled={busy} onClick={() => void prepare()}>{busy ? 'Opening…' : 'Next'}</button></>}
+      {oneClick ? <div className="wizard-actions"><button className="primary-button" disabled={busy} onClick={() => void prepare(true)}>{busy ? 'Opening…' : 'Create audiobook'}</button><button type="button" disabled={busy} onClick={() => void prepare()}>Choose title and voice</button></div> : <button className="primary-button" disabled={busy} onClick={() => void prepare()}>{busy ? 'Opening…' : 'Next'}</button>}</>}
     {step === 2 && <><label>Title<input value={title} onChange={e => setTitle(e.target.value)} /></label><label>Author<input value={author} onChange={e => setAuthor(e.target.value)} /></label><p className="wizard-summary">{record?.book.chapters.length} chapters · {words.toLocaleString()} words</p>{source && <label>Voice<select value={preset} onChange={e => setPreset(e.target.value)}>{['stoic-calm','warm-storyteller','modern-conversational','academic-crisp','british-editorial'].map(v => <option key={v}>{v}</option>)}</select></label>}{source && account && capacity && <p className="wizard-slots" role="status">{slotsText(capacity)}</p>}<div className="wizard-actions"><button onClick={() => setStep(1)}>Back</button>{source && account && <button className="primary-button" disabled={busy} onClick={() => void save(true)}>{refused ? 'Try again' : 'Create Audiobook'}</button>}<button disabled={busy} onClick={() => void save()}>{source ? 'Read without audio' : 'Save & read'}</button></div></>}
-    {step === 3 && <><h2>Generating audio</h2><ol className="generation-stages"><li>Text prepared ✓</li><li>Queued{job && job.status !== 'queued' ? ' ✓' : '…'}</li><li>Synthesizing chapters {job?.status === 'synthesizing' ? `${Math.round(job.progressPct)}%` : ''}</li><li>Aligning words</li><li>Packaging</li></ol><p role="status">{job?.status === 'failed' ? `Audio generation failed${job.error ? `: ${job.error}` : '.'}` : job?.status === 'ready' ? 'Attaching audio…' : job ? `${job.status} · ${Math.round(job.progressPct)}%` : 'Waiting for status…'}</p><p>Audio generation takes a few minutes. You can read the text now while it finishes.</p><div className="wizard-actions"><button className="primary-button" onClick={() => { if (record) onImported(materialize(record), false); }}>Read while it generates</button><button className="source-link" type="button" onClick={download}>Download source.json</button></div></>}
+    {step === 3 && <><h2>Generating audio</h2><ol className="generation-stages"><li>Text prepared ✓</li><li>Queued{job && job.status !== 'queued' ? ' ✓' : '…'}</li><li>Synthesizing chapters {job?.status === 'synthesizing' ? `${Math.round(job.progressPct)}%` : ''}</li><li>Aligning words</li><li>Packaging</li></ol><p role="status">{job?.status === 'failed' ? `Audio generation failed${job.error ? `: ${job.error}` : '.'}` : job?.status === 'ready' ? 'Attaching audio…' : job ? `${job.status} · ${Math.round(job.progressPct)}%` : 'Waiting for status…'}</p><p>This takes a few minutes. Audio is attached automatically; you can start reading meanwhile.</p><div className="wizard-actions"><button className="primary-button" onClick={() => { if (record) onImported(materialize(record), false); }}>Read while it generates</button><button className="source-link" type="button" onClick={download}>Download source.json</button></div></>}
     {step === 4 && <><h2>Audiobook ready</h2><p>Your book is ready to listen to.</p><button className="primary-button" onClick={() => { if (record) onImported(materialize(record), false); }}>Start Listening</button></>}
     {error && <p className="error-box" role="alert">{error}</p>}
   </div></Modal>;

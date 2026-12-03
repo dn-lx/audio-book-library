@@ -521,7 +521,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
                 autoComplete={
                   invite || register ? "new-password" : "current-password"
                 }
-                minLength={12}
+                minLength={invite || register ? 12 : undefined}
                 maxLength={256}
                 required
               />
