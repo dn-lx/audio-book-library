@@ -14,6 +14,14 @@ Browser/Expo device data and offline book caches are scoped by account ID. The w
 
 All five tables enable RLS and revoke PUBLIC/anon/authenticated grants. RPCs are security invoker with empty search paths and service-role-only execution. The dedicated `book-reader-api` function validates custom sessions itself (`verify_jwt=false`); its built-in service-role environment stays on the server. It is independent of other Me+ apps. Login uses global, username and best-effort gateway-IP rate budgets; registration adds stricter global and IP budgets; IP values are HMAC hashed. Expired rate/session/invite cleanup uses indexed batches of 500.
 
+## Voice catalog, price and audio credit
+
+Migration `20261204000000_voice_catalog_and_credit.sql` (apply after `20261203000000_narration_job_limits.sql`) adds `narration_engines` and `book_credit_ledger`, both RLS-on and service-role-only. The seed never overwrites owner edits (`on conflict do nothing`); `qwen` starts enabled, `qwen-audio-plus` disabled until its key is saved, and `chatterbox`/`kokoro` stay as disabled rows for old jobs. `book_narration_jobs.engine` now references the catalog; new columns `char_count`, `quoted_usd`, `charged_usd`, `engine_used` and `compute_seconds` have defaults, so older inserts still work.
+
+The server counts characters (sum of `chapter.text.length`); the browser never supplies a price. `book_narration_admit_job` keeps every existing limit, rejects disabled engines and unknown voices (`bad_engine`), computes `ceil(chars × rate) / 10000` USD in numeric SQL (same as `quoteUsd` in packages/core), and for readers requires `acceptedUsd` ≥ the quote (`price_changed`, 409) and enough credit (`insufficient_credit`, 402) before inserting the job and its debit under the admission lock. Administrators are never charged. A trigger refunds the debit exactly once when a job becomes `failed` (worker or sweep), sets `charged_usd` to 0 and refuses to reopen failed jobs. Engine fallback never changes the charge.
+
+The ledger is append-only (service role: select/insert). `book_credit_balance` sums it; `book_credit_adjust` (admin endpoint `POST /admin/accounts/:id/credit`, non-zero amount up to 1,000 USD with at most 4 decimals) refuses any result below zero. `GET /narration/engines` lists enabled engines with the reader's credit and `free: true` for administrators. There is no payment provider: the administrator grants credit.
+
 ## First administrator
 
 One owner-only administrator activation invitation was prepared on 2026-10-24 and supplied privately. It is single use and expires after 48 hours; the owner must choose the username/password. No owner account or password was created automatically. Do not create a second invitation unless the first has expired or has been deliberately invalidated.

@@ -3,6 +3,7 @@ import {
   normalizeReaderUsername,
   readerDetailsError,
 } from "../packages/core/src/account-details.ts";
+import { sourceChars } from "../packages/core/src/reader-account.ts";
 /** This module runs only on the server. */
 export interface Database {
   read<T = Record<string, unknown>>(
@@ -147,7 +148,8 @@ export function restDatabase(url: string, secret: string): Database {
           ? "key"
           : table === "book_reader_accounts"
             ? "id"
-            : table === "book_narration_jobs" ? "created_at" : "token_hash",
+            : table === "book_narration_jobs" ? "created_at"
+              : table === "narration_engines" ? "id" : "token_hash",
       );
       for (;;) {
         q.set("offset", String(rows.length));
@@ -187,9 +189,11 @@ export function restDatabase(url: string, secret: string): Database {
 }
 export type SupabaseUser = { id: string; email?: string; user_metadata?: { full_name?: string; name?: string } };
 export type ReaderAuthConfig = { supabaseUrl?: string; supabaseAnonKey?: string; serviceRoleKey?: string; verifySupabaseUser?: (token: string) => Promise<SupabaseUser | null>; workerSecret?: string; modalWebhookUrl?: string; storageSignUpload?: (path: string) => Promise<string>; storageSignDownload?: (path: string) => Promise<string> };
-type JobRow = { id: string; account_id: string; book_id: string; title: string; author: string; engine: string; voice_preset: string | null; source_json: unknown; status: string; progress_pct: number; current_chapter: string; worker_kind: string | null; error: string | null; result_zip_path: string | null; created_at: string; updated_at: string };
-const jobFields = "id,account_id,book_id,title,author,engine,voice_preset,status,progress_pct,current_chapter,worker_kind,error,result_zip_path,created_at,updated_at";
-const presentJob = (r: JobRow) => ({ id: r.id, bookId: r.book_id, title: r.title, author: r.author, engine: r.engine, ...(r.voice_preset != null ? { voicePreset: r.voice_preset } : {}), status: r.status, progressPct: r.progress_pct, currentChapter: r.current_chapter, ...(r.worker_kind != null ? { workerKind: r.worker_kind } : {}), ...(r.error != null ? { error: r.error } : {}), createdAt: r.created_at, updatedAt: r.updated_at });
+type JobRow = { id: string; account_id: string; book_id: string; title: string; author: string; engine: string; voice_preset: string | null; source_json: unknown; status: string; progress_pct: number; current_chapter: string; worker_kind: string | null; error: string | null; result_zip_path: string | null; char_count: number; quoted_usd: number | string; charged_usd: number | string; engine_used: string | null; created_at: string; updated_at: string };
+const jobFields = "id,account_id,book_id,title,author,engine,voice_preset,status,progress_pct,current_chapter,worker_kind,error,result_zip_path,char_count,quoted_usd,charged_usd,engine_used,created_at,updated_at";
+const presentJob = (r: JobRow) => ({ id: r.id, bookId: r.book_id, title: r.title, author: r.author, engine: r.engine, ...(r.voice_preset != null ? { voicePreset: r.voice_preset } : {}), status: r.status, progressPct: r.progress_pct, currentChapter: r.current_chapter, ...(r.worker_kind != null ? { workerKind: r.worker_kind } : {}), ...(r.error != null ? { error: r.error } : {}), charCount: r.char_count ?? 0, quotedUsd: Number(r.quoted_usd ?? 0), chargedUsd: Number(r.charged_usd ?? 0), ...(r.engine_used != null ? { engineUsed: r.engine_used } : {}), createdAt: r.created_at, updatedAt: r.updated_at });
+type EngineRow = { id: string; label: string; voices: { id: string; label: string }[]; usd_per_10k_chars: number | string; text_destination: string };
+const workerEngines = ["qwen", "qwen-audio-plus"];
 const statuses = ["queued", "synthesizing", "aligning", "packaging", "ready", "failed"];
 const refusals: Record<string, [number, string]> = {
   busy: [429, "Our audio generators are busy right now. Your book is saved. Please try again in a few minutes."],
@@ -197,6 +201,9 @@ const refusals: Record<string, [number, string]> = {
   daily_limit: [429, "You have reached today's limit of 3 audiobooks. Your book is saved. Please try again tomorrow."],
   unverified: [403, "Audio generation needs a verified email sign-in. Your book is saved."],
   too_long: [400, "This book is longer than the 5,000 word limit for audio. Your book is saved and you can read it."],
+  bad_engine: [400, "This voice is not available. Choose another voice. Your book is saved."],
+  price_changed: [409, "The price for this book has changed. Check the new price and try again. Your book is saved."],
+  insufficient_credit: [402, "You do not have enough audio credit for this book. Your book is saved."],
 };
 const refuse = (code: string, extra: Record<string, unknown> = {}) => json({ error: refusals[code][1], code, ...extra }, refusals[code][0]);
 export function createReaderApi(db: Database, pepper: string, config: ReaderAuthConfig = {}) {
@@ -410,9 +417,9 @@ export function createReaderApi(db: Database, pepper: string, config: ReaderAuth
         const match = path.match(/^\/worker\/jobs\/([a-f0-9-]+)$/);
         if (match && uuid(match[1]) && req.method === "PATCH") {
           const b = await req.json();
-          if (!b || typeof b !== "object" || Array.isArray(b) || !Object.keys(b).length || Object.keys(b).some(k => !["status", "progressPct", "currentChapter", "resultZipPath", "error"].includes(k)) || (b.status !== undefined && !statuses.includes(b.status)) || (b.progressPct !== undefined && (!Number.isInteger(b.progressPct) || b.progressPct < 0 || b.progressPct > 100)) || (b.currentChapter !== undefined && (typeof b.currentChapter !== "string" || b.currentChapter.length > 500)) || (b.error !== undefined && (typeof b.error !== "string" || b.error.length > 2000)) || (b.resultZipPath !== undefined && b.resultZipPath !== `${match[1]}.zip`)) return fail(400, "Invalid job update.");
+          if (!b || typeof b !== "object" || Array.isArray(b) || !Object.keys(b).length || Object.keys(b).some(k => !["status", "progressPct", "currentChapter", "resultZipPath", "error", "engineUsed", "computeSeconds"].includes(k)) || (b.engineUsed !== undefined && !workerEngines.includes(b.engineUsed)) || (b.computeSeconds !== undefined && (typeof b.computeSeconds !== "number" || !Number.isFinite(b.computeSeconds) || b.computeSeconds < 0 || b.computeSeconds > 1000000)) || (b.status !== undefined && !statuses.includes(b.status)) || (b.progressPct !== undefined && (!Number.isInteger(b.progressPct) || b.progressPct < 0 || b.progressPct > 100)) || (b.currentChapter !== undefined && (typeof b.currentChapter !== "string" || b.currentChapter.length > 500)) || (b.error !== undefined && (typeof b.error !== "string" || b.error.length > 2000)) || (b.resultZipPath !== undefined && b.resultZipPath !== `${match[1]}.zip`)) return fail(400, "Invalid job update.");
           const changes: Record<string, unknown> = { updated_at: new Date().toISOString() };
-          for (const [key, column] of Object.entries({ status: "status", progressPct: "progress_pct", currentChapter: "current_chapter", resultZipPath: "result_zip_path", error: "error" })) if (b[key] !== undefined) changes[column] = b[key];
+          for (const [key, column] of Object.entries({ status: "status", progressPct: "progress_pct", currentChapter: "current_chapter", resultZipPath: "result_zip_path", error: "error", engineUsed: "engine_used", computeSeconds: "compute_seconds" })) if (b[key] !== undefined) changes[column] = b[key];
           const [current] = await db.read<JobRow>("book_narration_jobs", { id: match[1] }, "id,status");
           if (!current) return fail(404, "Job not found.");
           if (current.status === "ready" || current.status === "failed" || !(await db.update("book_narration_jobs", { id: match[1], status: current.status }, changes))) return fail(409, "This job is no longer active.");
@@ -425,21 +432,31 @@ export function createReaderApi(db: Database, pepper: string, config: ReaderAuth
         const raw = await req.text();
         if (encoder.encode(raw).length > 512000) return fail(413, "Request is too large.");
         const b = JSON.parse(raw);
-        if (!b || typeof b !== "object" || Array.isArray(b) || typeof b.bookId !== "string" || !b.bookId.trim() || b.bookId.length > 160 || b.engine !== "qwen" || (b.voicePreset !== undefined && (typeof b.voicePreset !== "string" || b.voicePreset.length > 200))) return fail(400, "Invalid job.");
+        if (!b || typeof b !== "object" || Array.isArray(b) || typeof b.bookId !== "string" || !b.bookId.trim() || b.bookId.length > 160 || typeof b.engine !== "string" || !b.engine || b.engine.length > 100 || (b.voicePreset !== undefined && (typeof b.voicePreset !== "string" || b.voicePreset.length > 200)) || (b.acceptedUsd !== undefined && (typeof b.acceptedUsd !== "number" || !Number.isFinite(b.acceptedUsd) || b.acceptedUsd < 0 || b.acceptedUsd > 100000))) return fail(400, "Invalid job.");
         let source;
         try { source = validateNormalizedSource(b.source); } catch { return fail(400, "Invalid book source."); }
         // The worker speaks each chapter's text; validation guarantees text === paragraphs.join("\n\n").
         const words = source.chapters.reduce((n, c) => n + c.text.split(/\s+/).filter(Boolean).length, 0);
         if (words > 5000) return refuse("too_long");
         const now = new Date().toISOString();
-        const row: JobRow = { id: crypto.randomUUID(), account_id: a.id, book_id: b.bookId, title: source.title, author: source.author, engine: b.engine, voice_preset: b.voicePreset ?? null, source_json: source, status: "queued", progress_pct: 0, current_chapter: "", result_zip_path: null, worker_kind: null, error: null, created_at: now, updated_at: now };
-        const result = await db.rpc<string>("book_narration_admit_job", { p_job: row });
+        // The price is computed in SQL from this server-side count and the catalog rate; the browser only accepts it.
+        const row: JobRow = { id: crypto.randomUUID(), account_id: a.id, book_id: b.bookId, title: source.title, author: source.author, engine: b.engine, voice_preset: b.voicePreset ?? null, source_json: source, status: "queued", progress_pct: 0, current_chapter: "", result_zip_path: null, worker_kind: null, error: null, char_count: sourceChars(source), quoted_usd: 0, charged_usd: 0, engine_used: null, created_at: now, updated_at: now };
+        const result = await db.rpc<string>("book_narration_admit_job", { p_job: { ...row, accepted_usd: b.acceptedUsd ?? null } });
         if (result === "inactive") return fail(401, "Please sign in again.");
         if (result === "busy") return refuse(result, { capacity: await capacity(a.id) });
-        if (result === "unverified" || result === "active_limit" || result === "daily_limit") return refuse(result);
+        if (["unverified", "active_limit", "daily_limit", "bad_engine", "price_changed", "insufficient_credit"].includes(result)) return refuse(result);
         if (result !== "created") return fail(503, "The reader service is temporarily unavailable.");
         dispatch(row.id);
-        return json({ job: presentJob(row) });
+        const [created] = await db.read<JobRow>("book_narration_jobs", { id: row.id }, jobFields);
+        return json({ job: presentJob(created ?? row) });
+      }
+      if (path === "/narration/engines" && req.method === "GET") {
+        const rows = await db.read<EngineRow>("narration_engines", { enabled: "true" }, "id,label,voices,usd_per_10k_chars,text_destination");
+        return json({
+          engines: rows.map(e => ({ id: e.id, label: e.label, voices: (Array.isArray(e.voices) ? e.voices : []).map(v => ({ id: v.id, label: v.label })), usdPer10kChars: Number(e.usd_per_10k_chars), textDestination: e.text_destination })),
+          creditUsd: Number(await db.rpc("book_credit_balance", { p_account: a.id })),
+          free: a.role === "admin",
+        });
       }
       if (path === "/jobs" && req.method === "GET") {
         await db.rpc("book_narration_sweep", {});
@@ -579,14 +596,39 @@ export function createReaderApi(db: Database, pepper: string, config: ReaderAuth
       if (path.startsWith("/admin/")) {
         if (a.role !== "admin")
           return fail(403, "Administrator access is required.");
-        if (path === "/admin/accounts" && req.method === "GET")
+        if (path === "/admin/accounts" && req.method === "GET") {
+          const accounts = await db.read<{ id: string }>(
+            "book_reader_accounts",
+            {},
+            "id,username,display_name,role,active,created_at",
+          );
           return json({
-            accounts: await db.read(
-              "book_reader_accounts",
-              {},
-              "id,username,display_name,role,active,created_at",
+            accounts: await Promise.all(
+              accounts.map(async (x) => ({
+                ...x,
+                creditUsd: Number(await db.rpc("book_credit_balance", { p_account: x.id })),
+              })),
             ),
           });
+        }
+        const credit = path.match(/^\/admin\/accounts\/([a-f0-9-]+)\/credit$/);
+        if (credit && uuid(credit[1]) && req.method === "POST") {
+          const b = await req.json();
+          const amount = b?.amountUsd;
+          if (
+            typeof amount !== "number" ||
+            !Number.isFinite(amount) ||
+            amount === 0 ||
+            Math.abs(amount) > 1000 ||
+            Math.round(amount * 1e4) / 1e4 !== amount
+          )
+            return fail(400, "Enter a non-zero amount up to 1,000 USD with at most 4 decimals.");
+          const [target] = await db.read("book_reader_accounts", { id: credit[1] }, "id");
+          if (!target) return fail(404, "Account not found.");
+          const balance = await db.rpc<number | string | null>("book_credit_adjust", { p_account: credit[1], p_amount: amount });
+          if (balance == null) return fail(400, "Audio credit cannot go below zero.");
+          return json({ creditUsd: Number(balance) });
+        }
         if (path === "/admin/invites" && req.method === "POST") {
           const secret = token();
           await db.insert("book_reader_invites", {

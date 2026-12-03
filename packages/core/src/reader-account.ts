@@ -1,11 +1,23 @@
 export type NarrationJob = {
   id: string; bookId: string; title: string; author: string;
-  engine: "chatterbox" | "qwen" | "kokoro"; voicePreset?: string;
+  engine: string; voicePreset?: string;
   status: "queued" | "synthesizing" | "aligning" | "packaging" | "ready" | "failed";
   progressPct: number; currentChapter: string; workerKind?: string; error?: string;
+  charCount: number; quotedUsd: number; chargedUsd: number; engineUsed?: string;
   createdAt: string; updatedAt: string;
 };
 export type NarrationCapacity = { limit: number; free: number };
+export type NarrationEngine = {
+  id: string; label: string; voices: { id: string; label: string }[];
+  usdPer10kChars: number; textDestination: string;
+};
+export type NarrationCatalog = { engines: NarrationEngine[]; creditUsd: number; free: boolean };
+/** Characters the narrator speaks; the server charges for exactly this count. */
+export const sourceChars = (source: { chapters: { text: string }[] }) =>
+  source.chapters.reduce((n, c) => n + c.text.length, 0);
+/** Price rounded up to 0.0001 USD; the epsilon absorbs float noise in chars * rate. */
+export const quoteUsd = (chars: number, usdPer10kChars: number) =>
+  Math.max(0, Math.ceil(chars * usdPer10kChars - 1e-9)) / 10000;
 export type ReaderAccount = {
   id: string;
   username: string;
@@ -91,7 +103,9 @@ export function readerClient(
     return b as T;
   };
   return Object.assign(request, {
-    createNarrationJob: (input: { bookId: string; source: import("./source-package").NormalizedBookSource; engine: NarrationJob["engine"]; voicePreset?: string }) => request<{ job: NarrationJob }>("/jobs", "POST", input),
+    listNarrationEngines: () => request<NarrationCatalog>("/narration/engines"),
+    createNarrationJob: (input: { bookId: string; source: import("./source-package").NormalizedBookSource; engine: string; voicePreset?: string; acceptedUsd?: number }) => request<{ job: NarrationJob }>("/jobs", "POST", input),
+    grantCredit: (accountId: string, amountUsd: number) => request<{ creditUsd: number }>(`/admin/accounts/${encodeURIComponent(accountId)}/credit`, "POST", { amountUsd }),
     listNarrationJobs: () => request<{ jobs: NarrationJob[]; capacity?: NarrationCapacity }>("/jobs"),
     getNarrationBundle: (jobId: string) => request<{ url: string }>(`/jobs/${encodeURIComponent(jobId)}/bundle`),
     authConfig: () => request<{ supabaseUrl: string; supabaseAnonKey: string; googleEnabled: boolean }>("/auth/config"),

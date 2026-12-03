@@ -325,6 +325,8 @@ export default function ReaderAccountGate({
       api: Object.assign(async () => {
         throw new ReaderApiError("Sign in to save your reading.", 401);
       }, {
+        listNarrationEngines: async () => { throw new ReaderApiError("Sign in to save your reading.", 401); },
+        grantCredit: async () => { throw new ReaderApiError("Sign in to save your reading.", 401); },
         createNarrationJob: async () => { throw new ReaderApiError("Sign in to save your reading.", 401); },
         listNarrationJobs: async () => { throw new ReaderApiError("Sign in to save your reading.", 401); },
         getNarrationBundle: async () => { throw new ReaderApiError("Sign in to save your reading.", 401); },

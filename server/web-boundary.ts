@@ -26,7 +26,7 @@ export async function proxyReader(
       .replace(/^\/api\/reader/, "")
       .replace(/^\/\.netlify\/functions\/reader/, "");
   if (
-    !/^\/(?:me|login|register|activate|logout|state|jobs(?:\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}(?:\/bundle)?)?|auth\/(?:config|supabase)|admin\/(?:accounts(?:\/[a-f0-9-]{36})?|invites))$/.test(
+    !/^\/(?:me|login|register|activate|logout|state|jobs(?:\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}(?:\/bundle)?)?|auth\/(?:config|supabase)|narration\/engines|admin\/(?:accounts(?:\/[a-f0-9-]{36}(?:\/credit)?)?|invites))$/.test(
       route,
     )
   )

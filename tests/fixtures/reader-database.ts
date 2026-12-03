@@ -42,6 +42,7 @@ export class MemoryDatabase implements Database {
     let changed = false;
     for (const row of this.table(t))
       if (Object.entries(f).every(([k, x]) => row[k] === x)) {
+        if (t === "book_narration_jobs") this.refundNarration(row, v.status);
         Object.assign(row, v);
         changed = true;
       }
@@ -141,6 +142,24 @@ export class MemoryDatabase implements Database {
       result = admin
         ? { limit: 10, free: Math.max(0, 10 - total) }
         : { limit: 9, free: Math.max(0, Math.min(10 - total, 9 - readers)) };
+    } else if (name === "book_credit_balance") {
+      result = this.creditBalance(a.p_account);
+    } else if (name === "book_credit_adjust") {
+      const amount = a.p_amount;
+      const balance = this.creditBalance(a.p_account) + amount;
+      if (
+        typeof amount !== "number" ||
+        amount === 0 ||
+        Math.abs(amount) > 1000 ||
+        Math.round(amount * 1e4) / 1e4 !== amount ||
+        !this.table("book_reader_accounts").some((x) => x.id === a.p_account) ||
+        balance < -1e-9
+      )
+        result = null;
+      else {
+        this.addLedger(a.p_account, amount, null, "grant");
+        result = this.creditBalance(a.p_account);
+      }
     } else throw Error("Unknown RPC");
     return result as T;
   }
@@ -151,21 +170,55 @@ export class MemoryDatabase implements Database {
       if (
         ["synthesizing", "aligning", "packaging"].includes(job.status) &&
         Date.parse(job.updated_at) < now - 600000
-      )
+      ) {
+        this.refundNarration(job, "failed");
         Object.assign(job, {
           status: "failed",
           error: "The audio generator stopped responding. Please try again.",
           updated_at: stamp,
         });
-      else if (
+      } else if (
         job.status === "queued" &&
         Date.parse(job.created_at) < now - 1800000
-      )
+      ) {
+        this.refundNarration(job, "failed");
         Object.assign(job, {
           status: "failed",
           error: "No audio generator picked this book up. Please try again.",
           updated_at: stamp,
         });
+      }
+  }
+  /** Mirrors the book_narration_jobs_refund trigger. */
+  refundNarration(job: Record<string, any>, status: unknown) {
+    if (status === undefined || status === job.status) return;
+    if (job.status === "failed")
+      throw new DatabaseFailure("P0001");
+    if (status !== "failed") return;
+    const ledger = this.table("book_credit_ledger");
+    const debit = ledger.find((x) => x.job_id === job.id && x.reason === "debit");
+    if (debit && !ledger.some((x) => x.job_id === job.id && x.reason === "refund"))
+      this.addLedger(debit.account_id, -debit.amount_usd, job.id, "refund");
+    job.charged_usd = 0;
+  }
+  creditBalance(account: string) {
+    const units = this.table("book_credit_ledger")
+      .filter((x) => x.account_id === account)
+      .reduce((n, x) => n + Math.round(x.amount_usd * 1e4), 0);
+    return units / 1e4;
+  }
+  addLedger(account: string, amount: number, job: string | null, reason: string) {
+    const ledger = this.table("book_credit_ledger");
+    if (job && ledger.some((x) => x.job_id === job && x.reason === reason))
+      throw new DatabaseFailure("23505");
+    ledger.push({
+      id: ledger.length + 1,
+      account_id: account,
+      amount_usd: amount,
+      job_id: job,
+      reason,
+      created_at: new Date().toISOString(),
+    });
   }
   activeNarration() {
     const admins = new Set(
@@ -190,6 +243,18 @@ export class MemoryDatabase implements Database {
     const admin = account.role === "admin";
     if (!admin && (account.supabase_user_id == null || account.email == null))
       return "unverified";
+    const engine = this.table("narration_engines").find(
+      (x) => x.id === job.engine,
+    );
+    if (
+      !engine ||
+      engine.enabled !== true ||
+      (job.voice_preset != null &&
+        !engine.voices.some((v: { id: string }) => v.id === job.voice_preset))
+    )
+      return "bad_engine";
+    if (!Number.isInteger(job.char_count) || job.char_count < 0)
+      return "invalid";
     const own = this.table("book_narration_jobs").filter(
       (x) => x.account_id === account.id,
     );
@@ -206,6 +271,14 @@ export class MemoryDatabase implements Database {
       return "daily_limit";
     const { total, readers } = this.activeNarration();
     if (total >= 10 || (!admin && readers >= 9)) return "busy";
+    // Exact decimal arithmetic in SQL; rates have at most 4 decimals.
+    const quote =
+      Math.ceil((job.char_count * Math.round(engine.usd_per_10k_chars * 1e4)) / 1e4) / 1e4;
+    const charge = admin ? 0 : quote;
+    if (!admin && (typeof job.accepted_usd !== "number" || job.accepted_usd < quote))
+      return "price_changed";
+    if (!admin && this.creditBalance(account.id) < quote)
+      return "insufficient_credit";
     const now = new Date().toISOString();
     this.table("book_narration_jobs").push({
       id: job.id,
@@ -222,9 +295,15 @@ export class MemoryDatabase implements Database {
       result_zip_path: null,
       worker_kind: null,
       error: null,
+      char_count: job.char_count,
+      quoted_usd: quote,
+      charged_usd: charge,
+      engine_used: null,
+      compute_seconds: null,
       created_at: now,
       updated_at: now,
     });
+    if (charge > 0) this.addLedger(account.id, -charge, job.id, "debit");
     return "created";
   }
 }
@@ -248,5 +327,14 @@ export async function fixtureDatabase() {
       password_hash: hash,
       session_version: 0,
     });
+  // Mirrors the seed in 20261204000000_voice_catalog_and_credit.sql.
+  const voices = ["stoic-calm", "warm-storyteller", "modern-conversational", "academic-crisp", "british-editorial"]
+    .map((id) => ({ id, label: id.split("-").map((w) => w[0].toUpperCase() + w.slice(1)).join(" ") }));
+  db.tables.narration_engines = [
+    { id: "chatterbox", label: "Chatterbox", runner: "colab", model: "chatterbox", voices: [], usd_per_10k_chars: 0, enabled: false, text_destination: "Colab", licence: "MIT" },
+    { id: "kokoro", label: "Kokoro", runner: "colab", model: "kokoro", voices: [], usd_per_10k_chars: 0, enabled: false, text_destination: "Colab", licence: "Apache-2.0" },
+    { id: "qwen", label: "Qwen3-TTS", runner: "modal", model: "Qwen/Qwen3-TTS-12Hz-1.7B-Base", voices, usd_per_10k_chars: 0.35, enabled: true, text_destination: "Modal", licence: "Apache-2.0" },
+    { id: "qwen-audio-plus", label: "Qwen-Audio 3.1 Plus", runner: "alibaba", model: "qwen-audio-3.1-tts-plus", voices, usd_per_10k_chars: 0.3, enabled: false, text_destination: "Alibaba Cloud (Singapore); Modal if that fails", licence: "Alibaba Cloud Model Studio terms" },
+  ];
   return db;
 }

@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { createReaderApi, digest, type ReaderAuthConfig } from '../server/reader-api';
 import { fixtureDatabase, ids, type MemoryDatabase } from './fixtures/reader-database';
 import { parseMarkdownToSource } from '../packages/core/src/source-package';
+import { quoteUsd, sourceChars } from '../packages/core/src/reader-account';
 
 const tokens = { alice: 'a'.repeat(64), bob: 'b'.repeat(64), admin: 'c'.repeat(64) };
 const source = (body = 'Hello.') => parseMarkdownToSource(`# Title\n\n## Chapter\n${body}`);
-const input = { bookId: 'book', source: source(), engine: 'qwen' };
+const input = { bookId: 'book', source: source(), engine: 'qwen', acceptedUsd: 1 };
+const quote = quoteUsd(sourceChars(input.source), 0.35);
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 const minutes = 60000;
 
@@ -15,6 +17,7 @@ async function setup(config: ReaderAuthConfig = {}) {
   for (const [name, token] of Object.entries(tokens)) await db.insert('book_reader_sessions', { account_id: ids[name as keyof typeof ids], token_hash: await digest(token), expires_at: new Date(Date.now() + 60000).toISOString(), session_version: 0 });
   // Alice signed in through verified email; Bob is a legacy username account.
   await db.update('book_reader_accounts', { id: ids.alice }, { supabase_user_id: '44444444-4444-4444-8444-444444444444', email: 'alice@example.test' });
+  db.addLedger(ids.alice, 10, null, 'grant');
   const api = createReaderApi(db, 'pepper', { workerSecret: 'worker-secret', storageSignUpload: async p => `https://storage.test/upload/${p}`, storageSignDownload: async p => `https://storage.test/download/${p}`, ...config });
   const call = (path: string, method = 'GET', token?: string, body?: unknown) => api(new Request(`https://test/book-reader-api${path}`, { method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json' }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) }));
   return { db, call };
@@ -41,6 +44,7 @@ test('narration jobs enforce ownership and worker authentication through the bun
   const { job } = await created.json();
   assert.equal(job.status, 'queued');
   assert.equal(job.engine, 'qwen');
+  assert.deepEqual([job.charCount, job.quotedUsd, job.chargedUsd, job.engineUsed], [6, 0.0003, 0.0003, undefined]);
   assert.deepEqual((await (await call('/jobs', 'GET', alice)).json()).jobs.map((j: { id: string }) => j.id), [job.id]);
   assert.deepEqual((await (await call('/jobs', 'GET', bob)).json()).jobs, []);
   assert.equal((await call(`/jobs/${job.id}/bundle`, 'GET', bob)).status, 404);
@@ -60,13 +64,16 @@ test('narration jobs enforce ownership and worker authentication through the bun
   assert.equal((await (await call(`/jobs/${job.id}/bundle`, 'GET', alice)).json()).url, `https://storage.test/download/${job.id}.zip`);
 });
 
-test('only the qwen engine is accepted while older jobs stay listed', async () => {
+test('disabled engines and unknown voices are refused while older jobs stay listed', async () => {
   const { db, call } = await setup();
-  for (const engine of ['chatterbox', 'kokoro']) {
-    const response = await call('/jobs', 'POST', tokens.alice, { ...input, engine });
+  for (const body of [{ engine: 'chatterbox' }, { engine: 'kokoro' }, { engine: 'qwen-audio-plus' }, { engine: 'unknown' }, { voicePreset: 'unknown-voice' }, { engine: 'qwen-audio-plus', voicePreset: 'stoic-calm' }]) {
+    const response = await call('/jobs', 'POST', tokens.alice, { ...input, ...body });
     assert.equal(response.status, 400);
-    assert.equal((await response.json()).error, 'Invalid job.');
+    assert.deepEqual(await response.json(), { error: 'This voice is not available. Choose another voice. Your book is saved.', code: 'bad_engine' });
   }
+  assert.equal((await call('/jobs', 'POST', tokens.alice, { ...input, engine: 42 })).status, 400);
+  assert.equal(db.table('book_narration_jobs').length, 0);
+  assert.equal(db.creditBalance(ids.alice), 10);
   const old = addJob(db, ids.alice, 'ready', 48 * 60 * minutes, 48 * 60 * minutes, 'kokoro');
   const listed = await (await call('/jobs', 'GET', tokens.alice)).json();
   assert.deepEqual(listed.jobs.map((j: { id: string; engine: string }) => [j.id, j.engine]), [[old, 'kokoro']]);
@@ -197,4 +204,119 @@ test('overlapping job listings dispatch a stale queued job only once', async () 
   } finally {
     globalThis.fetch = original;
   }
+});
+
+test('the engine list shows enabled engines, credit and whether generation is free', async () => {
+  const { db, call } = await setup();
+  assert.equal((await call('/narration/engines')).status, 401);
+  const reader = await (await call('/narration/engines', 'GET', tokens.alice)).json();
+  assert.deepEqual(reader.engines.map((e: { id: string }) => e.id), ['qwen']);
+  assert.deepEqual(reader.engines[0], {
+    id: 'qwen', label: 'Qwen3-TTS', usdPer10kChars: 0.35, textDestination: 'Modal',
+    voices: [['stoic-calm', 'Stoic Calm'], ['warm-storyteller', 'Warm Storyteller'], ['modern-conversational', 'Modern Conversational'], ['academic-crisp', 'Academic Crisp'], ['british-editorial', 'British Editorial']].map(([id, label]) => ({ id, label })),
+  });
+  assert.equal(reader.creditUsd, 10);
+  assert.equal(reader.free, false);
+  const admin = await (await call('/narration/engines', 'GET', tokens.admin)).json();
+  assert.deepEqual([admin.creditUsd, admin.free], [0, true]);
+  db.table('narration_engines').find(e => e.id === 'qwen-audio-plus')!.enabled = true;
+  const both = await (await call('/narration/engines', 'GET', tokens.alice)).json();
+  assert.deepEqual(both.engines.map((e: { id: string; usdPer10kChars: number }) => [e.id, e.usdPer10kChars]), [['qwen', 0.35], ['qwen-audio-plus', 0.3]]);
+  assert.equal(both.engines[1].textDestination, 'Alibaba Cloud (Singapore); Modal if that fails');
+});
+
+test('quotes round up to the next 0.0001 USD', () => {
+  assert.equal(quoteUsd(6, 0.35), 0.0003);
+  assert.equal(quoteUsd(10000, 0.35), 0.35);
+  assert.equal(quoteUsd(10001, 0.3), 0.3001);
+  assert.equal(quoteUsd(1, 0.3), 0.0001);
+  assert.equal(quoteUsd(0, 0.35), 0);
+  assert.equal(sourceChars(source('Hello world.\n\nAgain.')), 'Hello world.\n\nAgain.'.length);
+});
+
+test('administrators are never charged', async () => {
+  const { db, call } = await setup();
+  const response = await call('/jobs', 'POST', tokens.admin, { bookId: 'book', source: source(), engine: 'qwen', voicePreset: 'british-editorial' });
+  assert.equal(response.status, 200);
+  const { job } = await response.json();
+  assert.deepEqual([job.quotedUsd, job.chargedUsd, job.voicePreset], [quote, 0, 'british-editorial']);
+  assert.equal(db.table('book_credit_ledger').filter(x => x.account_id === ids.admin).length, 0);
+});
+
+test('readers must accept the current price and have enough credit', async () => {
+  const { db, call } = await setup();
+  for (const acceptedUsd of [undefined, quote - 0.0001, 0]) {
+    const response = await call('/jobs', 'POST', tokens.alice, { ...input, acceptedUsd });
+    assert.equal(response.status, 409);
+    assert.equal((await response.json()).code, 'price_changed');
+  }
+  for (const acceptedUsd of [-1, '1', Infinity]) assert.equal((await call('/jobs', 'POST', tokens.alice, { ...input, acceptedUsd })).status, 400);
+  db.table('narration_engines').find(e => e.id === 'qwen')!.usd_per_10k_chars = 0.7;
+  assert.equal((await (await call('/jobs', 'POST', tokens.alice, { ...input, acceptedUsd: quote })).json()).code, 'price_changed');
+  db.table('narration_engines').find(e => e.id === 'qwen')!.usd_per_10k_chars = 0.35;
+  db.addLedger(ids.alice, quote - 10.0001, null, 'grant');
+  const poor = await call('/jobs', 'POST', tokens.alice, { ...input, acceptedUsd: quote });
+  assert.equal(poor.status, 402);
+  assert.deepEqual(await poor.json(), { error: 'You do not have enough audio credit for this book. Your book is saved.', code: 'insufficient_credit' });
+  assert.equal(db.table('book_narration_jobs').length, 0);
+  db.addLedger(ids.alice, 0.0001, null, 'grant');
+  const { job } = await (await call('/jobs', 'POST', tokens.alice, { ...input, acceptedUsd: quote })).json();
+  assert.deepEqual([job.quotedUsd, job.chargedUsd], [quote, quote]);
+  assert.equal(db.creditBalance(ids.alice), 0);
+});
+
+test('a failed job refunds its charge exactly once from the worker or the sweep', async () => {
+  const { db, call } = await setup();
+  const { job } = await (await call('/jobs', 'POST', tokens.alice, input)).json();
+  assert.equal(db.creditBalance(ids.alice), 10 - quote);
+  await call('/worker/claim', 'POST', 'worker-secret', {});
+  // Falling back to the other engine never changes the accepted charge.
+  assert.equal((await call(`/worker/jobs/${job.id}`, 'PATCH', 'worker-secret', { engineUsed: 'qwen', progressPct: 50 })).status, 200);
+  assert.equal(db.creditBalance(ids.alice), 10 - quote);
+  assert.equal((await call(`/worker/jobs/${job.id}`, 'PATCH', 'worker-secret', { status: 'failed', error: 'Out of memory' })).status, 200);
+  assert.equal(db.creditBalance(ids.alice), 10);
+  assert.equal((await call(`/worker/jobs/${job.id}`, 'PATCH', 'worker-secret', { status: 'synthesizing' })).status, 409);
+  assert.equal((await call(`/worker/jobs/${job.id}`, 'PATCH', 'worker-secret', { status: 'failed' })).status, 409);
+  const listed = (await (await call('/jobs', 'GET', tokens.alice)).json()).jobs[0];
+  assert.deepEqual([listed.status, listed.chargedUsd, listed.quotedUsd, listed.engineUsed], ['failed', 0, quote, 'qwen']);
+  const { job: second } = await (await call('/jobs', 'POST', tokens.alice, input)).json();
+  assert.equal(db.creditBalance(ids.alice), 10 - quote);
+  await call('/worker/claim', 'POST', 'worker-secret', {});
+  db.table('book_narration_jobs').find(j => j.id === second.id)!.updated_at = ago(11 * minutes);
+  await call('/jobs', 'GET', tokens.alice);
+  await call('/jobs', 'GET', tokens.alice);
+  assert.equal(db.table('book_narration_jobs').find(j => j.id === second.id)!.status, 'failed');
+  assert.equal(db.creditBalance(ids.alice), 10);
+  const ledger = db.table('book_credit_ledger').filter(x => x.account_id === ids.alice).map(x => [x.reason, x.amount_usd, x.job_id]);
+  assert.deepEqual(ledger, [['grant', 10, null], ['debit', -quote, job.id], ['refund', quote, job.id], ['debit', -quote, second.id], ['refund', quote, second.id]]);
+  await assert.rejects(db.update('book_narration_jobs', { id: second.id }, { status: 'queued' }));
+});
+
+test('the worker may report the engine used and compute time', async () => {
+  const { db, call } = await setup();
+  const { job } = await (await call('/jobs', 'POST', tokens.alice, input)).json();
+  for (const body of [{ engineUsed: 'kokoro' }, { engineUsed: 'unknown' }, { engineUsed: 1 }, { computeSeconds: -1 }, { computeSeconds: 1000001 }, { computeSeconds: '5' }, { computeSeconds: null }])
+    assert.equal((await call(`/worker/jobs/${job.id}`, 'PATCH', 'worker-secret', body)).status, 400, JSON.stringify(body));
+  assert.equal((await call(`/worker/jobs/${job.id}`, 'PATCH', 'worker-secret', { engineUsed: 'qwen-audio-plus', computeSeconds: 12.5 })).status, 200);
+  assert.equal((await call(`/worker/jobs/${job.id}`, 'PATCH', 'worker-secret', { computeSeconds: 1000000 })).status, 200);
+  const row = db.table('book_narration_jobs').find(j => j.id === job.id)!;
+  assert.deepEqual([row.engine_used, row.compute_seconds, row.charged_usd], ['qwen-audio-plus', 1000000, quote]);
+  assert.equal((await (await call('/jobs', 'GET', tokens.alice)).json()).jobs[0].engineUsed, 'qwen-audio-plus');
+});
+
+test('only administrators grant credit and balances never go negative', async () => {
+  const { call } = await setup();
+  const grant = (amountUsd: unknown, id = ids.bob, token = tokens.admin) => call(`/admin/accounts/${id}/credit`, 'POST', token, { amountUsd });
+  assert.equal((await grant(5, ids.bob, tokens.alice)).status, 403);
+  assert.equal((await grant(5, ids.alice, tokens.alice)).status, 403);
+  assert.deepEqual(await (await grant(2.5)).json(), { creditUsd: 2.5 });
+  for (const amount of [0, 1000.0001, -1001, 0.00001, '1', null, Infinity]) assert.equal((await grant(amount)).status, 400, String(amount));
+  const negative = await grant(-3);
+  assert.equal(negative.status, 400);
+  assert.equal((await negative.json()).error, 'Audio credit cannot go below zero.');
+  assert.deepEqual(await (await grant(-2.4999)).json(), { creditUsd: 0.0001 });
+  assert.deepEqual(await (await grant(1000)).json(), { creditUsd: 1000.0001 });
+  assert.equal((await grant(1, crypto.randomUUID())).status, 404);
+  const { accounts } = await (await call('/admin/accounts', 'GET', tokens.admin)).json();
+  assert.deepEqual(Object.fromEntries(accounts.map((x: { id: string; creditUsd: number }) => [x.id, x.creditUsd])), { [ids.alice]: 10, [ids.bob]: 1000.0001, [ids.admin]: 0 });
 });
