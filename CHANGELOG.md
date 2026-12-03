@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Never switch narration engines: if the chosen engine is unavailable or fails, the job fails (and is refunded) so you can retry with another. Needs the matching worker and migration deployed.
 - Choose the narrator engine and voice with an estimated price, keep several audio versions of a book and switch between them without losing your place; administrators can add audio credit. Needs the matching backend deployed.
 - Use the Alibaba voice first when configured, fall back automatically to the Modal Qwen voice if it fails, and tell users where their book text is sent.
 - Accept existing shorter passwords at sign-in, and create an audiobook from pasted text or a GitHub URL with one button.

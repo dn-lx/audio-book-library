@@ -110,11 +110,6 @@ export const engineName = (id: string) => engineNames[id] ?? id;
 export const voiceName = (id: string) => id.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 export const editionLabel = (engine: string, voice: string) =>
   [engineName(engine), voiceName(voice)].filter(Boolean).join(" · ");
-/** Explains a fallback; empty when the chosen engine made the audio. */
-export const fallbackNote = (engine: string, engineUsed?: string) =>
-  engineUsed && engineUsed !== engine
-    ? `Made with ${engineName(engineUsed)} because ${engine === "qwen-audio-plus" ? "Qwen-Audio" : engineName(engine)} was unavailable`
-    : "";
 /** At least two decimals, and never "$0.00" for an amount that is not zero. */
 export const formatUsd = (usd: number) =>
   usd > 0 && usd < 0.01

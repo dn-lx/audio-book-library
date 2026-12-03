@@ -84,30 +84,12 @@ class ModalNarratorTests(unittest.TestCase):
         spec.loader.exec_module(self.mn)
         self.claimed = {"job": {"id": "job-1"}}
 
-    def test_alibaba_failure_spawns_qwen_once(self):
-        self.cw.process_claimed_job.side_effect = AlibabaTTSError("down")
-        result = self.mn.run_alibaba_job(self.claimed)
-        self.assertEqual(result, "fallback:qwen")
-        self.mn.run_qwen_job.spawn.assert_called_once_with(self.claimed)
-        self.assertTrue(self.cw.process_claimed_job.call_args.kwargs["alibaba_fallback"])
-        self.cw.patch_job.assert_not_called()
-
-    def test_job_closed_propagates_without_spawn(self):
-        self.cw.process_claimed_job.side_effect = JobClosedError("closed")
-        with self.assertRaises(JobClosedError):
-            self.mn.run_alibaba_job(self.claimed)
+    def test_alibaba_failure_propagates_without_other_engine(self):
+        for error in (AlibabaTTSError("down"), JobClosedError("closed")):
+            self.cw.process_claimed_job.side_effect = error
+            with self.assertRaises(type(error)):
+                self.mn.run_alibaba_job(self.claimed)
         self.mn.run_qwen_job.spawn.assert_not_called()
-        self.cw.patch_job.assert_not_called()
-
-    def test_failing_spawn_marks_job_failed_and_raises(self):
-        self.cw.process_claimed_job.side_effect = RuntimeError("boom")
-        self.mn.run_qwen_job.spawn.side_effect = RuntimeError("spawn failed")
-        with self.assertRaisesRegex(RuntimeError, "spawn failed"):
-            self.mn.run_alibaba_job(self.claimed)
-        self.mn.run_qwen_job.spawn.assert_called_once_with(self.claimed)
-        args, kwargs = self.cw.patch_job.call_args
-        self.assertEqual(args, ("https://api.example", "fake-secret", "job-1"))
-        self.assertEqual(kwargs, {"status": "failed", "error": "spawn failed"})
 
     # Routing by the claimed engine.
     def _dispatch(self, engine):
@@ -126,13 +108,13 @@ class ModalNarratorTests(unittest.TestCase):
         self.mn.run_alibaba_job.spawn.assert_called_once()
         self.mn.run_qwen_job.spawn.assert_not_called()
 
-    def test_audio_plus_job_uses_qwen_without_valid_config(self):
+    def test_audio_plus_job_never_rerouted_without_valid_config(self):
         for config in ({"return_value": None}, {"side_effect": AlibabaConfigError("partial")}):
             self.at.load_config = mock.Mock(**config)
-            self.mn.run_qwen_job.spawn.reset_mock()
-            self.assertEqual(self._dispatch("qwen-audio-plus"), "qwen")
-            self.mn.run_qwen_job.spawn.assert_called_once()
-            self.mn.run_alibaba_job.spawn.assert_not_called()
+            self.mn.run_alibaba_job.spawn.reset_mock()
+            self.assertEqual(self._dispatch("qwen-audio-plus"), "qwen-audio-plus")
+            self.mn.run_alibaba_job.spawn.assert_called_once()
+            self.mn.run_qwen_job.spawn.assert_not_called()
 
     def test_unknown_engine_marks_job_failed(self):
         self.assertEqual(self._dispatch("kokoro"), "failed")

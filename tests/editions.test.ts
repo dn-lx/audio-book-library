@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  ORIGINAL_EDITION, activateEdition, addEdition, editionLabel, fallbackNote, formatUsd, knowsEdition, removeEdition, switchProgress, withEditions,
+  ORIGINAL_EDITION, activateEdition, addEdition, editionLabel, formatUsd, knowsEdition, removeEdition, switchProgress, withEditions,
   type Book, type BookEdition, type EditionRecord,
 } from "../packages/core/src/index";
 
@@ -90,14 +90,11 @@ test("the first audio starts at the visible passage, and other passage boundarie
   assert.deepEqual([moved.chapter, moved.time], [1, 9]);
 });
 
-test("prices, labels and fallbacks read clearly", () => {
+test("prices and labels read clearly", () => {
   assert.equal(formatUsd(0.12), "$0.12");
   assert.equal(formatUsd(0.1), "$0.10");
   assert.equal(formatUsd(0.1234), "$0.1234");
   assert.equal(formatUsd(0.0003), "less than $0.01");
   assert.equal(formatUsd(0), "$0.00");
   assert.equal(editionLabel("qwen", "british-editorial"), "Qwen3-TTS · British Editorial");
-  assert.equal(fallbackNote("qwen-audio-plus", "qwen"), "Made with Qwen3-TTS because Qwen-Audio was unavailable");
-  assert.equal(fallbackNote("qwen", "qwen"), "");
-  assert.equal(fallbackNote("qwen"), "");
 });

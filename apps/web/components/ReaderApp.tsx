@@ -73,7 +73,6 @@ import {
   knowsEdition,
   switchProgress,
   editionLabel,
-  fallbackNote,
 } from "@pagechime/core";
 import { materialize, type StoredBook } from "../lib/storage";
 import { CreateAudioDialog, withVoice, type VoicePick, type VoiceRequest } from "./VoicePicker";
@@ -1295,7 +1294,6 @@ export default function ReaderApp() {
                       const stored = b.local ? versions[b.id] : undefined;
                       const editions = stored?.editions ?? [];
                       const edition = editions.find(e => e.id === stored?.activeEditionId);
-                      const editionNote = edition ? fallbackNote(edition.engine, edition.engineUsed) : "";
                       return (
                         <motion.article
                           className={`featured-book ${i ? "secondary-book" : ""}`}
@@ -1324,10 +1322,8 @@ export default function ReaderApp() {
                               <select aria-label={`Voice for ${b.title}`} value={edition.id} onChange={e => switchVersion(b.id, e.target.value)}>{editions.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
                               <button type="button" className="source-link" onClick={() => deleteVersion(b, edition)}>Delete this version</button>
                             </div>}
-                            {editionNote && <p className="quiet-note">{editionNote}</p>}
                             {job && (activeJob(job) || (b.local && (job.status === "failed" || (b.chapters.every(c => !c.audio) && !attachFailures.current.has(job.id))))) && <div className="narration-progress" role="status">
                               <span>{job.status === "failed" ? `Audio failed${job.error ? ` - ${job.error}` : ""}` : job.status === "queued" ? "Queued - waiting for worker" : job.status === "ready" ? "Attaching audio..." : `${job.status[0].toUpperCase() + job.status.slice(1)}${job.currentChapter ? ` - ${job.currentChapter}` : ""} - ${Math.round(job.progressPct)}%`}</span>
-                              {activeJob(job) && fallbackNote(job.engine, job.engineUsed) && <span> · {fallbackNote(job.engine, job.engineUsed)}</span>}
                               {job.status === "failed" && b.local && <button type="button" onClick={() => void openAudioDialog(b, { engine: job.engine, voice: job.voicePreset })}>{refusedBooks.includes(b.id) ? "Try again" : "Retry"}</button>}<progress max="100" value={job.progressPct} />
                             </div>}
                             {progress && (

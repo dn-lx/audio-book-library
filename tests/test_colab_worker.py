@@ -239,7 +239,7 @@ class ColabWorkerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             sample = Path(tmp) / "sample.wav"
             _write_wav(sample)
-            for options in ({"voice_sample": sample, "engine": "qwen-audio-plus"}, {"engine": "other"}, {"engine": "qwen"}):
+            for options in ({"voice_sample": sample, "engine": "qwen"}, {"engine": "other"}, {"engine": "qwen"}):
                 with self._env(**self._ALIBABA_ENV), mock.patch.object(cw.at, "synthesize") as ali:
                     uploads, synth, error = self._run(lambda a, s, j, **f: None, **options)
                 self.assertIsNone(error)
@@ -263,48 +263,44 @@ class ColabWorkerTests(unittest.TestCase):
         engine = "qwen"
         existing = run_keys({})
         engine = "qwen-audio-plus"
-        qwen_fallback = run_keys({})
         first = run_keys({**self._ALIBABA_ENV, "ALIBABA_TTS_VOICE": "voice-a"})
         second = run_keys({**self._ALIBABA_ENV, "ALIBABA_TTS_VOICE": "voice-b"})
         expected = hashlib.sha256(json.dumps(["One.", "qwen", "stoic-calm", "", "v1"], ensure_ascii=False).encode()).hexdigest()
         self.assertEqual(existing, expected)
-        self.assertEqual(qwen_fallback, expected)
         self.assertEqual(len({existing, first, second}), 3)
 
-    def test_partial_alibaba_config_fails_job(self):
-        patches: list[dict] = []
-        with self._env(DASHSCOPE_API_KEY="sk-fake"):
-            uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f), engine="qwen-audio-plus")
-        self.assertIsInstance(error, cw.at.AlibabaConfigError)
-        self.assertEqual(synth, [])
-        self.assertEqual(patches[-1]["status"], "failed")
-        self.assertNotIn("sk-fake", patches[-1]["error"])
+    def test_unusable_alibaba_fails_job_without_other_engine(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sample = Path(tmp) / "sample.wav"
+            _write_wav(sample)
+            cases = (
+                ({}, {}),
+                ({"DASHSCOPE_API_KEY": "sk-fake"}, {}),
+                ({**self._ALIBABA_ENV, "ALIBABA_TTS_BASE_URL": "https://example.com"}, {}),
+                (self._ALIBABA_ENV, {"allow_alibaba": False}),
+                (self._ALIBABA_ENV, {"voice_sample": sample}),
+            )
+            for env, options in cases:
+                patches: list[dict] = []
+                calls: list[list[str]] = []
+                with self._env(**env), mock.patch.object(cw.at, "synthesize") as ali:
+                    uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f), engine="qwen-audio-plus", synthesize_missing=self._hook(calls), **options)
+                self.assertIsInstance(error, cw.at.AlibabaConfigError)
+                self.assertEqual((uploads, synth, calls), ([], [], []))
+                ali.assert_not_called()
+                self.assertEqual(patches, [{"status": "failed", "error": cw.ALIBABA_UNAVAILABLE}])
 
-    def test_partial_alibaba_config_with_fallback_does_not_mark_failed(self):
+    def test_alibaba_failure_marks_failed_without_other_engine(self):
         patches: list[dict] = []
-        with self._env(DASHSCOPE_API_KEY="sk-fake"):
-            uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f), engine="qwen-audio-plus", alibaba_fallback=True)
-        self.assertIsInstance(error, cw.at.AlibabaConfigError)
-        self.assertEqual(uploads, [])
-        self.assertNotIn("failed", [p["status"] for p in patches])
-
-    def test_alibaba_failure_with_fallback_does_not_mark_failed(self):
-        patches: list[dict] = []
+        calls: list[list[str]] = []
         boom = cw.at.AlibabaTTSError("Hosted voice unavailable.")
         with self._env(**self._ALIBABA_ENV), mock.patch.object(cw.at, "synthesize", side_effect=boom):
-            uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f), engine="qwen-audio-plus", alibaba_fallback=True)
+            uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f), engine="qwen-audio-plus", synthesize_missing=self._hook(calls))
         self.assertIs(error, boom)
-        self.assertEqual(uploads, [])
-        self.assertNotIn("failed", [p["status"] for p in patches])
+        self.assertEqual((uploads, synth, calls), ([], [], []))
+        self.assertEqual(patches[-1], {"status": "failed", "error": "Hosted voice unavailable."})
 
-    def test_alibaba_failure_without_fallback_marks_failed(self):
-        patches: list[dict] = []
-        with self._env(**self._ALIBABA_ENV), mock.patch.object(cw.at, "synthesize", side_effect=cw.at.AlibabaTTSError("x")):
-            uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f), engine="qwen-audio-plus")
-        self.assertIsInstance(error, cw.at.AlibabaTTSError)
-        self.assertEqual(patches[-1]["status"], "failed")
-
-    def test_job_closed_propagates_with_fallback(self):
+    def test_job_closed_propagates_for_alibaba(self):
         patches: list[dict] = []
 
         def fake_patch(a, s, j, **f):
@@ -312,23 +308,10 @@ class ColabWorkerTests(unittest.TestCase):
             raise urllib.error.HTTPError("u", 409, "Conflict", {}, None)
 
         with self._env(**self._ALIBABA_ENV), mock.patch.object(cw.at, "synthesize") as ali:
-            uploads, synth, error = self._run(fake_patch, engine="qwen-audio-plus", alibaba_fallback=True)
+            uploads, synth, error = self._run(fake_patch, engine="qwen-audio-plus")
         self.assertIsInstance(error, cw.JobClosedError)
         ali.assert_not_called()
         self.assertNotIn("failed", [p["status"] for p in patches])
-
-    def test_allow_alibaba_false_ignores_env_keys(self):
-        for env in (self._ALIBABA_ENV, {"DASHSCOPE_API_KEY": "sk-fake"}):
-            patches: list[dict] = []
-            engines: list[str] = []
-            with self._env(**env), mock.patch.object(cw.at, "synthesize") as ali:
-                uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f), engine="qwen-audio-plus", engines=engines, allow_alibaba=False)
-            self.assertIsNone(error)
-            self.assertEqual(len(synth), 3)
-            self.assertEqual(engines, ["qwen"] * 3)
-            self.assertEqual(len(uploads), 1)
-            ali.assert_not_called()
-            self.assertEqual(patches[-1]["engineUsed"], "qwen")  # fallback reports the engine actually used
 
     def test_engine_used_only_for_worker_engines(self):
         patches: list[dict] = []

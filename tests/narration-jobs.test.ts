@@ -222,7 +222,7 @@ test('the engine list shows enabled engines, credit and whether generation is fr
   db.table('narration_engines').find(e => e.id === 'qwen-audio-plus')!.enabled = true;
   const both = await (await call('/narration/engines', 'GET', tokens.alice)).json();
   assert.deepEqual(both.engines.map((e: { id: string; usdPer10kChars: number }) => [e.id, e.usdPer10kChars]), [['qwen', 0.35], ['qwen-audio-plus', 0.3]]);
-  assert.equal(both.engines[1].textDestination, 'Alibaba Cloud (Singapore); Modal if that fails');
+  assert.equal(both.engines[1].textDestination, 'Alibaba Cloud (Singapore)');
 });
 
 test('quotes round up to the next 0.0001 USD', () => {

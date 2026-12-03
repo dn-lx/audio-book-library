@@ -334,7 +334,7 @@ export async function fixtureDatabase() {
     { id: "chatterbox", label: "Chatterbox", runner: "colab", model: "chatterbox", voices: [], usd_per_10k_chars: 0, enabled: false, text_destination: "Colab", licence: "MIT" },
     { id: "kokoro", label: "Kokoro", runner: "colab", model: "kokoro", voices: [], usd_per_10k_chars: 0, enabled: false, text_destination: "Colab", licence: "Apache-2.0" },
     { id: "qwen", label: "Qwen3-TTS", runner: "modal", model: "Qwen/Qwen3-TTS-12Hz-1.7B-Base", voices, usd_per_10k_chars: 0.35, enabled: true, text_destination: "Modal", licence: "Apache-2.0" },
-    { id: "qwen-audio-plus", label: "Qwen-Audio 3.1 Plus", runner: "alibaba", model: "qwen-audio-3.1-tts-plus", voices, usd_per_10k_chars: 0.3, enabled: false, text_destination: "Alibaba Cloud (Singapore); Modal if that fails", licence: "Alibaba Cloud Model Studio terms" },
+    { id: "qwen-audio-plus", label: "Qwen-Audio 3.1 Plus", runner: "alibaba", model: "qwen-audio-3.1-tts-plus", voices, usd_per_10k_chars: 0.3, enabled: false, text_destination: "Alibaba Cloud (Singapore)", licence: "Alibaba Cloud Model Studio terms" },
   ];
   return db;
 }

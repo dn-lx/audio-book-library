@@ -1,4 +1,4 @@
-"""Automated PageChime narration worker (supports Colab Pro polling fallback and Modal one-shot)."""
+"""Automated PageChime narration worker (supports Colab Pro polling and Modal one-shot)."""
 import argparse
 import hashlib
 import hmac
@@ -17,6 +17,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import alibaba_tts as at  # noqa: E402
 import colab_narrator as cn  # noqa: E402
+
+ALIBABA_UNAVAILABLE = "Qwen-Audio 3.1 Plus is not available right now. Choose another voice engine. Your book is saved."
 
 
 def api_request(url: str, method: str, secret: str, payload: dict | None = None, timeout: int = 30) -> dict:
@@ -65,14 +67,12 @@ def process_claimed_job(
     work_dir: Path,
     voice_sample: Path | None = None,
     allow_alibaba: bool = True,
-    alibaba_fallback: bool = False,
     synthesize_missing=None,
     heartbeat_seconds: float | None = None,
 ) -> Path:
-    """Narrate one claimed job. Alibaba is used only for engine `qwen-audio-plus` with a valid
-    config; allow_alibaba=False never uses it (a `qwen-audio-plus` job is then narrated by Qwen).
-    alibaba_fallback=True: an Alibaba failure (other than JobClosedError) re-raises without
-    marking the job failed, so the caller can hand the same job to the Qwen GPU run.
+    """Narrate one claimed job with exactly the chosen engine. A `qwen-audio-plus` job is only
+    narrated by Alibaba; if that is not possible (no valid config, allow_alibaba=False or a voice
+    sample) or Alibaba fails, the job is marked failed.
     synthesize_missing(items, beat) -> seconds: optional hook for Qwen runs without a voice sample.
     It receives every uncached chunk as (text, target_wav), must write a 16-bit PCM WAV to each
     target, should call beat(done, total) while waiting, and returns the compute seconds used.
@@ -85,7 +85,6 @@ def process_claimed_job(
     upload_url = claimed["uploadUrl"]
     result_zip_path = claimed["resultZipPath"]
     engine = job.get("engine") or "qwen"
-    synth_engine = "qwen" if engine == "qwen-audio-plus" else engine
     preset = job.get("voicePreset") or "stoic-calm"
 
     job_dir = work_dir / job_id
@@ -139,7 +138,7 @@ def process_claimed_job(
         report("synthesizing", max(5, min(88, int(done / max(1, parts) * 88))), f"Narrating: {done} of {parts} parts ready", heartbeat=True)
 
     def chunk_wav(chunk: str) -> Path:
-        key_parts = [chunk, synth_engine, preset, sample_hash, "v1"]
+        key_parts = [chunk, engine, preset, sample_hash, "v1"]
         if use_alibaba:
             key_parts += ["alibaba", alibaba["model"], alibaba["voice"]]
         return job_dir / f"{hashlib.sha256(json.dumps(key_parts, ensure_ascii=False).encode()).hexdigest()}.wav"
@@ -159,11 +158,16 @@ def process_claimed_job(
     if heartbeat_seconds:
         threading.Thread(target=keepalive, daemon=True).start()
     try:
-        alibaba = at.load_config() if allow_alibaba and engine == "qwen-audio-plus" and voice_sample is None else None
-        use_alibaba = alibaba is not None
-        engine_used = "qwen-audio-plus" if use_alibaba else synth_engine
-        if engine_used in ("qwen", "qwen-audio-plus"):
-            used["engineUsed"] = engine_used
+        use_alibaba = engine == "qwen-audio-plus"
+        if use_alibaba:
+            try:
+                alibaba = at.load_config() if allow_alibaba and voice_sample is None else None
+            except at.AlibabaConfigError as exc:
+                raise at.AlibabaConfigError(ALIBABA_UNAVAILABLE) from exc
+            if alibaba is None:
+                raise at.AlibabaConfigError(ALIBABA_UNAVAILABLE)
+        if engine in ("qwen", "qwen-audio-plus"):
+            used["engineUsed"] = engine
         use_hook = synthesize_missing is not None and not use_alibaba and voice_sample is None
         plan = [(chapter, [(chunk, chunk_wav(chunk)) for chunk in cn.chunk_text_for_tts(chapter["text"])]) for chapter in chapters]
         compute_seconds = 0.0
@@ -189,7 +193,7 @@ def process_claimed_job(
                     if use_alibaba:
                         at.synthesize(alibaba, chunk, tmp, cn.VOICE_PRESETS.get(preset, cn.VOICE_PRESETS["stoic-calm"])["description"])
                     else:
-                        cn.synthesize(synth_engine, chunk, tmp, voice_sample, preset)
+                        cn.synthesize(engine, chunk, tmp, voice_sample, preset)
                     store(wav)
                 paths.append(wav)
             if not paths:
@@ -228,7 +232,7 @@ def process_claimed_job(
         if use_alibaba:
             voice_label = f"{alibaba['model']} / {alibaba['voice']} / {preset}"
         else:
-            voice_label = f"{synth_engine} / {'author sample' if voice_sample else preset}"
+            voice_label = f"{engine} / {'author sample' if voice_sample else preset}"
         cn.build_pagechime_bundle(source, audios, zip_path, voice_label)
         upload_file(upload_url, zip_path)
         stop.set()
@@ -255,8 +259,6 @@ def process_claimed_job(
     except JobClosedError:
         raise
     except Exception as exc:
-        if alibaba_fallback:
-            raise
         try:
             patch_job(api_url, secret, job_id, status="failed", error=str(exc)[:400])
         except Exception:

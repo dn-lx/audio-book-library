@@ -6,8 +6,7 @@ NARRATION_WORKER_SECRET, claims one queued job and routes it by the engine the u
 - `qwen-audio-plus`: the CPU `run_alibaba_job`, which sends the book text to Alibaba Cloud's
   hosted `qwen-audio-3.1-tts-plus` model (needs DASHSCOPE_API_KEY and ALIBABA_TTS_BASE_URL in the
   `pagechime-narrator` secret; ALIBABA_TTS_VOICE is optional). A missing, partial or invalid
-  config uses Qwen instead. If that run fails (other than the job closing), the same job is
-  handed once to `run_qwen_job`, which redoes the whole book and never uses Alibaba.
+  config, or a failed run, marks the job failed; no other engine is ever substituted.
 - any other engine: the job is marked failed.
 
 `run_qwen_job` claims nothing itself: it concatenates, aligns, packages and uploads on CPU and
@@ -149,7 +148,6 @@ def _execute_claimed(claimed: dict, use_alibaba: bool) -> str:
             claimed,
             Path("/tmp/pagechime-worker"),
             allow_alibaba=use_alibaba,
-            alibaba_fallback=use_alibaba,
             heartbeat_seconds=HEARTBEAT_SECONDS,
             **extra,
         )
@@ -207,33 +205,12 @@ def run_qwen_job(claimed: dict) -> str:
     secrets=[modal.Secret.from_name("pagechime-narrator")],
 )
 def run_alibaba_job(claimed: dict) -> str:
-    sys.path.insert(0, "/root/scripts")
-    import alibaba_tts as at
-    import colab_worker as cw
-
-    try:
-        return _execute_claimed(claimed, use_alibaba=True)
-    except cw.JobClosedError:
-        raise
-    except Exception as exc:
-        detail = f": {exc}" if isinstance(exc, at.AlibabaTTSError) else ""
-        print(f"Alibaba narration failed ({type(exc).__name__}{detail}); falling back to Modal Qwen.")
-    try:
-        run_qwen_job.spawn(claimed)  # Qwen failures mark the job failed themselves; no further fallback.
-        return "fallback:qwen"
-    except Exception as exc:
-        try:
-            api_url = os.environ["PAGECHIME_API_URL"]
-            cw.patch_job(api_url, os.environ["NARRATION_WORKER_SECRET"], claimed["job"]["id"], status="failed", error=str(exc)[:400])
-        except Exception:
-            pass
-        raise
+    return _execute_claimed(claimed, use_alibaba=True)
 
 
 def _dispatch(claimed: dict) -> str:
-    """Start the run for the engine the user chose; returns the engine that will narrate or "failed"."""
+    """Start the run for the engine the user chose; returns that engine or "failed"."""
     sys.path.insert(0, "/root/scripts")
-    import alibaba_tts as at
     import colab_worker as cw
 
     job = claimed["job"]
@@ -241,17 +218,9 @@ def _dispatch(claimed: dict) -> str:
     if engine not in WORKER_ENGINES:
         cw.patch_job(os.environ["PAGECHIME_API_URL"], os.environ["NARRATION_WORKER_SECRET"], job["id"], status="failed", error=UNAVAILABLE_VOICE)
         return "failed"
-    if engine == "qwen-audio-plus":
-        try:
-            alibaba = at.load_config()
-        except at.AlibabaConfigError:
-            alibaba = None
-        if alibaba is not None:
-            run_alibaba_job.spawn(claimed)
-            return engine
-        print("Alibaba voice config is missing, incomplete or invalid; using Modal Qwen.")
-    run_qwen_job.spawn(claimed)
-    return "qwen"
+    run = run_alibaba_job if engine == "qwen-audio-plus" else run_qwen_job
+    run.spawn(claimed)
+    return engine
 
 
 @app.function(
