@@ -3,7 +3,7 @@ import {
   normalizeReaderUsername,
   readerDetailsError,
 } from "../packages/core/src/account-details.ts";
-import { sourceChars } from "../packages/core/src/reader-account.ts";
+import { narrationFailureMessage, sourceChars } from "../packages/core/src/reader-account.ts";
 /** This module runs only on the server. */
 export interface Database {
   read<T = Record<string, unknown>>(
@@ -191,7 +191,7 @@ export type SupabaseUser = { id: string; email?: string; user_metadata?: { full_
 export type ReaderAuthConfig = { supabaseUrl?: string; supabaseAnonKey?: string; serviceRoleKey?: string; verifySupabaseUser?: (token: string) => Promise<SupabaseUser | null>; workerSecret?: string; modalWebhookUrl?: string; storageSignUpload?: (path: string) => Promise<string>; storageSignDownload?: (path: string) => Promise<string> };
 type JobRow = { id: string; account_id: string; book_id: string; title: string; author: string; engine: string; voice_preset: string | null; source_json: unknown; status: string; progress_pct: number; current_chapter: string; worker_kind: string | null; error: string | null; result_zip_path: string | null; char_count: number; quoted_usd: number | string; charged_usd: number | string; engine_used: string | null; created_at: string; updated_at: string };
 const jobFields = "id,account_id,book_id,title,author,engine,voice_preset,status,progress_pct,current_chapter,worker_kind,error,result_zip_path,char_count,quoted_usd,charged_usd,engine_used,created_at,updated_at";
-const presentJob = (r: JobRow) => ({ id: r.id, bookId: r.book_id, title: r.title, author: r.author, engine: r.engine, ...(r.voice_preset != null ? { voicePreset: r.voice_preset } : {}), status: r.status, progressPct: r.progress_pct, currentChapter: r.current_chapter, ...(r.worker_kind != null ? { workerKind: r.worker_kind } : {}), ...(r.error != null ? { error: r.error } : {}), charCount: r.char_count ?? 0, quotedUsd: Number(r.quoted_usd ?? 0), chargedUsd: Number(r.charged_usd ?? 0), ...(r.engine_used != null ? { engineUsed: r.engine_used } : {}), createdAt: r.created_at, updatedAt: r.updated_at });
+const presentJob = (r: JobRow) => ({ id: r.id, bookId: r.book_id, title: r.title, author: r.author, engine: r.engine, ...(r.voice_preset != null ? { voicePreset: r.voice_preset } : {}), status: r.status, progressPct: r.progress_pct, currentChapter: r.current_chapter, ...(r.worker_kind != null ? { workerKind: r.worker_kind } : {}), ...(r.error != null ? { error: narrationFailureMessage(r.error) } : {}), charCount: r.char_count ?? 0, quotedUsd: Number(r.quoted_usd ?? 0), chargedUsd: Number(r.charged_usd ?? 0), ...(r.engine_used != null ? { engineUsed: r.engine_used } : {}), createdAt: r.created_at, updatedAt: r.updated_at });
 type EngineRow = { id: string; label: string; voices: { id: string; label: string }[]; usd_per_10k_chars: number | string; text_destination: string };
 const workerEngines = ["qwen", "qwen-audio-plus"];
 const statuses = ["queued", "synthesizing", "aligning", "packaging", "ready", "failed"];

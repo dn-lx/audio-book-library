@@ -328,6 +328,13 @@ export default function BookReader({
     p.loading,
     pendingFollow.current ? spokenOffset : undefined,
   ]);
+  const textOnly = book.chapters.every((c) => !c.audio);
+  useEffect(() => {
+    if (!textOnly || p.loading || readingChapter === p.chapter) return;
+    p.load(readingChapter, 0, false);
+    const old = readSaved<Progress | null>("progress." + book.id, null);
+    if (old) writeSaved("progress." + book.id, { ...old, chapter: readingChapter, time: 0 });
+  }, [textOnly, readingChapter, p.loading]);
   useEffect(() => {
     if (!chapter.segments.length) {
       setMode("pdf");
@@ -978,10 +985,7 @@ export default function BookReader({
               </span>
               <small>
                 in this chapter ·{" "}
-                {readingProgress(
-                  book.chapters,
-                  readingAnchorAt(pages, pageIndex, readingChapter),
-                )}
+                {readingProgress(book.chapters, { ...anchor, chapter: readingChapter })}
                 % through the book
               </small>
             </>

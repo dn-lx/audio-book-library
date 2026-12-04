@@ -6,6 +6,7 @@ import {
   Headphones,
   BookOpen,
   Eye,
+  GoogleLogo,
   EyeSlash,
 } from "@phosphor-icons/react";
 import {
@@ -172,6 +173,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
       () => attempt === generation.current,
     );
     if (attempt !== generation.current) return;
+    noSession.current = false;
     localStorage.setItem(remembered, JSON.stringify(s));
     localStorage.removeItem("leaf.reader.logged-out");
     activeId.current = s.account.id;
@@ -218,6 +220,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
           } catch {}
         }
         if (e instanceof ReaderApiError && e.status === 401) {
+          noSession.current = true;
           const hadRemembered = !!localStorage.getItem(remembered);
           localStorage.removeItem(remembered);
           if (hadRemembered) await workerScope(null).catch(() => {});
@@ -237,6 +240,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
     const retry = setInterval(online, 15000);
     const changed = (e: StorageEvent) => {
       if (e.key !== remembered) return;
+      noSession.current = false;
       let next = null;
       try {
         next = JSON.parse(e.newValue || "null")?.account?.id;
@@ -305,6 +309,10 @@ export default function AccountGate({ children }: { children: ReactNode }) {
       document.removeEventListener("visibilitychange", verify);
     };
   }, [session]);
+  // Bumped when the reader switches forms, so typed credentials do not carry over.
+  const [formVersion, setFormVersion] = useState(0);
+  // True once the server has confirmed there is no session to revoke.
+  const noSession = useRef(false);
   async function revoke() {
     try {
       await api("/logout", "POST", {});
@@ -314,6 +322,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
         localStorage.removeItem("leaf.reader.logged-out");
       else throw e;
     }
+    noSession.current = true;
   }
   async function logout(expected = generation.current) {
     if (expected !== generation.current) return;
@@ -356,16 +365,17 @@ export default function AccountGate({ children }: { children: ReactNode }) {
     setBusy(true);
     engine.current?.close();
     clearSyncTimer();
+    const signedOut = noSession.current;
     try {
       localStorage.removeItem(remembered);
-      localStorage.setItem("leaf.reader.logged-out", "1");
+      if (!signedOut) localStorage.setItem("leaf.reader.logged-out", "1");
     } catch {}
     activeId.current = null;
     setSession(null);
     setError("");
     setSyncMessage("");
     try {
-      await revoke();
+      if (!signedOut) await revoke();
       await workerScope(null, undefined, () => attempt === generation.current);
       if (attempt !== generation.current) return;
       setStorage(createGuestStorage());
@@ -426,13 +436,36 @@ export default function AccountGate({ children }: { children: ReactNode }) {
               ? "Make yourself at home."
               : "Welcome back."}
         </h1>
+        {loading && (
+          <div className="account-skeleton" aria-hidden="true">
+            <i /><i /><i />
+          </div>
+        )}
         {!loading && (
           <form
+            key={formVersion}
+            noValidate
             onSubmit={async (e) => {
               e.preventDefault();
               setError("");
-              const data = new FormData(e.currentTarget);
+              const form = e.currentTarget;
+              const data = new FormData(form);
               const useLegacy = !authEnabled || legacy || !!invite;
+              const value = (name: string) => String(data.get(name) || "");
+              const reject = (name: string, message: string) => {
+                setError(message);
+                form.querySelector<HTMLInputElement>(`[name="${name}"]`)?.focus();
+              };
+              if ((invite || register) && !value("displayName").trim())
+                return reject("displayName", "Enter your name.");
+              if (!value("username").trim())
+                return reject("username", useLegacy ? "Enter your username or email." : "Enter your email address.");
+              if (!useLegacy && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value("username").trim()))
+                return reject("username", "Enter a valid email address, like name@example.com.");
+              if (!value("password"))
+                return reject("password", "Enter your password.");
+              if (!useLegacy && register && value("password").length < 12)
+                return reject("password", "Use at least 12 characters for your password.");
               const invalid = useLegacy ? readerDetailsError(
                 String(data.get("username") || ""),
                 String(data.get("password") || ""),
@@ -501,7 +534,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
               </label>
             )}
             <label>
-              {authEnabled && !legacy && !invite ? "Email" : "Username or email"}
+              {authEnabled && !legacy && !invite ? "Email" : authEnabled && register && !invite ? "Username" : "Username or email"}
               <input
                 type={authEnabled && !legacy && !invite ? "email" : "text"}
                 name="username"
@@ -559,16 +592,19 @@ export default function AccountGate({ children }: { children: ReactNode }) {
         )}
         <div className="account-options">
           {authEnabled && !invite && <>
-            <button type="button" className="guest-button" disabled={busy} onClick={() => { setBusy(true); void startGoogleSignIn().catch(e => { setError(e instanceof Error ? e.message : "Please try again."); setBusy(false); }); }}>Continue with Google</button>
-            <button type="button" className="text-button" disabled={busy} onClick={() => { setLegacy(v => !v); setError(""); setNotice(""); }}>{legacy ? "Use email" : "Use username"}</button>
+            <button type="button" className="guest-button" disabled={busy} onClick={() => { setBusy(true); void startGoogleSignIn().catch(e => { setError(e instanceof Error ? e.message : "Please try again."); setBusy(false); }); }}><GoogleLogo weight="bold" aria-hidden="true" /> Continue with Google</button>
+            <button type="button" className="text-button" disabled={busy} onClick={() => { setLegacy(v => !v); setFormVersion(v => v + 1); setError(""); setNotice(""); }}>{legacy ? "Use email" : "Use username"}</button>
           </>}
-          {!invite && !loading && (
+          {!invite && (
             <button
               type="button"
               className="text-button"
-              disabled={busy}
+              disabled={busy || loading}
               onClick={() => {
                 setRegister((v) => !v);
+                setFormVersion((v) => v + 1);
+                setLegacy(false);
+                setNotice("");
                 setError("");
                 setShowPassword(false);
               }}

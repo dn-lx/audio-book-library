@@ -3925,3 +3925,32 @@ button.player-book {
 }
 /* Short pages must not shrink the paper: a narrower paper repaginates mid-read */
 .ebook-paper { width: 100%; }
+
+/* Reader top bar: icons stay beside their labels, and only the chapter title truncates. */
+.topbar-back, .chapter-trigger { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.topbar-back, .chapter-trigger > svg { flex: none; }
+.chapter-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.is-reading .topbar-left { min-width: 0; flex: 1; }
+.is-reading .topbar-left .chapter-trigger { min-width: 0; max-width: min(34vw, 420px); }
+.is-reading .topbar-right { flex: none; }
+@media (max-width: 600px) {
+  .is-reading .topbar-left .brand-logo, .topbar-back span { display: none; }
+  .topbar-back { justify-content: center; min-width: 36px; min-height: 36px; padding: 0; }
+  .is-reading .topbar-left .chapter-trigger { max-width: none; flex: 0 1 auto; }
+}
+@media (max-width: 374px) {
+  .topbar-left .topbar-brand { display: none; }
+}
+/* Reader tools sit on one line each. */
+.ebook-tool-actions > button:not(.ebook-follow) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+/* The library drawer scrolls as one list. */
+.library-drawer .book-navigation { flex: none; min-height: 0; }
+.library-drawer .book-navigation .chapters { flex: none; overflow: visible; }
+.field-error { margin: -4px 0 0; color: var(--ink); font-size: 13px; font-weight: 600; }
+input[aria-invalid="true"] { border-color: #b4442e; outline: 1px solid #b4442e; }
+/* Sign-in keeps its shape while the session is checked. */
+.account-skeleton { display: grid; gap: 14px; min-height: 270px; align-content: start; }
+.account-skeleton i { height: 48px; border-radius: 10px; background: currentColor; opacity: .08; }
+.account-options .text-button { min-height: 44px; font-size: 15px; font-weight: 600; }
+
+.sidebar-bottom .install-link { padding-inline: 13px; min-height: 40px; }

@@ -1,6 +1,6 @@
 ﻿"use client";
 import { useEffect, useState } from "react";
-import { parseMarkdownToSource, validateBook, validateTimedBook, readerClient, ReaderApiError, sourceChars, type Book, type Chapter, type NormalizedBookSource, type NarrationJob, type NarrationCapacity } from "@pagechime/core";
+import { parseMarkdownToSource, validateBook, validateTimedBook, readerClient, ReaderApiError, sourceChars, type Book, type Chapter, type NormalizedBookSource, type NarrationJob, type NarrationCapacity, narrationFailureMessage } from "@pagechime/core";
 import { useAccount } from "../lib/account";
 import { materialize, type StoredBook } from "../lib/storage";
 import { pdfLibrary } from "../lib/pdf";
@@ -42,11 +42,16 @@ async function audioDuration(file: File) {
   }
 }
 
-async function githubText(value: string) {
-  const url = new URL(value);
-  if (url.protocol !== "https:" || url.hostname !== "github.com") throw Error("Enter a GitHub repository URL.");
+const GITHUB_HINT = "Enter a GitHub repository address, like https://github.com/owner/repository.";
+function githubParts(value: string) {
+  let url: URL;
+  try { url = new URL(value.trim()); } catch { return null; }
   const parts = url.pathname.split('/').filter(Boolean);
-  if (parts.length < 2) throw Error("Enter a GitHub repository URL.");
+  return url.protocol === "https:" && url.hostname === "github.com" && parts.length >= 2 ? parts : null;
+}
+async function githubText(value: string) {
+  const parts = githubParts(value);
+  if (!parts) throw Error(GITHUB_HINT);
   const [owner, repo] = parts;
   const branch = parts[2] === 'tree' || parts[2] === 'blob' ? parts[3] : '';
   const path = parts.slice(branch ? 4 : 2).join('/');
@@ -97,8 +102,11 @@ export default function AddBookWizard({ onClose, onImported }: { onClose: () => 
   }, [savedId, step, getLocalBooks]);
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const oneClick = !!account && (tab === 'text' || tab === 'github');
+  const [githubError, setGithubError] = useState('');
   async function prepare(generate = false) {
-    setBusy(true); setError('');
+    setError('');
+    if (tab === 'github' && !githubParts(github)) { setGithubError(GITHUB_HINT); document.getElementById('github-url')?.focus(); return; }
+    setBusy(true);
     try {
       let next: StoredBook, src: NormalizedBookSource | null = null;
       if (tab === 'text' || tab === 'github') {
@@ -172,14 +180,14 @@ export default function AddBookWizard({ onClose, onImported }: { onClose: () => 
   return <Modal title="Add a book" onClose={busy ? () => {} : onClose} wide><div className="import-form">
     <ol className="wizard-stepper" aria-label="Book creation progress">{['Source', 'Book & Voice', 'Generating', 'Ready'].map((label, i) => <li key={label} aria-current={step === i + 1 ? 'step' : undefined}><span>{i + 1}</span>{label}</li>)}</ol>
     {step === 1 && <><div className="source-cards" role="group" aria-label="Source type">{([['github','GitHub URL'],['text','Paste / Markdown'],['zip','Colab Bundle (.zip)'],['pdf','PDF + Audio']] as const).map(([v,label]) => <button key={v} type="button" aria-pressed={tab === v} onClick={() => {setTab(v); setError('');}}>{label}</button>)}</div>
-      {tab === 'github' && <label>GitHub URL<input value={github} onChange={e => setGithub(e.target.value)} placeholder="https://github.com/owner/repository" /></label>}
-      {tab === 'text' && <><label>Upload text<input type="file" accept=".md,.txt,text/plain,text/markdown" onChange={e => { const f=e.target.files?.[0]; if(f) void f.text().then(setText); }} /></label><label>Paste text<textarea rows={8} value={text} onChange={e => setText(e.target.value)} /></label></>}
+      {tab === 'github' && <><label>GitHub URL<input id="github-url" inputMode="url" value={github} aria-invalid={!!githubError} aria-describedby={githubError ? 'github-error' : undefined} onChange={e => { setGithub(e.target.value); setGithubError(''); }} onBlur={() => { if (github.trim() && !githubParts(github)) setGithubError(GITHUB_HINT); }} placeholder="https://github.com/owner/repository" /></label>{githubError && <p id="github-error" className="field-error" role="alert">{githubError}</p>}</>}
+      {tab === 'text' && <><label>Upload text<input type="file" accept=".md,.txt,text/plain,text/markdown" onChange={e => { const f=e.target.files?.[0]; if(f) void f.text().then(setText); }} /></label><label>Paste text<textarea rows={8} value={text} aria-describedby="markdown-hint" onChange={e => setText(e.target.value)} /></label><p id="markdown-hint" className="account-hint">Use one # heading for the book title and ## headings to start each chapter.</p></>}
       {tab === 'zip' && <label className="file-picker">Colab ZIP bundle {zip?.name}<input type="file" accept=".zip,application/zip" onChange={e => setZip(e.target.files?.[0] || null)} /></label>}
       {tab === 'pdf' && <><label>Book PDF<input type="file" accept=".pdf,application/pdf" onChange={e => setPdf(e.target.files?.[0] || null)} /></label><label>Audio files<input type="file" accept="audio/*" multiple onChange={e => setAudio(Array.from(e.target.files || []))} /></label><label>Timing JSON (optional)<input type="file" accept=".json,application/json" onChange={e => setTiming(e.target.files?.[0] || null)} /></label></>}
       {oneClick && choice.catalog?.free && choice.engine && <p className="account-hint">{destinationNote(choice.engine)}</p>}
       {oneClick ? <div className="wizard-actions"><button className="primary-button" disabled={busy || choice.loading} onClick={() => void prepare(true)}>{busy ? 'Opening…' : 'Create audiobook'}</button>{choice.catalog?.free && <button type="button" disabled={busy} onClick={() => void prepare()}>Choose title and voice</button>}</div> : <button className="primary-button" disabled={busy} onClick={() => void prepare()}>{busy ? 'Opening…' : 'Next'}</button>}</>}
-    {step === 2 && <><label>Title<input value={title} onChange={e => setTitle(e.target.value)} /></label><label>Author<input value={author} onChange={e => setAuthor(e.target.value)} /></label><p className="wizard-summary">{record?.book.chapters.length} chapters · {words.toLocaleString()} words</p>{source && account && <VoicePicker choice={choice} />}{source && account && capacity && <p className="wizard-slots" role="status">{slotsText(capacity)}</p>}<div className="wizard-actions"><button onClick={() => setStep(1)}>Back</button>{source && account && <button className="primary-button" disabled={busy || !choice.request} onClick={() => void save(choice.request)}>{refused ? 'Try again' : 'Create Audiobook'}</button>}<button disabled={busy} onClick={() => void save()}>{source ? 'Read without audio' : 'Save & read'}</button></div></>}
-    {step === 3 && <><h2>Generating audio</h2><ol className="generation-stages"><li>Text prepared ✓</li><li>Queued{job && job.status !== 'queued' ? ' ✓' : '…'}</li><li>Synthesizing chapters {job?.status === 'synthesizing' ? `${Math.round(job.progressPct)}%` : ''}</li><li>Aligning words</li><li>Packaging</li></ol><p role="status">{job?.status === 'failed' ? `Audio generation failed${job.error ? `: ${job.error}` : '.'}` : job?.status === 'ready' ? 'Attaching audio…' : job ? `${job.status} · ${Math.round(job.progressPct)}%` : 'Waiting for status…'}</p><p>This takes a few minutes. Audio is attached automatically; you can start reading meanwhile.</p><div className="wizard-actions"><button className="primary-button" onClick={() => { if (record) onImported(materialize(record), false); }}>Read while it generates</button><button className="source-link" type="button" onClick={download}>Download source.json</button></div></>}
+    {step === 2 && <><label>Title<input value={title} onChange={e => setTitle(e.target.value)} /></label><label>Author<input value={author} onChange={e => setAuthor(e.target.value)} /></label><p className="wizard-summary">{record?.book.chapters.length} {record?.book.chapters.length === 1 ? 'chapter' : 'chapters'} · {words.toLocaleString()} words</p>{source && account && <VoicePicker choice={choice} />}{source && account && capacity && <p className="wizard-slots" role="status">{slotsText(capacity)}</p>}<div className="wizard-actions"><button onClick={() => setStep(1)}>Back</button>{source && account && <button className="primary-button" disabled={busy || !choice.request} onClick={() => void save(choice.request)}>{refused ? 'Try again' : 'Create Audiobook'}</button>}<button disabled={busy} onClick={() => void save()}>{source ? 'Read without audio' : 'Save & read'}</button></div></>}
+    {step === 3 && <><h2>Generating audio</h2><ol className="generation-stages"><li>Text prepared ✓</li><li>Queued{job && job.status !== 'queued' ? ' ✓' : '…'}</li><li>Synthesizing chapters {job?.status === 'synthesizing' ? `${Math.round(job.progressPct)}%` : ''}</li><li>Aligning words</li><li>Packaging</li></ol><p role="status">{job?.status === 'failed' ? narrationFailureMessage(job.error) : job?.status === 'ready' ? 'Attaching audio…' : job ? `${job.status} · ${Math.round(job.progressPct)}%` : 'Waiting for status…'}</p><p>This takes a few minutes. Audio is attached automatically; you can start reading meanwhile.</p><div className="wizard-actions"><button className="primary-button" onClick={() => { if (record) onImported(materialize(record), false); }}>Read while it generates</button><button className="source-link" type="button" onClick={download}>Download source.json</button></div></>}
     {step === 4 && <><h2>Audiobook ready</h2><p>Your book is ready to listen to.</p><button className="primary-button" onClick={() => { if (record) onImported(materialize(record), false); }}>Start Listening</button></>}
     {error && <p className="error-box" role="alert">{error}</p>}
   </div></Modal>;

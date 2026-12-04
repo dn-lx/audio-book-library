@@ -6,6 +6,8 @@ import {
   ArrowUp,
   ArrowDown,
   FilePdf,
+  FileText,
+  ImageSquare,
   Headphones,
   UploadSimple,
 } from "@phosphor-icons/react";
@@ -40,6 +42,7 @@ export default function SharedBookUpload({
     [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(""),
     [error, setError] = useState(""),
+    [missing, setMissing] = useState(false),
     [progress, setProgress] = useState(0);
   const [prepared, setPrepared] = useState<{
     book: SharedBookPackage;
@@ -73,6 +76,17 @@ export default function SharedBookUpload({
   async function review(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    const gaps = [
+      !title.trim() && "a book title",
+      !author.trim() && "an author",
+      !pdfs.length && "at least one PDF",
+      !audio.length && "at least one audio track",
+    ].filter(Boolean);
+    setMissing(!!gaps.length);
+    if (gaps.length) {
+      setError(`Add ${new Intl.ListFormat("en-GB").format(gaps as string[])}.`);
+      return;
+    }
     try {
       setBusy("Checking your files…");
       const ordered = (list: File[], names?: string[]) =>
@@ -164,7 +178,7 @@ export default function SharedBookUpload({
   if (account?.role !== "admin") return null;
   return (
     <Modal title="Publish a book" onClose={busy ? () => {} : onClose}>
-      <form className="import-form shared-upload" onSubmit={review}>
+      <form className="import-form shared-upload" onSubmit={review} noValidate>
         <p className="muted">
           Add a book to the shared bookshelf. Published books are available to
           PageChime readers on every device.
@@ -197,6 +211,7 @@ export default function SharedBookUpload({
               Book title
               <input
                 required
+                aria-invalid={missing && !title.trim()}
                 maxLength={180}
                 value={title}
                 onChange={(e) => {
@@ -209,6 +224,7 @@ export default function SharedBookUpload({
               Author
               <input
                 required
+                aria-invalid={missing && !author.trim()}
                 maxLength={180}
                 value={author}
                 onChange={(e) => {
@@ -327,8 +343,12 @@ export default function SharedBookUpload({
               ))}
             </ol>
           )}
-          <label>
-            Cover image (optional)
+          <label className="file-picker">
+            <ImageSquare size={24} />
+            <span>
+              Cover image (optional)
+              <small>{cover ? cover.name : "PNG, JPEG or WebP."}</small>
+            </span>
             <input
               aria-label="Cover image"
               type="file"
@@ -345,6 +365,12 @@ export default function SharedBookUpload({
               Reuse pagechime-book.json to restore titles and track order.
               Select its matching files above.
             </p>
+            <label className="file-picker">
+              <FileText size={24} />
+              <span>
+                Book description
+                <small>Choose a pagechime-book.json file.</small>
+              </span>
             <input
               aria-label="Book description JSON"
               type="file"
@@ -362,6 +388,7 @@ export default function SharedBookUpload({
                 }
               }}
             />
+            </label>
           </details>
         </fieldset>
         {!prepared && (

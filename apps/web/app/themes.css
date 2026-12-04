@@ -45,7 +45,7 @@
 :root:not([data-look="room"]) .library-intro { min-height: 0; padding: 32px 0 4px; }
 :root:not([data-look="room"]) .library-intro h1 { margin: 0; font-size: clamp(34px, 5vw, 60px); line-height: 1.02; }
 :root:not([data-look="room"]) .section-heading { border-bottom: 0; padding-top: 20px; }
-:root:not([data-look="room"]) .section-heading > div:first-child { margin-right: auto; }
+:root .section-heading > div:first-child { margin-right: auto; }
 .book-metadata span:empty { display: none; }
 
 /* Buttons */
@@ -54,15 +54,15 @@
 
 /* Open Shelf: covers first */
 :root[data-look="shelf"] .library-main { max-width: 1440px; }
-:root[data-look="shelf"] .book-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 32px 24px; align-items: start; }
+:root[data-look="shelf"] .book-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 32px 24px; align-items: start; }
 :root[data-look="shelf"] .featured-book { display: flex; flex-direction: column; min-height: 0; padding: 0; border: 0; border-radius: 14px; }
 :root[data-look="shelf"] .featured-book:hover { box-shadow: none; }
-:root[data-look="shelf"] .cover-stage { width: 100%; min-height: 0; height: 340px; margin: 0; background: none; border-radius: 14px; align-items: stretch; }
+:root[data-look="shelf"] .cover-stage { container-type: inline-size; width: 100%; min-height: 0; height: 300px; margin: 0; background: none; border-radius: 14px; align-items: stretch; }
 :root[data-look="shelf"] .cover-stage:before, :root[data-look="shelf"] .cover-shadow { display: none; }
 :root[data-look="shelf"] .cover-stage > div:not(.cover-shadow) { flex: 1; min-width: 0; display: flex; transform: none !important; }
 :root[data-look="shelf"] .cover-stage .book-cover { width: 100%; height: 100%; transform: none; border-radius: 14px; box-shadow: none; align-items: flex-start; padding: 22px; text-align: left; }
 :root[data-look="shelf"] .cover-stage :is(.cover-spine, .cover-rule, .cover-eyebrow, .cover-subtitle) { display: none; }
-:root[data-look="shelf"] .cover-stage .cover-name { margin: 0; text-align: left; font-family: var(--serif); font-size: 40px; font-weight: 800; line-height: 1.02; overflow-wrap: anywhere; }
+:root[data-look="shelf"] .cover-stage .cover-name { margin: 0; text-align: left; font-family: var(--serif); font-size: clamp(22px, 11cqi, 36px); font-weight: 800; line-height: 1.02; overflow-wrap: break-word; }
 :root[data-look="shelf"] .cover-stage .cover-edition { font-size: 13px; letter-spacing: 0; }
 :root[data-look="shelf"] :is(.book-cover, .mini-cover)[data-tone="0"] { background: #ffb4a2; color: #3a0d05; }
 :root[data-look="shelf"] :is(.book-cover, .mini-cover)[data-tone="1"] { background: #14532d; color: #ffffff; }
@@ -86,7 +86,7 @@
 :root[data-look="studio"] .cover-stage > div:not(.cover-shadow) { transform: none !important; }
 :root[data-look="studio"] .cover-stage .book-cover { width: 132px; height: 176px; transform: none; border-radius: 14px; box-shadow: none; padding: 14px; align-items: flex-start; justify-content: flex-end; }
 :root[data-look="studio"] .cover-stage :is(.cover-spine, .cover-rule, .cover-eyebrow, .cover-subtitle, .cover-edition) { display: none; }
-:root[data-look="studio"] .cover-stage .cover-name { margin: 0; text-align: left; font-family: var(--serif); font-size: 19px; letter-spacing: 0; overflow-wrap: anywhere; }
+:root[data-look="studio"] .cover-stage .cover-name { margin: 0; text-align: left; font-family: var(--serif); font-size: 16px; letter-spacing: 0; overflow-wrap: break-word; }
 :root[data-look="studio"] :is(.book-cover, .mini-cover) { color: #101418; }
 :root[data-look="studio"] :is(.book-cover, .mini-cover)[data-tone="0"] { background: #f2a65a; }
 :root[data-look="studio"] :is(.book-cover, .mini-cover)[data-tone="1"] { background: #7fd1c4; }
@@ -169,5 +169,5 @@
   :root[data-look="studio"] .featured-book { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 14px; padding: 12px; }
   :root[data-look="studio"] .cover-stage { min-height: 112px; }
   :root[data-look="studio"] .cover-stage .book-cover { width: 84px; height: 112px; padding: 8px; }
-  :root[data-look="studio"] .cover-stage .cover-name { font-size: 12px; }
+  :root[data-look="studio"] .cover-stage .cover-name { font-size: 11px; }
 }

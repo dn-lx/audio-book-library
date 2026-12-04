@@ -13,7 +13,7 @@ export function LookSync() {
 export default function ThemePicker({ onClose }: { onClose: () => void }) {
   const look = useLook();
   return (
-    <Modal title="Choose a theme" onClose={onClose}>
+    <Modal title="Choose a theme" onClose={onClose} footer={<button type="button" className="primary-button" onClick={onClose}>Done</button>}>
       <fieldset className="theme-choices">
         <legend className="sr-only">Theme</legend>
         {looks.map((l) => (

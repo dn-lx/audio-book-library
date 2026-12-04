@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix the problems found in two audits of the development site. Failed narration jobs show a plain message instead of internal errors (the API part needs `book-reader-api` redeployed). Shelf progress, Continue and chapter labels agree for text-only books, and the reader percentage no longer drops when the window is resized. Add-book, note, publishing and sign-in forms say what is missing. The account menu and bookmark message close when you move on, Themes has a Done button, and the mobile header, reader bar, covers, library drawer and sign-in page no longer overflow or wrap badly at widths from 320 pixels.
+
 - New web look, Open Shelf (bright, book covers first), is the default. A Themes button switches to Reading Room (the earlier warm look) or Night Studio (dark, listening queue); the choice is remembered on that device. Voices and engines are now chosen from tiles, and wide screens list chapters beside the page. The mobile app is unchanged.
 
 - Update the iOS and Android app to Expo SDK 58.1 and React Native 0.88.1 to clear a high-severity tooling advisory. Native builds need to be rebuilt; not yet verified on a device.

@@ -31,6 +31,7 @@ import {
   MagnifyingGlass,
   Minus,
   Moon,
+  Notebook,
   Pause,
   Play,
   Plus,
@@ -39,7 +40,6 @@ import {
   SkipForward,
   SpeakerHigh,
   Sun,
-  TextAa,
   UploadSimple,
   X,
   ArrowsOut,
@@ -57,8 +57,8 @@ import {
   type Progress,
   clamp,
   formatTime,
-  globalPosition,
   listeningLength,
+  narrationFailureMessage,
   segmentAt,
   narrationPosition,
   validateBook,
@@ -83,6 +83,7 @@ import { type ReaderNote } from "@pagechime/core";
 import AccountPanel from "./AccountPanel";
 import AddBookWizard, { slotsText } from "./AddBookWizard";
 import Modal from "./Modal";
+import { savedPlacePercent } from "../lib/saved-percent";
 import ThemePicker from "./ThemePicker";
 import { looks, useLook } from "../lib/look";
 import SharedBookUpload from "./SharedBookUpload";
@@ -573,12 +574,35 @@ export default function ReaderApp() {
     document.documentElement.dataset.theme = theme;
     writeSaved("theme", theme);
   }, [theme]);
+  const accountMenu = useRef<HTMLDetailsElement>(null);
+  function closeAccountMenu(refocus = false) {
+    const menu = accountMenu.current;
+    if (!menu?.open) return;
+    menu.open = false;
+    // Dialogs return focus to the element that had it, so leave it on the visible button.
+    if (refocus) menu.querySelector("summary")?.focus();
+  }
+  useEffect(() => {
+    const outside = (e: PointerEvent) => {
+      if (!accountMenu.current?.contains(e.target as Node)) closeAccountMenu();
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && accountMenu.current?.open) closeAccountMenu(true);
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, []);
   function showReader() {
     void fullscreen.enterOnBookOpen();
     setReading(true);
     setDrawer(false);
   }
   function showLibrary() {
+    setNotice("");
     void fullscreen.exit();
     setReading(false);
     setDrawer(false);
@@ -793,10 +817,12 @@ export default function ReaderApp() {
                     <small>
                       {ch.skipByDefault
                         ? "Reference · tap to open"
-                        : listeningLength(ch.duration)}
+                        : ch.audio
+                          ? listeningLength(ch.duration)
+                          : "Text only"}
                     </small>
                   </span>
-                  {i === p.chapter ? (
+                  {i === p.chapter && ch.audio ? (
                     <AudioBars playing={p.playing} />
                   ) : (
                     <CaretRight size={13} />
@@ -871,7 +897,7 @@ export default function ReaderApp() {
             openModal(isGuest ? "join" : "notes");
           }}
         >
-          <TextAa />
+          <Notebook />
           My notes <span className="count">{notes.length}</span>
         </button>
         <button
@@ -1033,9 +1059,10 @@ export default function ReaderApp() {
                   rows={4}
                 />
               </label>
-              <button className="primary-button" type="submit">
+              <button className="primary-button" type="submit" disabled={!noteText.trim()}>
                 Save note
               </button>
+              {!noteText.trim() && <p className="quiet-note">Write something to save a note.</p>}
               {editingNote && (
                 <button
                   type="button"
@@ -1121,7 +1148,9 @@ export default function ReaderApp() {
               ))
             ) : (
               <p className="quiet-note">
-                Open a book and save your first thought here.
+                {p.book || editingNote
+                  ? "No notes yet. Your first one will appear here."
+                  : "Open a book and save your first thought here."}
               </p>
             )}
           </div>
@@ -1142,8 +1171,8 @@ export default function ReaderApp() {
         )}
         <div className="main-shell">
           <header className="topbar">
-            <div className="topbar-left"><img src="/icons/pagechime.svg" alt="" width={28} height={28} className="brand-logo" />{reading ? <><button className="topbar-back" onClick={showLibrary}><ArrowLeft size={16} /> Library</button><button className="chapter-trigger" aria-haspopup="dialog" aria-expanded={drawer} onClick={() => setDrawer(true)}>{p.book?.chapters[p.chapter]?.title || 'Contents & Bookmarks'} <CaretRight size={14} /></button></> : <button className="topbar-brand" onClick={showLibrary}>Pagechime<span>.</span></button>}</div>
-            <div className="topbar-right">{!reading && <button className="primary-button topbar-add" onClick={() => openModal(isGuest ? "join" : "import")}><span>+<span className="add-word"> Add book</span></span></button>}<IconButton label="Search" onClick={() => openModal("search")}><MagnifyingGlass /></IconButton><IconButton label="Notes" onClick={() => openModal(isGuest ? "join" : "notes")}><TextAa /></IconButton><IconButton label="Themes" onClick={() => openModal("themes")}><Palette /></IconButton>{look !== "studio" && <IconButton label={theme === "night" ? "Use paper theme" : "Use night theme"} onClick={() => setTheme(theme === "night" ? "paper" : "night")}>{theme === "night" ? <Sun /> : <Moon />}</IconButton>}<details className="account-menu"><summary aria-label="Account menu"><User size={18} /></summary><div><button onClick={() => isGuest ? requestAccount() : openModal("account")}>Account</button><button onClick={() => isGuest ? requestAccount() : void logout()}>{isGuest ? "Sign in" : "Sign out"}</button>{account?.role === "admin" && <button onClick={() => openModal("publish")}>Admin Publish</button>}</div></details></div>
+            <div className="topbar-left"><img src="/icons/pagechime.svg" alt="" width={28} height={28} className="brand-logo" />{reading ? <><button className="topbar-back" aria-label="Library" onClick={showLibrary}><ArrowLeft size={16} /><span>Library</span></button><button className="chapter-trigger" aria-haspopup="dialog" aria-expanded={drawer} onClick={() => setDrawer(true)}><span>{p.book?.chapters[p.chapter]?.title || 'Contents & Bookmarks'}</span> <CaretRight size={14} /></button></> : <button className="topbar-brand" onClick={showLibrary}>Pagechime<span>.</span></button>}</div>
+            <div className="topbar-right">{!reading && <button className="primary-button topbar-add" onClick={() => openModal(isGuest ? "join" : "import")}><span>+<span className="add-word"> Add book</span></span></button>}<IconButton label="Search" onClick={() => openModal("search")}><MagnifyingGlass /></IconButton><IconButton label="Notes" onClick={() => openModal(isGuest ? "join" : "notes")}><Notebook /></IconButton><IconButton label="Themes" onClick={() => openModal("themes")}><Palette /></IconButton>{look === "studio" ? <IconButton label="Night Studio is always dark" onClick={() => notify("Night Studio is always dark. Choose another theme for paper mode.")}><Moon weight="fill" /></IconButton> : <IconButton label={theme === "night" ? "Use paper theme" : "Use night theme"} onClick={() => setTheme(theme === "night" ? "paper" : "night")}>{theme === "night" ? <Sun /> : <Moon />}</IconButton>}<details className="account-menu" ref={accountMenu}><summary aria-label="Account menu"><User size={18} /></summary><div onClickCapture={() => closeAccountMenu(true)}><button onClick={() => isGuest ? requestAccount() : openModal("account")}>Account</button><button onClick={() => isGuest ? requestAccount() : void logout()}>{isGuest ? "Sign in" : "Sign out"}</button>{account?.role === "admin" && <button onClick={() => openModal("publish")}>Admin Publish</button>}</div></details></div>
           </header>
           <AnimatePresence mode="wait" initial={false}>
             {reading && p.book ? (
@@ -1155,7 +1184,7 @@ export default function ReaderApp() {
                 transition={{ duration: 0.2 }}
                 className="reader-main"
               >
-                {look === "shelf" && wide && p.book.chapters.length > 1 && (
+                {look === "shelf" && wide && !fullscreen.active && p.book.chapters.length > 1 && (
                   <nav className="chapter-rail" aria-label="Chapter list">
                     <strong>{p.book.title}</strong>
                     {p.book.chapters.map((ch, i) => (
@@ -1307,21 +1336,9 @@ export default function ReaderApp() {
                         null,
                       );
                       const progress = saved;
-                      const progressBook = b;
-                      const percent =
-                        progress && progressBook.duration
-                          ? clamp(
-                              (globalPosition(
-                                progressBook.chapters,
-                                progress.chapter,
-                                progress.time,
-                              ) /
-                                progressBook.duration) *
-                                100,
-                              0,
-                              100,
-                            )
-                          : 0;
+                      const percent = progress
+                        ? savedPlacePercent(b, progress, readSaved("follow." + b.id, !progress.reading))
+                        : 0;
                       const job = (jobsOwner.current === account?.id ? jobs : []).filter(j => j.bookId === b.id).sort((a, z) => z.createdAt.localeCompare(a.createdAt))[0];
                       const stored = b.local ? versions[b.id] : undefined;
                       const editions = stored?.editions ?? [];
@@ -1349,13 +1366,13 @@ export default function ReaderApp() {
                           <div className="featured-info">
                             <h3>{b.title}</h3>
                             <p className="book-author">{b.author}</p>
-                            <div className="book-metadata"><span>{b.chapters.length} chapters</span><span>{b.chapters.some(c => c.audio) ? listeningLength(b.duration) : "Text only"}</span>{b.chapters.some(c => c.audio) && <span>{b.voice}</span>}</div>
+                            <div className="book-metadata"><span>{b.chapters.length} {b.chapters.length === 1 ? "chapter" : "chapters"}</span><span>{b.chapters.some(c => c.audio) ? listeningLength(b.duration) : "Text only"}</span>{b.chapters.some(c => c.audio) && <span>{b.voice}</span>}</div>
                             {editions.length > 1 && edition && <div className="edition-controls">
                               <select aria-label={`Voice for ${b.title}`} value={edition.id} onChange={e => switchVersion(b.id, e.target.value)}>{editions.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
                               <button type="button" className="source-link" onClick={() => deleteVersion(b, edition)}>Delete this version</button>
                             </div>}
                             {job && (activeJob(job) || (b.local && (job.status === "failed" || (b.chapters.every(c => !c.audio) && !attachFailures.current.has(job.id))))) && <div className="narration-progress" role="status">
-                              <span>{job.status === "failed" ? `Audio failed${job.error ? ` - ${job.error}` : ""}` : job.status === "queued" ? "Queued - waiting for worker" : job.status === "ready" ? "Attaching audio..." : `${job.status[0].toUpperCase() + job.status.slice(1)}${job.currentChapter ? ` - ${job.currentChapter}` : ""} - ${Math.round(job.progressPct)}%`}</span>
+                              <span>{job.status === "failed" ? narrationFailureMessage(job.error) : job.status === "queued" ? "Queued - waiting for worker" : job.status === "ready" ? "Attaching audio..." : `${job.status[0].toUpperCase() + job.status.slice(1)}${job.currentChapter ? ` - ${job.currentChapter}` : ""} - ${Math.round(job.progressPct)}%`}</span>
                               {job.status === "failed" && b.local && <button type="button" onClick={() => void openAudioDialog(b, { engine: job.engine, voice: job.voicePreset })}>{refusedBooks.includes(b.id) ? "Try again" : "Retry"}</button>}<progress max="100" value={job.progressPct} />
                             </div>}
                             {progress && (

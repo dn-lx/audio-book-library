@@ -11,6 +11,8 @@ type AccountRow = {
   active: boolean;
   creditUsd: number;
 };
+/** Usernames take an @; email addresses already have one. */
+const handle = (username: string) => (username.includes("@") ? username : "@" + username);
 export default function AccountPanel() {
   const { account, syncMessage, keepLocalChanges } = useAccount(),
     [accounts, setAccounts] = useState<AccountRow[]>([]),
@@ -45,7 +47,7 @@ export default function AccountPanel() {
       <p>
         Signed in as <strong>{account.displayName}</strong>
         <br />
-        <span className="quiet-note">@{account.username}</span>
+        <span className="quiet-note">{handle(account.username)}</span>
       </p>
       <p>
         Your bookmarks, notes and reading place belong to your account. Imported
@@ -107,7 +109,7 @@ export default function AccountPanel() {
                 <span>
                   <strong>{a.display_name}</strong>
                   <small>
-                    @{a.username} · {a.active ? "Active" : "Paused"} · Credit {formatUsd(a.creditUsd)}
+                    {handle(a.username)} · {a.active ? "Active" : "Paused"} · Credit {formatUsd(a.creditUsd)}
                   </small>
                 </span>
                 <form

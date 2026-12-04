@@ -106,7 +106,7 @@ def align_audio_to_text(audio_path, chapter_text, model_size='base.en') -> list[
         key = f'align:stable:{model_size}'
         model = _MODEL_CACHE.get(key)
         if model is None:
-            model = stable_whisper.load_faster_whisper(model_size)
+            model = stable_whisper.load_faster_whisper(model_size, device='cpu', compute_type='int8')
             _MODEL_CACHE[key] = model
         result = model.align(str(audio_path), chapter_text, language='en')
         if result is None:
