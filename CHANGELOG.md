@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Update the iOS and Android app to Expo SDK 58.1 and React Native 0.88.1 to clear a high-severity tooling advisory. Native builds need to be rebuilt; not yet verified on a device.
+
 - Fix the floating audio player covering the page-turn buttons in the fullscreen reader, give the seek bar its own row on narrow screens, use icon buttons in the phone reader toolbar, and keep short reading pages at full width so text no longer repeats after a page turn.
 
 - Never switch narration engines: if the chosen engine is unavailable or fails, the job fails (and is refunded) so you can retry with another. Needs the matching worker and migration deployed.
