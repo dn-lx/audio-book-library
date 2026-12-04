@@ -19,3 +19,9 @@ Read/listen through chapter changes; switch rapidly between chapters; restore pr
 Android/iOS exports have been generated locally. No emulator, signed APK/IPA, physical-device run or store review is represented as complete.
 
 Before native signing or OTA release, resolve/review REQ-005 and docs/SECURITY-REVIEW.md. No signing or OTA behavior is certified by this initial export.
+
+## Expo SDK 58.1 upgrade evidence (2026-12-04)
+
+`apps/mobile` is on expo 58.1.1 and react-native 0.88.1; `expo install --check` is satisfied and both production audits exit 0 at high severity (three moderate minimatch nodes remain, see docs/SECURITY-REVIEW.md). Locally on Windows: typecheck, web build, budget and Android/iOS JavaScript export pass; 106 of 109 unit tests pass (3 need symlink privilege or Python `fcntl`); 79 of 80 browser tests passed in the full `CI=1` run. The failure, `expiry signs out an open reader…` in `tests/e2e/accounts.spec.ts`, is a timing race on its 1.6 s session expiry: repeated five times per viewport it failed 7 of 10 after the upgrade and 5 of 10 on the previous commit `eb3dbe5`; the test was not changed. `expo-doctor` rejects the legacy `splash` field in `app.json`, as it did before the upgrade.
+
+Not verified (no device, emulator or Android SDK was used): native compile and install on Android and iOS, a new development build, audio playback with background/lock-screen controls and interruptions, PDF WebView rendering, file import and removal, secure-store sign-in persistence across an app update, safe-area layout, haptics, and VoiceOver/TalkBack.
