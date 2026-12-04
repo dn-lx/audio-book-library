@@ -14,4 +14,5 @@ async function signStorage(path: string, upload: boolean) {
   return signed.startsWith('http') ? signed : `${url}/storage/v1${signed.startsWith('/') ? '' : '/'}${signed}`;
 }
 const handler = createReaderApi(restDatabase(url,secret),secret,{ supabaseUrl: url, supabaseAnonKey: Deno.env.get('SUPABASE_ANON_KEY'), serviceRoleKey: secret, workerSecret: Deno.env.get('NARRATION_WORKER_SECRET'), modalWebhookUrl: Deno.env.get('MODAL_NARRATOR_WEBHOOK_URL'), storageSignUpload: path => signStorage(path, true), storageSignDownload: path => signStorage(path, false) });
-Deno.serve((req:Request)=>handler(req,req.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim()||'unknown'));
+// Cloudflare sets cf-connecting-ip itself; the last X-Forwarded-For entry is an internal relay shared by everyone.
+Deno.serve((req:Request)=>handler(req,req.headers.get('cf-connecting-ip')||req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()||'unknown'));

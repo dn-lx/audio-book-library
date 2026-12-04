@@ -104,9 +104,6 @@ test("repaired reading joins words and saves corrected quotations at original so
     })
     .toEqual([1, from, from + "home safely".length]);
   await page.reload();
-  await page
-    .getByRole("button", { name: "Continue", exact: true })
-    .click();
   await expect(page.locator(".ebook-prose mark")).toHaveText("home safely");
 });
 test("reading pages preserve all text and move across chapter boundaries without opening PDF", async ({
@@ -224,9 +221,6 @@ test("reading place survives reflow, audio saves and reload; appearance is acces
     localStorage.removeItem(`leaf.account.${id}.follow.demo`);
   });
   await page.reload();
-  await page
-    .getByRole("button", { name: "Continue", exact: true })
-    .click();
   expect(await savedAnchor(page)).toEqual(anchor);
   await expectAudioFollow(page, false);
   expect(
@@ -290,9 +284,6 @@ test("untimed books retain manual PDF position after reopening", async ({
   await page.getByLabel("PDF page number").fill("2");
   await expect(page.getByLabel("PDF page number")).toHaveValue("2");
   await page.reload();
-  await page
-    .getByRole("button", { name: "Continue", exact: true })
-    .click();
   await expect(page.getByLabel("PDF page number")).toHaveValue("2");
   await expect(page.locator("canvas")).toBeVisible();
 });
@@ -331,9 +322,6 @@ test("selected quotations become private highlights and notes and reopen at thei
   );
   await page.getByRole("button", { name: "Close dialog", exact: true }).click();
   await page.reload();
-  await page
-    .getByRole("button", { name: "Continue", exact: true })
-    .click();
   await expect(page.locator(".ebook-prose mark")).toContainText(
     "A quiet beginning.",
   );
@@ -365,9 +353,6 @@ test("PDF edition survives chapter changes and reload; unlisted saved addresses 
     "/books/demo/cozy.pdf",
   );
   await page.reload();
-  await page
-    .getByRole("button", { name: "Continue", exact: true })
-    .click();
   await expect(page.getByLabel("PDF edition")).toHaveValue(
     "/books/demo/cozy.pdf",
   );
@@ -385,9 +370,6 @@ test("PDF edition survives chapter changes and reload; unlisted saved addresses 
     );
   });
   await page.reload();
-  await page
-    .getByRole("button", { name: "Continue", exact: true })
-    .click();
   await expect(page.getByLabel("PDF edition")).toHaveValue(
     "/books/demo/book.pdf",
   );

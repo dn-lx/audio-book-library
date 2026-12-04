@@ -52,6 +52,8 @@ export async function proxyReader(
       headers: Record<string, string> = {
         "Content-Type": "application/json",
         "X-Forwarded-For": ip,
+        // The Supabase gateway replaces X-Forwarded-For, so the visitor travels separately.
+        "X-Reader-Client-IP": ip,
       };
     const account = request.headers.get("x-reader-account");
     if (account) headers["X-Reader-Account"] = account;

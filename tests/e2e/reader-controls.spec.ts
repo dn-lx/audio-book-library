@@ -264,7 +264,6 @@ test("audio-only parts retain manual PDF pages across navigation, automatic adva
   await expect(pdfPage).toHaveValue("2");
   await expect(page.getByRole("button", { name: "Follow audio", exact: true })).toHaveCount(0);
   await page.reload();
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(pdfPage).toHaveValue("2");
   await expect(page.locator("canvas")).toBeVisible();
   await expect(page.locator(".pdf-loading")).toHaveCount(0);

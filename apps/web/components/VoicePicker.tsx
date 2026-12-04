@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useId, useState } from "react";
-import { formatUsd, quoteUsd, readerClient, ReaderApiError, sourceChars, type NarrationCatalog, type NarrationEngine, type NormalizedBookSource } from "@pagechime/core";
+import { AUDIO_WORD_LIMIT, sourceWords, formatUsd, quoteUsd, readerClient, ReaderApiError, sourceChars, type NarrationCatalog, type NarrationEngine, type NormalizedBookSource } from "@pagechime/core";
 import Modal from "./Modal";
 
 const api = readerClient("/api/reader");
@@ -66,12 +66,21 @@ export default function VoicePicker({ choice }: { choice: VoiceChoice }) {
   </div>;
 }
 
+/** Why this text cannot become audio, shown before any price or credit. */
+export function audioLimitNote(source: NormalizedBookSource) {
+  const words = sourceWords(source);
+  return words > AUDIO_WORD_LIMIT
+    ? `Audio works for books up to ${AUDIO_WORD_LIMIT.toLocaleString("en-US")} words. This one has ${words.toLocaleString("en-US")}. You can still read it.`
+    : null;
+}
+
 /** Price and voice confirmation for a book that is already on the shelf. */
 export function CreateAudioDialog({ title, source, initial, note, onCreate, onClose }: {
   title: string; source: NormalizedBookSource; initial?: VoicePick; note?: string;
   onCreate: (request: VoiceRequest) => Promise<void>; onClose: () => void;
 }) {
-  const choice = useVoiceChoice(true, sourceChars(source), initial);
+  const tooLong = audioLimitNote(source);
+  const choice = useVoiceChoice(!tooLong, sourceChars(source), initial);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   async function confirm() {
     if (!choice.request) return;
@@ -84,6 +93,10 @@ export function CreateAudioDialog({ title, source, initial, note, onCreate, onCl
       setBusy(false);
     }
   }
+  if (tooLong) return <Modal title={`Create audio · ${title}`} onClose={onClose}><div className="import-form">
+    <p className="account-error" role="alert">{tooLong}</p>
+    <div className="wizard-actions"><button type="button" className="primary-button" onClick={onClose}>Close</button></div>
+  </div></Modal>;
   return <Modal title={`Create audio · ${title}`} onClose={busy ? () => {} : onClose}><div className="import-form">
     <VoicePicker choice={choice} />
     {note && <p className="wizard-slots" role="status">{note}</p>}

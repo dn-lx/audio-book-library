@@ -27,6 +27,21 @@ import { AccountContext } from "../lib/account";
 const api = readerClient("/api/reader");
 // Keep the original storage keys so a branding update preserves sessions and pending logout.
 const remembered = "leaf.reader.session";
+/** Marks a tab that is reading as a guest, so a reload does not return to sign-in. */
+const guestTab = "pagechime.guest";
+function markGuest(on: boolean) {
+  try {
+    if (on) sessionStorage.setItem(guestTab, "1");
+    else sessionStorage.removeItem(guestTab);
+  } catch {}
+}
+function wasGuest() {
+  try {
+    return sessionStorage.getItem(guestTab) === "1";
+  } catch {
+    return false;
+  }
+}
 async function workerScope(
   account: string | null,
   expiresAt?: string,
@@ -88,6 +103,8 @@ export default function AccountGate({ children }: { children: ReactNode }) {
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
     [syncMessage, setSyncMessage] = useState(""),
+    // Bumped when another device's notes or bookmarks replace the ones on screen.
+    [cloudVersion, setCloudVersion] = useState(0),
     [invite, setInvite] = useState(""),
     [busy, setBusy] = useState(false),
     [guest, setGuest] = useState(false),
@@ -106,6 +123,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
   }
   async function enter(s: ReaderSession, offline = false) {
     const attempt = ++generation.current;
+    markGuest(false);
     setGuest(false);
     activeId.current = s.account.id;
     engine.current?.close();
@@ -148,8 +166,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
         }, 1500);
     });
     engine.current = sync;
-    if (!offline)
-      await sync.start((items: CloudItem[]) => {
+    const applyCloud = (items: CloudItem[]) => {
         for (const [kind, local] of [
           ["bookmark.", "bookmarks"],
           ["note.", "notes"],
@@ -165,7 +182,10 @@ export default function AccountGate({ children }: { children: ReactNode }) {
         }
         for (const row of items.filter((x) => x.key.startsWith("progress.")))
           if (row.value) store.writeSaved(row.key, row.value, true);
-      });
+        setCloudVersion((v) => v + 1);
+    };
+    sync.watch(applyCloud);
+    if (!offline) await sync.start(applyCloud);
     if (attempt !== generation.current) return;
     await workerScope(
       s.account.id,
@@ -225,6 +245,10 @@ export default function AccountGate({ children }: { children: ReactNode }) {
           localStorage.removeItem(remembered);
           if (hadRemembered) await workerScope(null).catch(() => {});
           else void workerScope(null).catch(() => {});
+          if (!code && wasGuest()) {
+            await enterGuest();
+            return;
+          }
         }
         if (!(e instanceof ReaderApiError && e.status === 401)) setError(e instanceof Error ? e.message : "Please try again.");
         setLoading(false);
@@ -250,6 +274,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
         engine.current?.close();
         clearSyncTimer();
         activeId.current = null;
+        markGuest(false);
         setSession(null);
         setGuest(false);
         setStorage(null);
@@ -332,6 +357,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
     clearSyncTimer();
     // Unmount the reader before clearing the worker so playback and object URLs stop.
     activeId.current = null;
+    markGuest(false);
     setSession(null);
     setGuest(false);
     setStorage(null);
@@ -354,6 +380,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
   }
   function requestAccount() {
     generation.current++;
+    markGuest(false);
     setGuest(false);
     setStorage(null);
     setError("");
@@ -378,6 +405,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
       if (!signedOut) await revoke();
       await workerScope(null, undefined, () => attempt === generation.current);
       if (attempt !== generation.current) return;
+      markGuest(true);
       setStorage(createGuestStorage());
       setGuest(true);
     } catch {
@@ -402,8 +430,13 @@ export default function AccountGate({ children }: { children: ReactNode }) {
           storage,
           logout,
           syncMessage,
+          cloudVersion,
           keepLocalChanges: async () => {
             await engine.current?.keepLocalChanges();
+            setSyncMessage(engine.current?.error || "");
+          },
+          takeCloudChanges: async () => {
+            await engine.current?.takeCloudChanges();
             setSyncMessage(engine.current?.error || "");
           },
         }}

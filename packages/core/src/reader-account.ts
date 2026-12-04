@@ -25,6 +25,10 @@ export type NarrationCatalog = { engines: NarrationEngine[]; creditUsd: number; 
 /** Characters the narrator speaks; the server charges for exactly this count. */
 export const sourceChars = (source: { chapters: { text: string }[] }) =>
   source.chapters.reduce((n, c) => n + c.text.length, 0);
+/** Longest book the narrator accepts. */
+export const AUDIO_WORD_LIMIT = 5000;
+export const sourceWords = (source: { chapters: { text: string }[] }) =>
+  source.chapters.reduce((n, c) => n + c.text.split(/\s+/).filter(Boolean).length, 0);
 /** Price rounded up to 0.0001 USD; the epsilon absorbs float noise in chars * rate. */
 export const quoteUsd = (chars: number, usdPer10kChars: number) =>
   Math.max(0, Math.ceil(chars * usdPer10kChars - 1e-9)) / 10000;
@@ -129,6 +133,8 @@ export type SyncSnapshot = {
   >;
   revisions: Record<string, number>;
 };
+export const syncConflictMessage =
+  "A note or bookmark changed on another device. Choose which version to keep.";
 /** Per-account durable outbox. Revisions prevent silent overwrites between devices. */
 export class ReaderSync {
   private snapshot: SyncSnapshot;
@@ -137,6 +143,9 @@ export class ReaderSync {
   private queued = false;
   public error = "";
   public conflicts = false;
+  /** Notes and bookmarks that changed on both sides and wait for the reader's choice. */
+  private held = new Set<string>();
+  private remote: ((items: CloudItem[]) => void | Promise<void>) | null = null;
   constructor(
     private api: ReturnType<typeof readerClient>,
     private persist: (snapshot: SyncSnapshot) => void,
@@ -148,7 +157,12 @@ export class ReaderSync {
       revisions: initial.revisions || {},
     };
   }
+  /** Where newer cloud values go when they replace what this device holds. */
+  watch(apply: (items: CloudItem[]) => void | Promise<void>) {
+    this.remote = apply;
+  }
   async start(apply: (items: CloudItem[]) => void | Promise<void>) {
+    this.watch(apply);
     const { items } = await this.api<{ items: CloudItem[] }>("/state");
     for (const item of items) this.snapshot.revisions[item.key] = item.revision;
     this.persist(this.snapshot);
@@ -170,13 +184,63 @@ export class ReaderSync {
   close() {
     this.closed = true;
   }
-  async keepLocalChanges() {
+  private async cloud() {
     const { items } = await this.api<{ items: CloudItem[] }>("/state");
-    const versions = new Map(items.map((i) => [i.key, i.revision]));
+    return new Map(items.map((i) => [i.key, i]));
+  }
+  async keepLocalChanges() {
+    const cloud = await this.cloud();
     for (const [key, entry] of Object.entries(this.snapshot.pending))
-      entry.revision = versions.get(key) || 0;
+      entry.revision = cloud.get(key)?.revision || 0;
+    this.held.clear();
     this.persist(this.snapshot);
     await this.flush();
+  }
+  /** Drops this device's side of every held conflict and takes the other device's. */
+  async takeCloudChanges() {
+    const cloud = await this.cloud();
+    if (this.closed) return;
+    const items = [...this.held].map(
+      (key) => cloud.get(key) ?? { key, value: null, revision: 0 },
+    );
+    await this.remote?.(items);
+    for (const item of items) {
+      delete this.snapshot.pending[item.key];
+      this.snapshot.revisions[item.key] = item.revision;
+    }
+    this.held.clear();
+    this.persist(this.snapshot);
+    await this.flush();
+  }
+  private async send(key: string) {
+    const entry = this.snapshot.pending[key];
+    const { revision } = await this.api<{ revision: number }>("/state", "PUT", {
+      key,
+      value: entry.value,
+      revision: entry.revision,
+    });
+    this.snapshot.revisions[key] = revision;
+    if (this.snapshot.pending[key] === entry) delete this.snapshot.pending[key];
+    else if (this.snapshot.pending[key])
+      this.snapshot.pending[key].revision = revision;
+    this.persist(this.snapshot);
+  }
+  /** A reading place has no reason to wait for the reader: the newer one wins. */
+  private async settlePlace(key: string) {
+    const other = (await this.cloud()).get(key);
+    const entry = this.snapshot.pending[key];
+    if (this.closed || !entry) return;
+    const saved = (value: Record<string, unknown> | null | undefined) =>
+      Number(value?.updated) || 0;
+    if (!other || saved(entry.value) >= saved(other.value)) {
+      entry.revision = other?.revision ?? 0;
+      await this.send(key);
+      return;
+    }
+    await this.remote?.([other]);
+    delete this.snapshot.pending[key];
+    this.snapshot.revisions[key] = other.revision;
+    this.persist(this.snapshot);
   }
   flush(): Promise<void> {
     if (this.closed) return Promise.resolve();
@@ -184,42 +248,46 @@ export class ReaderSync {
       this.queued = true;
       return this.running;
     }
+    let stopped = false;
+    const report = (e: unknown) => {
+      this.error =
+        e instanceof Error ? e.message : "Your changes are waiting to sync.";
+      const status = e instanceof ReaderApiError ? e.status : undefined;
+      this.onError(this.error, status);
+      return status;
+    };
     this.running = (async () => {
       this.error = "";
       this.conflicts = false;
-      for (const [key, entry] of Object.entries(this.snapshot.pending)) {
+      for (const key of Object.keys(this.snapshot.pending)) {
         if (this.closed) break;
+        if (this.held.has(key) || !this.snapshot.pending[key]) continue;
         try {
-          const { revision } = await this.api<{ revision: number }>(
-            "/state",
-            "PUT",
-            { key, value: entry.value, revision: entry.revision },
-          );
-          this.snapshot.revisions[key] = revision;
-          if (
-            this.snapshot.pending[key] &&
-            this.snapshot.pending[key] !== entry
-          )
-            this.snapshot.pending[key].revision = revision;
-          if (this.snapshot.pending[key] === entry)
-            delete this.snapshot.pending[key];
-          this.persist(this.snapshot);
+          try {
+            await this.send(key);
+          } catch (e) {
+            if (!(e instanceof ReaderApiError && e.status === 409)) throw e;
+            if (key.startsWith("progress.")) await this.settlePlace(key);
+            else this.held.add(key);
+          }
         } catch (e) {
-          this.error =
-            e instanceof Error
-              ? e.message
-              : "Your changes are waiting to sync.";
-          const status = e instanceof ReaderApiError ? e.status : undefined;
-          if (status === 409) this.conflicts = true;
-          this.onError(this.error, status);
-          if (status !== 409) break;
+          // A full account still accepts deletions, so keep going past 413.
+          const status = report(e);
+          if (status !== 409 && status !== 413) {
+            stopped = true;
+            break;
+          }
         }
+      }
+      if (this.held.size && !this.closed) {
+        this.conflicts = true;
+        if (!stopped) report(new ReaderApiError(syncConflictMessage, 409));
       }
     })().finally(() => {
       this.running = null;
       const again = this.queued;
       this.queued = false;
-      if (again && !this.closed && !this.error) return this.flush();
+      if (again && !this.closed && !stopped) return this.flush();
     });
     return this.running;
   }

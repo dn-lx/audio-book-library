@@ -89,6 +89,14 @@ export class MemoryDatabase implements Database {
       const row = this.table("book_reader_state").find(
         (x) => x.account_id === a.p_account && x.key === a.p_key,
       );
+      // Mirrors the limits in 20261206000000_reader_state_limits.sql.
+      const held = this.table("book_reader_state").filter((x) => x.account_id === a.p_account);
+      const size = (v: unknown) => (v == null ? 0 : Buffer.byteLength(JSON.stringify(v)));
+      const used = held.reduce((n, x) => n + size(x.value), 0);
+      const applies = row ? row.revision === a.p_revision : a.p_revision === 0;
+      const grows = size(a.p_value) > size(row?.value);
+      if (applies && ((!row && held.length >= 3000) || (grows && used - size(row?.value) + size(a.p_value) > 4194304)))
+        throw new DatabaseFailure("BR001");
       if (row && row.revision === a.p_revision) {
         row.value = structuredClone(a.p_value);
         result = ++row.revision;

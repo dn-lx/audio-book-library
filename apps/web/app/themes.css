@@ -163,6 +163,8 @@
 }
 
 @media (max-width: 767px) {
+  /* Reading Room cards have a border, so their text needs room inside it. */
+  :root[data-look="room"] .featured-book { padding: 14px 14px 10px; }
   :root:not([data-look="room"]) .section-heading h2 { font-size: 21px; }
   :root:not([data-look="room"]) .library-intro { padding-top: 20px; }
   :root[data-look="shelf"] .cover-stage { height: 260px; }

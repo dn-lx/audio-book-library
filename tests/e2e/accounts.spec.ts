@@ -340,11 +340,12 @@ test("guest reading has no personal saves, account requests or persistent progre
     fullPage: true,
   });
   await page.reload();
+  // Still a guest, and nothing was kept: the book has not been started.
   await expect(
-    page.getByRole("heading", { name: "Welcome back." }),
+    page.getByRole("button", { name: "Read", exact: true }),
   ).toBeVisible();
+  expect(personalRequests).toBe(0);
 });
-
 test("email signup and password reveal create an account that can sign in again", async ({
   page,
 }, info) => {

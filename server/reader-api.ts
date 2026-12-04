@@ -3,7 +3,7 @@ import {
   normalizeReaderUsername,
   readerDetailsError,
 } from "../packages/core/src/account-details.ts";
-import { narrationFailureMessage, sourceChars } from "../packages/core/src/reader-account.ts";
+import { AUDIO_WORD_LIMIT, narrationFailureMessage, sourceChars, sourceWords } from "../packages/core/src/reader-account.ts";
 /** This module runs only on the server. */
 export interface Database {
   read<T = Record<string, unknown>>(
@@ -70,6 +70,23 @@ export async function passwordMatches(password: string, encoded: string) {
     diff |= result.charCodeAt(i) ^ encoded.charCodeAt(i);
   return diff === 0;
 }
+/** One client per IPv4 address or IPv6 /64, the block a single connection usually holds. */
+export function addressKey(address: string) {
+  if (!address.includes(":") || address.includes(".")) return address;
+  const [head, tail] = address.toLowerCase().split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const gap = tail === undefined ? 0 : Math.max(0, 8 - left.length - right.length);
+  return [...left, ...Array<string>(gap).fill("0"), ...right]
+    .slice(0, 4)
+    .map((part) => part.replace(/^0+(?=.)/, ""))
+    .join(":");
+}
+/** The visitor address the web proxy forwards, if it looks like one. */
+const forwarded = (req: Request) => {
+  const value = req.headers.get("x-reader-client-ip");
+  return value && /^[0-9a-fA-F.:]{2,45}$/.test(value) ? value : null;
+};
 const dummy = "pbkdf2-sha256$600000$" + "0".repeat(64) + "$" + "0".repeat(64);
 const clean = (a: Account) => ({
   id: a.id,
@@ -216,7 +233,7 @@ export function createReaderApi(db: Database, pepper: string, config: ReaderAuth
       if (runtime?.waitUntil) runtime.waitUntil(sent); // Keeps the Edge Function alive after the response.
     } catch { /* Queueing succeeds even if notification fails. */ }
   }
-  async function rate(ip: string, username: string, registration = false) {
+  async function allow(scope: string, limit: number) {
     const key = await crypto.subtle.importKey(
       "raw",
       encoder.encode(pepper),
@@ -224,25 +241,38 @@ export function createReaderApi(db: Database, pepper: string, config: ReaderAuth
       false,
       ["sign"],
     );
-    const scopes: Array<readonly [string, number]> = [
-      ["global", 1000],
-      [`ip:${ip}`, 60],
-      [`user:${username}`, 10],
-    ];
-    if (registration)
-      scopes.push(["register:global", 100], [`register:ip:${ip}`, 5]);
-    for (const [s, limit] of scopes) {
-      const hashed = hex(
-        await crypto.subtle.sign("HMAC", key, encoder.encode(s)),
-      );
-      if (
-        !(await db.rpc<boolean>("book_reader_consume_attempt", {
-          p_key: hashed,
-          p_limit: limit,
-        }))
-      )
-        fail(429, "Please wait a little before trying again.");
+    const hashed = hex(
+      await crypto.subtle.sign("HMAC", key, encoder.encode(scope)),
+    );
+    return db.rpc<boolean>("book_reader_consume_attempt", {
+      p_key: hashed,
+      p_limit: limit,
+    });
+  }
+  /**
+   * Sign-in limits, narrowest first. A refused request stops at the first full
+   * bucket, so it cannot use up the buckets that other visitors share.
+   * `peer` is the address that connected to the API and cannot be chosen by the
+   * caller. `claimed` is the visitor address forwarded by the web proxy; anyone
+   * calling the API directly can invent it, so it is only counted under the peer
+   * that sent it and the peer keeps its own ceiling.
+   */
+  async function rate(peer: string, claimed: string | null, username: string, registration = false) {
+    const from = addressKey(peer);
+    const visitor = claimed ? `${from}|${addressKey(claimed)}` : from;
+    const scopes: Array<readonly [string, number]> = [[`ip:${visitor}`, 60]];
+    if (registration) scopes.push([`register:ip:${visitor}`, 5]);
+    scopes.push([`user:${username}|${visitor}`, 10]);
+    if (claimed) {
+      scopes.push([`peer:${from}`, 600]);
+      if (registration) scopes.push([`register:peer:${from}`, 50]);
     }
+    scopes.push([`user:${username}`, 50]);
+    if (registration) scopes.push(["register:global", 100]);
+    scopes.push(["global", 1000]);
+    for (const [scope, limit] of scopes)
+      if (!(await allow(scope, limit)))
+        fail(429, "Please wait a little before trying again.");
   }
   async function authenticate(req: Request) {
     const bearer = req.headers
@@ -292,7 +322,7 @@ export function createReaderApi(db: Database, pepper: string, config: ReaderAuth
         if (raw.length > 16384) return fail(413, "Request is too large.");
         const body = JSON.parse(raw);
         if (!body || typeof body.accessToken !== "string" || !body.accessToken || body.accessToken.length > 12000) return fail(400, "Invalid request.");
-        await rate(ip, await digest(body.accessToken));
+        await rate(ip, forwarded(req), await digest(body.accessToken));
         let user: SupabaseUser | null = null;
         if (config.verifySupabaseUser) user = await config.verifySupabaseUser(body.accessToken);
         else if (config.supabaseUrl && (config.serviceRoleKey || config.supabaseAnonKey)) {
@@ -328,7 +358,7 @@ export function createReaderApi(db: Database, pepper: string, config: ReaderAuth
           return fail(400, "Invalid request.");
         const username = normalizeReaderUsername(text(b.username, 254)),
           password = text(b.password, 256);
-        await rate(ip, username, path === "/register");
+        await rate(ip, forwarded(req), username, path === "/register");
         const name =
           path === "/login" ? undefined : text(b.displayName, 80).trim();
         const detailsError = readerDetailsError(username, password, name);
@@ -436,8 +466,8 @@ export function createReaderApi(db: Database, pepper: string, config: ReaderAuth
         let source;
         try { source = validateNormalizedSource(b.source); } catch { return fail(400, "Invalid book source."); }
         // The worker speaks each chapter's text; validation guarantees text === paragraphs.join("\n\n").
-        const words = source.chapters.reduce((n, c) => n + c.text.split(/\s+/).filter(Boolean).length, 0);
-        if (words > 5000) return refuse("too_long");
+        const words = sourceWords(source);
+        if (words > AUDIO_WORD_LIMIT) return refuse("too_long");
         const now = new Date().toISOString();
         // The price is computed in SQL from this server-side count and the catalog rate; the browser only accepts it.
         const row: JobRow = { id: crypto.randomUUID(), account_id: a.id, book_id: b.bookId, title: source.title, author: source.author, engine: b.engine, voice_preset: b.voicePreset ?? null, source_json: source, status: "queued", progress_pct: 0, current_chapter: "", result_zip_path: null, worker_kind: null, error: null, char_count: sourceChars(source), quoted_usd: 0, charged_usd: 0, engine_used: null, created_at: now, updated_at: now };
@@ -577,15 +607,24 @@ export function createReaderApi(db: Database, pepper: string, config: ReaderAuth
               return fail(400, "Invalid reading anchor.");
           }
         }
-        const revision = await db.rpc<number | null>(
-          "book_reader_write_state",
-          {
+        if (!(await allow(`write:${a.id}`, 1200)))
+          return fail(429, "Syncing is paused for a few minutes. Your changes are kept on this device.");
+        let revision: number | null;
+        try {
+          revision = await db.rpc<number | null>("book_reader_write_state", {
             p_account: a.id,
             p_key: key,
             p_value: b.value,
             p_revision: b.revision,
-          },
-        );
+          });
+        } catch (error) {
+          if (error instanceof DatabaseFailure && error.code === "BR001")
+            return fail(
+              413,
+              "Your account's saved notes and bookmarks are full. Delete some to sync new ones.",
+            );
+          throw error;
+        }
         if (!revision)
           return fail(
             409,

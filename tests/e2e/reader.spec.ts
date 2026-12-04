@@ -45,9 +45,6 @@ test("listen, follow passages, change chapter, bookmark and restore a reading pl
   await page.getByRole("button", { name: "Bookmark this moment" }).click();
   await expect(page.getByRole("status")).toContainText("bookmark");
   await page.reload();
-  await page
-    .getByRole("button", { name: "Continue", exact: true })
-    .click();
   await expect(page.getByRole("article", { name: "Book text" })).toContainText(
     "The next page.",
   );
@@ -115,14 +112,8 @@ test("offline download survives reload and serves audio ranges", async ({
     await navigator.serviceWorker.ready;
   });
   await page.reload();
-  await page
-    .getByRole("button", { name: "Continue", exact: true })
-    .click();
   await context.setOffline(true);
   await page.reload();
-  await page
-    .getByRole("button", { name: "Continue", exact: true })
-    .click();
   const result = await page.evaluate(async () => {
     const r = await fetch("/books/demo/1.wav", {
       headers: { Range: "bytes=0-99" },
@@ -157,14 +148,7 @@ test("imports a PDF and audio into persistent local storage", async ({
   await page.getByRole("button", { name: "Save & read" }).click();
   await expect(page.locator(".ebook-heading h1")).toHaveText("My own book");
   await page.reload();
-  await expect(
-    page.getByRole("heading", { name: "My own book" }),
-  ).toBeVisible();
-  await page
-    .locator(".featured-book")
-    .filter({ has: page.getByRole("heading", { name: "My own book" }) })
-    .getByRole("button", { name: /^(Read|Continue)$/ })
-    .click();
+  await expect(page.locator(".ebook-heading h1")).toHaveText("My own book");
   await expect(page.locator("canvas")).toBeVisible();
 });
 test("imported manual pages remain available offline without a bundled book download", async ({
@@ -195,12 +179,7 @@ test("imported manual pages remain available offline without a bundled book down
   });
   await context.setOffline(true);
   await page.reload();
-  await expect(
-    page.getByRole("heading", { name: "Offline journal" }),
-  ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Continue", exact: true })
-    .click();
+  await expect(page.locator(".ebook-heading h1")).toHaveText("Offline journal");
   await expect(page.getByLabel("PDF page number")).toHaveValue("2");
   await expect(page.locator("canvas")).toBeVisible();
 });

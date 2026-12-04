@@ -10,6 +10,8 @@ export const AccountContext = createContext<{
   logout: () => Promise<void>;
   syncMessage: string;
   keepLocalChanges: () => Promise<void>;
+  takeCloudChanges: () => Promise<void>;
+  cloudVersion: number;
 } | null>(null);
 export function useAccount() {
   const value = useContext(AccountContext);

@@ -3954,3 +3954,8 @@ input[aria-invalid="true"] { border-color: #b4442e; outline: 1px solid #b4442e; 
 .account-options .text-button { min-height: 44px; font-size: 15px; font-weight: 600; }
 
 .sidebar-bottom .install-link { padding-inline: 13px; min-height: 40px; }
+/* A note that changed on two devices asks for a choice wherever the reader is. */
+.sync-choice, .sync-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sync-choice p, .sync-banner p { flex: 1 1 220px; margin: 0; }
+.sync-choice button, .sync-banner button { min-height: 44px; padding: 0 14px; border: 1px solid currentColor; border-radius: 999px; background: transparent; color: inherit; font: inherit; font-weight: 600; }
+.sync-banner { margin: 8px 16px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); color: var(--ink); font-size: 14px; }

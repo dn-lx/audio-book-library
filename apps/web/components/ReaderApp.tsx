@@ -76,6 +76,7 @@ import {
   editionLabel,
 } from "@pagechime/core";
 import { materialize, type StoredBook } from "../lib/storage";
+import SyncChoice from "./SyncChoice";
 import { CreateAudioDialog, withVoice, type VoicePick, type VoiceRequest } from "./VoicePicker";
 import { unpackZip } from "../lib/zip";
 import { useAccount } from "../lib/account";
@@ -197,8 +198,17 @@ function isPiperEdition(edition: Book, source: Book) {
     edition.id === `${source.id}-piper`
   );
 }
+/** The book named in the page address, if any. */
+function addressedBook() {
+  if (!location.hash.startsWith("#read=")) return "";
+  try {
+    return decodeURIComponent(location.hash.slice(6));
+  } catch {
+    return "";
+  }
+}
 export default function ReaderApp() {
-  const { account, isGuest, requestAccount, storage, logout, syncMessage } =
+  const { account, isGuest, requestAccount, storage, logout, syncMessage, cloudVersion } =
     useAccount();
   const {
     readSaved,
@@ -245,6 +255,11 @@ export default function ReaderApp() {
     readSaved("notes", []),
   );
   const [noteText, setNoteText] = useState("");
+  useEffect(() => {
+    if (!cloudVersion) return;
+    setNotes(readSaved("notes", []));
+    setBookmarks(readSaved("bookmarks", []));
+  }, [cloudVersion]);
   const [sharedNext, setSharedNext] = useState<string | null>(null);
   const [sharedBusy, setSharedBusy] = useState(false);
   const [noteDraft, setNoteDraft] = useState<AnnotationDraft | null>(null);
@@ -612,6 +627,44 @@ export default function ReaderApp() {
     p.open(book, autoplay);
     setTab("chapters");
   }
+  // An open book has its own history entry and address, so the browser's Back
+  // returns to the shelf and a reload returns to the book.
+  const [restored, setRestored] = useState(false);
+  const openedId = reading ? p.book?.id : undefined;
+  useEffect(() => {
+    if (boot || restored) return;
+    const book = books.find((b) => b.id === addressedBook());
+    if (book) {
+      p.open(book);
+      setReading(true);
+    }
+    setRestored(true);
+  }, [boot, restored, books]);
+  useEffect(() => {
+    if (!restored) return;
+    if (openedId) {
+      if (addressedBook() === openedId) return;
+      const address = "#read=" + encodeURIComponent(openedId);
+      if (history.state?.pagechimeBook) history.replaceState({ pagechimeBook: true }, "", address);
+      else history.pushState({ pagechimeBook: true }, "", address);
+    } else if (history.state?.pagechimeBook) history.back();
+    else if (location.hash.startsWith("#read="))
+      history.replaceState(null, "", location.pathname + location.search);
+  }, [restored, openedId]);
+  useEffect(() => {
+    const moved = () => {
+      const book = booksRef.current.find((b) => b.id === addressedBook());
+      if (!book) {
+        showLibrary();
+        return;
+      }
+      if (playerRef.current.book?.id !== book.id) playerRef.current.open(book);
+      setReading(true);
+      setDrawer(false);
+    };
+    window.addEventListener("popstate", moved);
+    return () => window.removeEventListener("popstate", moved);
+  }, [fullscreen.exit]);
   const addMark = useCallback(
     (location?: Partial<Bookmark>) => {
       if (isGuest) {
@@ -1174,6 +1227,7 @@ export default function ReaderApp() {
             <div className="topbar-left"><img src="/icons/pagechime.svg" alt="" width={28} height={28} className="brand-logo" />{reading ? <><button className="topbar-back" aria-label="Library" onClick={showLibrary}><ArrowLeft size={16} /><span>Library</span></button><button className="chapter-trigger" aria-haspopup="dialog" aria-expanded={drawer} onClick={() => setDrawer(true)}><span>{p.book?.chapters[p.chapter]?.title || 'Contents & Bookmarks'}</span> <CaretRight size={14} /></button></> : <button className="topbar-brand" onClick={showLibrary}>Pagechime<span>.</span></button>}</div>
             <div className="topbar-right">{!reading && <button className="primary-button topbar-add" onClick={() => openModal(isGuest ? "join" : "import")}><span>+<span className="add-word"> Add book</span></span></button>}<IconButton label="Search" onClick={() => openModal("search")}><MagnifyingGlass /></IconButton><IconButton label="Notes" onClick={() => openModal(isGuest ? "join" : "notes")}><Notebook /></IconButton><IconButton label="Themes" onClick={() => openModal("themes")}><Palette /></IconButton>{look === "studio" ? <IconButton label="Night Studio is always dark" onClick={() => notify("Night Studio is always dark. Choose another theme for paper mode.")}><Moon weight="fill" /></IconButton> : <IconButton label={theme === "night" ? "Use paper theme" : "Use night theme"} onClick={() => setTheme(theme === "night" ? "paper" : "night")}>{theme === "night" ? <Sun /> : <Moon />}</IconButton>}<details className="account-menu" ref={accountMenu}><summary aria-label="Account menu"><User size={18} /></summary><div onClickCapture={() => closeAccountMenu(true)}><button onClick={() => isGuest ? requestAccount() : openModal("account")}>Account</button><button onClick={() => isGuest ? requestAccount() : void logout()}>{isGuest ? "Sign in" : "Sign out"}</button>{account?.role === "admin" && <button onClick={() => openModal("publish")}>Admin Publish</button>}</div></details></div>
           </header>
+          <SyncChoice className="sync-banner" />
           <AnimatePresence mode="wait" initial={false}>
             {reading && p.book ? (
               <motion.main
@@ -1307,7 +1361,7 @@ export default function ReaderApp() {
                     Add a book
                   </button>
                 </div>
-                {boot ? (
+                {boot || !restored ? (
                   <div
                     className="book-skeleton"
                     role="status"

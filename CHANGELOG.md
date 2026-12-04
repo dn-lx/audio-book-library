@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix six problems found in a third audit. One visitor can no longer block sign-in for others. A reading place saved on two devices now resolves to the newer one, and a changed note or bookmark asks on the page which version to keep. Each account has a storage limit. The 5,000-word audio limit is shown before you create audio. The browser Back button returns to the bookshelf, a reload returns to the open book, and guests stay guests after a reload. Reading Room book cards have room around their text on phones. Needs migration `20261206000000_reader_state_limits.sql` and a redeploy of `book-reader-api`.
+
 - Fix the problems found in two audits of the development site. Failed narration jobs show a plain message instead of internal errors (the API part needs `book-reader-api` redeployed). Shelf progress, Continue and chapter labels agree for text-only books, and the reader percentage no longer drops when the window is resized. Add-book, note, publishing and sign-in forms say what is missing. The account menu and bookmark message close when you move on, Themes has a Done button, and the mobile header, reader bar, covers, library drawer and sign-in page no longer overflow or wrap badly at widths from 320 pixels.
 
 - New web look, Open Shelf (bright, book covers first), is the default. A Themes button switches to Reading Room (the earlier warm look) or Night Studio (dark, listening queue); the choice is remembered on that device. Voices and engines are now chosen from tiles, and wide screens list chapters beside the page. The mobile app is unchanged.

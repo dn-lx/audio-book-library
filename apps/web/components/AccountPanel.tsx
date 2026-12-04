@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import { formatUsd, readerClient } from "@pagechime/core";
+import { formatUsd, readerClient, syncConflictMessage } from "@pagechime/core";
 import { useAccount } from "../lib/account";
+import SyncChoice from "./SyncChoice";
 const api = readerClient("/api/reader");
 type AccountRow = {
   id: string;
@@ -14,7 +15,7 @@ type AccountRow = {
 /** Usernames take an @; email addresses already have one. */
 const handle = (username: string) => (username.includes("@") ? username : "@" + username);
 export default function AccountPanel() {
-  const { account, syncMessage, keepLocalChanges } = useAccount(),
+  const { account, syncMessage } = useAccount(),
     [accounts, setAccounts] = useState<AccountRow[]>([]),
     [error, setError] = useState(""),
     [invitation, setInvitation] = useState(""),
@@ -30,19 +31,9 @@ export default function AccountPanel() {
   if (!account) return null;
   return (
     <div className="account-settings">
-      {syncMessage && (
-        <div className="sync-choice">
-          <p role="status">{syncMessage}</p>
-          {syncMessage.includes("another device") && (
-            <button
-              onClick={() =>
-                keepLocalChanges().catch((e) => setError(e.message))
-              }
-            >
-              Keep changes from this device
-            </button>
-          )}
-        </div>
+      <SyncChoice />
+      {syncMessage && syncMessage !== syncConflictMessage && (
+        <p className="quiet-note" role="status">{syncMessage}</p>
       )}
       <p>
         Signed in as <strong>{account.displayName}</strong>
