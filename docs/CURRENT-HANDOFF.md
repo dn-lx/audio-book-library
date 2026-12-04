@@ -20,6 +20,8 @@ CI repair on develop (2026-12-04): `docs/E2E-TEST-REPORT.md` is now listed in `d
 
 Expo SDK 58.1 upgrade on develop (2026-12-04): both audits pass at high severity; not verified on any device, so REQ-005 stays open. Evidence and open checks: docs/NATIVE-DELIVERY.md.
 
+Web themes (REQ-028) are on develop (2026-12-04): Open Shelf default, Reading Room and Night Studio selectable. Verified locally in Chromium at 1440x1000 and the iPhone 13 profile against the fixture server; not tried on a physical phone or Safari. The Expo app still has the earlier look. No external writes besides the develop push.
+
 <!-- AGENT_TASK_STATE_START -->
 {"task_id":"supabase-auth-bridge","repository":"dn-lx/pagechime","base":"develop","branch":"develop","pr":null,"status":"testing","last_verified_sha":null,"next_step":"Resolve build access; independently review security and verify migration and rendered sign-in flows.","updated_at":"2026-12-02T00:00:00.000Z"}
 <!-- AGENT_TASK_STATE_END -->

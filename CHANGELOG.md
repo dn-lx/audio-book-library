@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New web look, Open Shelf (bright, book covers first), is the default. A Themes button switches to Reading Room (the earlier warm look) or Night Studio (dark, listening queue); the choice is remembered on that device. Voices and engines are now chosen from tiles, and wide screens list chapters beside the page. The mobile app is unchanged.
+
 - Update the iOS and Android app to Expo SDK 58.1 and React Native 0.88.1 to clear a high-severity tooling advisory. Native builds need to be rebuilt; not yet verified on a device.
 
 - Fix the floating audio player covering the page-turn buttons in the fullscreen reader, give the seek bar its own row on narrow screens, use icon buttons in the phone reader toolbar, and keep short reading pages at full width so text no longer repeats after a page turn.

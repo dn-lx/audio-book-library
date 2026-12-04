@@ -1,0 +1,173 @@
+/*
+ * Themes. Open Shelf (data-look="shelf") is the default. Reading Room ("room")
+ * keeps the base tokens in globals.css. Night Studio ("studio") is always dark.
+ * Fonts are bundled latin subsets; nothing is fetched from a font service.
+ */
+@font-face { font-family: "Bricolage Grotesque Variable"; font-weight: 200 800; font-display: swap; src: url("../../../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2") format("woff2-variations"); }
+@font-face { font-family: "Instrument Sans Variable"; font-weight: 400 700; font-display: swap; src: url("../../../node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2") format("woff2-variations"); }
+@font-face { font-family: "Space Grotesk Variable"; font-weight: 300 700; font-display: swap; src: url("../../../node_modules/@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2") format("woff2-variations"); }
+@font-face { font-family: "Inter Variable"; font-weight: 100 900; font-display: swap; src: url("../../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2-variations"); }
+
+:root { --on-accent: #fffefb; --radius: 16px; }
+:root[data-theme="night"] { --on-accent: #25301d; }
+
+:root[data-look="shelf"] {
+  --canvas: #ffffff; --paper: #ffffff; --ink: #14161f; --muted: #555b6e; --subtle: #555b6e;
+  --olive: #2743e0; --olive-deep: #1b30b0; --soft: #eef0fd; --line: #e0e3ef; --accent: #2743e0; --on-accent: #ffffff;
+  --sans: "Instrument Sans Variable", sans-serif;
+  --serif: "Bricolage Grotesque Variable", sans-serif;
+  --reading: "Instrument Sans Variable", sans-serif;
+  --radius: 12px;
+}
+:root[data-look="shelf"][data-theme="night"] {
+  --canvas: #11131c; --paper: #1a1d29; --ink: #f1f2f8; --muted: #b7bdd0; --subtle: #b7bdd0;
+  --olive: #9dadff; --olive-deep: #c3ccff; --soft: #262c4a; --line: #333850; --accent: #9dadff; --on-accent: #10142b;
+}
+:root[data-look="studio"] {
+  --canvas: #101418; --paper: #1a2027; --ink: #eef2f5; --muted: #a9b6c1; --subtle: #a9b6c1;
+  --olive: #c6f26a; --olive-deep: #daf89f; --soft: #28331f; --line: #2e3843; --accent: #c6f26a; --on-accent: #101418;
+  --sans: "Inter Variable", sans-serif;
+  --serif: "Space Grotesk Variable", sans-serif;
+  --reading: "Space Grotesk Variable", sans-serif;
+  color-scheme: dark;
+}
+
+/* Accent surfaces need their own text colour in every theme */
+:root:not([data-look="room"]) :is(.primary-button, .play-button, .toast),
+:root:not([data-look="room"])[data-theme="night"] :is(.primary-button, .play-button, .toast) { color: var(--on-accent); }
+
+/* Headings */
+:root[data-look="shelf"] :is(h1, h2, h3) { font-weight: 800; letter-spacing: -0.02em; }
+:root[data-look="studio"] :is(h1, h2, h3) { font-weight: 700; letter-spacing: -0.015em; }
+:root:not([data-look="room"]) .library-intro h1 em { font-style: normal; font-weight: inherit; }
+:root[data-look="shelf"] .library-intro h1 em { color: var(--ink); }
+:root:not([data-look="room"]) .intro-ornament { display: none; }
+:root:not([data-look="room"]) .library-intro { min-height: 0; padding: 32px 0 4px; }
+:root:not([data-look="room"]) .library-intro h1 { margin: 0; font-size: clamp(34px, 5vw, 60px); line-height: 1.02; }
+:root:not([data-look="room"]) .section-heading { border-bottom: 0; padding-top: 20px; }
+:root:not([data-look="room"]) .section-heading > div:first-child { margin-right: auto; }
+.book-metadata span:empty { display: none; }
+
+/* Buttons */
+:root[data-look="shelf"] :is(.primary-button, .topbar-add, .generate-audio) { border-radius: 10px; font-weight: 700; }
+:root[data-look="shelf"] .generate-audio { border: 2px solid var(--olive); color: var(--olive); }
+
+/* Open Shelf: covers first */
+:root[data-look="shelf"] .library-main { max-width: 1440px; }
+:root[data-look="shelf"] .book-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 32px 24px; align-items: start; }
+:root[data-look="shelf"] .featured-book { display: flex; flex-direction: column; min-height: 0; padding: 0; border: 0; border-radius: 14px; }
+:root[data-look="shelf"] .featured-book:hover { box-shadow: none; }
+:root[data-look="shelf"] .cover-stage { width: 100%; min-height: 0; height: 340px; margin: 0; background: none; border-radius: 14px; align-items: stretch; }
+:root[data-look="shelf"] .cover-stage:before, :root[data-look="shelf"] .cover-shadow { display: none; }
+:root[data-look="shelf"] .cover-stage > div:not(.cover-shadow) { flex: 1; min-width: 0; display: flex; transform: none !important; }
+:root[data-look="shelf"] .cover-stage .book-cover { width: 100%; height: 100%; transform: none; border-radius: 14px; box-shadow: none; align-items: flex-start; padding: 22px; text-align: left; }
+:root[data-look="shelf"] .cover-stage :is(.cover-spine, .cover-rule, .cover-eyebrow, .cover-subtitle) { display: none; }
+:root[data-look="shelf"] .cover-stage .cover-name { margin: 0; text-align: left; font-family: var(--serif); font-size: 40px; font-weight: 800; line-height: 1.02; overflow-wrap: anywhere; }
+:root[data-look="shelf"] .cover-stage .cover-edition { font-size: 13px; letter-spacing: 0; }
+:root[data-look="shelf"] :is(.book-cover, .mini-cover)[data-tone="0"] { background: #ffb4a2; color: #3a0d05; }
+:root[data-look="shelf"] :is(.book-cover, .mini-cover)[data-tone="1"] { background: #14532d; color: #ffffff; }
+:root[data-look="shelf"] :is(.book-cover, .mini-cover)[data-tone="2"] { background: #ffd84d; color: #2e2400; }
+:root[data-look="shelf"] :is(.book-cover, .mini-cover)[data-tone="3"] { background: #2743e0; color: #ffffff; }
+:root[data-look="shelf"] .featured-info { padding: 14px 2px 0; justify-content: flex-start; align-items: stretch; }
+:root[data-look="shelf"] .featured-info h3 { font-size: 22px; }
+:root[data-look="shelf"] .book-actions { margin: 16px 0 0; flex-wrap: wrap; gap: 8px; }
+:root[data-look="shelf"] .book-actions .primary-button { padding-inline: 14px; gap: 8px; }
+:root[data-look="shelf"] .book-actions .generate-audio { padding-inline: 12px; }
+:root[data-look="shelf"] .secondary-book { border-top: 0; }
+:root[data-look="shelf"] progress { height: 5px; }
+
+/* Night Studio: a listening queue */
+:root[data-look="studio"] .library-main { max-width: 1080px; }
+:root[data-look="studio"] .book-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+:root[data-look="studio"] .featured-book { grid-template-columns: 132px minmax(0, 1fr); gap: 20px; min-height: 0; padding: 16px; border: 0; background: var(--paper); border-radius: 18px; }
+:root[data-look="studio"] .featured-book:hover { box-shadow: none; }
+:root[data-look="studio"] .cover-stage { min-height: 176px; height: 100%; margin: 0; background: none; align-items: flex-start; }
+:root[data-look="studio"] .cover-stage:before, :root[data-look="studio"] .cover-shadow { display: none; }
+:root[data-look="studio"] .cover-stage > div:not(.cover-shadow) { transform: none !important; }
+:root[data-look="studio"] .cover-stage .book-cover { width: 132px; height: 176px; transform: none; border-radius: 14px; box-shadow: none; padding: 14px; align-items: flex-start; justify-content: flex-end; }
+:root[data-look="studio"] .cover-stage :is(.cover-spine, .cover-rule, .cover-eyebrow, .cover-subtitle, .cover-edition) { display: none; }
+:root[data-look="studio"] .cover-stage .cover-name { margin: 0; text-align: left; font-family: var(--serif); font-size: 19px; letter-spacing: 0; overflow-wrap: anywhere; }
+:root[data-look="studio"] :is(.book-cover, .mini-cover) { color: #101418; }
+:root[data-look="studio"] :is(.book-cover, .mini-cover)[data-tone="0"] { background: #f2a65a; }
+:root[data-look="studio"] :is(.book-cover, .mini-cover)[data-tone="1"] { background: #7fd1c4; }
+:root[data-look="studio"] :is(.book-cover, .mini-cover)[data-tone="2"] { background: #c6f26a; }
+:root[data-look="studio"] :is(.book-cover, .mini-cover)[data-tone="3"] { background: #b9a7ff; }
+:root[data-look="studio"] .featured-info { padding: 0; justify-content: flex-start; }
+:root[data-look="studio"] .featured-info h3 { font-size: 24px; }
+:root[data-look="studio"] .book-actions { margin: 14px 0 0; flex-wrap: wrap; }
+:root[data-look="studio"] .secondary-book { border-top: 0; }
+
+/* Reader pages follow the theme unless sepia or night is chosen */
+:root[data-look="shelf"] .ebook-reader[data-surface="paper"] { --book-paper: var(--paper); --book-ink: var(--ink); --book-muted: var(--muted); --book-line: var(--line); --book-accent: var(--olive); --book-highlight: #dbe0fb; }
+:root[data-look="shelf"][data-theme="night"] .ebook-reader[data-surface="paper"] { --book-highlight: #36407a; }
+:root[data-look="shelf"] .ebook-reader[data-surface="night"] { --book-paper: #1a1d29; --book-ink: #f1f2f8; --book-muted: #b7bdd0; --book-line: #333850; --book-accent: #9dadff; --book-highlight: #36407a; }
+:root[data-look="studio"] .ebook-reader:is([data-surface="paper"], [data-surface="night"]) { --book-paper: #151b21; --book-ink: #eef2f5; --book-muted: #a9b6c1; --book-line: #2e3843; --book-accent: #c6f26a; --book-highlight: #3d4f1f; }
+:root[data-look="shelf"] .spoken-word { background: #2743e0; color: #ffffff; box-shadow: 0 0 0 2px #2743e0; }
+:root[data-look="studio"] .spoken-word { background: #c6f26a; color: #101418; box-shadow: 0 0 0 2px #c6f26a; }
+
+/* Player */
+:root[data-look="shelf"] .player { border-radius: 16px; width: min(720px, calc(100% - 24px)); }
+:root[data-look="shelf"] .player .play-button { border-radius: 12px; width: 52px; }
+:root[data-look="studio"] .player { background: color-mix(in srgb, var(--paper) 94%, transparent); }
+:root[data-look="studio"] .player .play-button { width: 56px; border-radius: 22px; }
+
+/* Chapter list beside the page (Open Shelf, wide screens) */
+.chapter-rail { display: flex; flex-direction: column; gap: 4px; position: absolute; left: 0; top: 16px; width: 230px; max-height: calc(100dvh - 240px); overflow: auto; padding: 4px 8px 4px 20px; }
+.chapter-rail strong { padding: 0 12px 8px; font-family: var(--serif); overflow-wrap: anywhere; }
+.chapter-rail button { flex: none; border: 0; background: none; text-align: left; min-height: 44px; padding: 10px 12px; border-radius: 8px; overflow-wrap: anywhere; cursor: pointer; }
+.chapter-rail button[aria-current] { background: var(--soft); color: var(--olive-deep); font-weight: 700; }
+.app-shell .reader-main:has(> .chapter-rail) { position: relative; padding-left: 250px; }
+
+/* Theme picker */
+.theme-choices { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; min-width: 0; }
+.theme-choice { display: flex; align-items: center; gap: 14px; padding: 14px; border: 2px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.theme-choice:has(input:checked) { border-color: var(--olive); background: var(--soft); }
+.theme-choice:has(input:focus-visible), .voice-tiles label:has(input:focus-visible), .voice-engines label:has(input:focus-visible) { outline: 2px solid var(--olive); outline-offset: 3px; }
+.theme-choice input { width: 18px; height: 18px; accent-color: var(--olive); outline: none; }
+.theme-swatch { display: flex; flex: none; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.theme-swatch i { width: 18px; height: 36px; }
+.theme-name { display: grid; }
+.theme-name small { color: var(--muted); font-size: 13px; }
+
+/* Voice tiles, engine cards and price */
+.voice-picker fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.voice-picker legend { font-weight: 700; margin-bottom: 8px; padding: 0; }
+.voice-tiles > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.voice-engines > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.voice-picker label { position: relative; display: flex; cursor: pointer; border: 2px solid var(--line); border-radius: var(--radius); background: var(--paper); }
+.voice-picker label input { position: absolute; opacity: 0; width: 100%; height: 100%; inset: 0; margin: 0; cursor: pointer; }
+.voice-picker label > span { display: grid; align-content: center; gap: 2px; min-height: 48px; width: 100%; padding: 10px 14px; font-weight: 600; }
+.voice-tiles label > span { min-height: 72px; }
+.voice-engines small { color: var(--muted); font-weight: 400; font-size: 12px; }
+.voice-picker label:has(input:checked) { border-color: var(--olive); background: var(--soft); }
+:root[data-look="shelf"] .voice-tiles label { background: var(--soft); border-color: var(--soft); }
+:root[data-look="shelf"] .voice-tiles label:has(input:checked) { border-color: var(--olive); box-shadow: inset 0 0 0 1px var(--olive); }
+.voice-price { display: grid; gap: 4px; padding: 16px; border-radius: var(--radius); background: var(--soft); }
+.voice-price p[role="status"] { font-family: var(--serif); font-size: 24px; }
+:root[data-look="shelf"] .voice-price { background: var(--ink); color: var(--canvas); }
+
+/* Sign-in follows the theme */
+:root:not([data-look="room"]) .account-page { background: var(--canvas); color: var(--ink); }
+:root:not([data-look="room"]) .account-art { background: var(--soft); color: var(--ink); }
+:root:not([data-look="room"]) .account-art em { color: var(--olive); font-style: normal; }
+:root:not([data-look="room"]) .account-orbit, :root:not([data-look="room"]) .account-orbit:after { border-color: var(--line); }
+:root:not([data-look="room"]) :is(.account-art > p, .account-wordmark, .account-panel h1) { font-family: var(--serif); font-weight: 800; }
+:root:not([data-look="room"]) :is(.account-intro, .account-hint) { color: var(--muted); }
+:root:not([data-look="room"]) .account-wordmark svg { color: var(--olive); }
+:root:not([data-look="room"]) .account-page :is(.text-button, .guest-button) { color: var(--ink); }
+:root:not([data-look="room"]) .account-page .guest-button { background: transparent; border-color: var(--line); }
+
+@media (max-width: 600px) {
+  .topbar-add { white-space: nowrap; justify-content: center; min-width: 44px; font-size: 20px; }
+  .topbar-add .add-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+@media (max-width: 767px) {
+  :root:not([data-look="room"]) .section-heading h2 { font-size: 21px; }
+  :root:not([data-look="room"]) .library-intro { padding-top: 20px; }
+  :root[data-look="shelf"] .cover-stage { height: 260px; }
+  :root[data-look="studio"] .featured-book { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 14px; padding: 12px; }
+  :root[data-look="studio"] .cover-stage { min-height: 112px; }
+  :root[data-look="studio"] .cover-stage .book-cover { width: 84px; height: 112px; padding: 8px; }
+  :root[data-look="studio"] .cover-stage .cover-name { font-size: 12px; }
+}

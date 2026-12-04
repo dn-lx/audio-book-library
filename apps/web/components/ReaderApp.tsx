@@ -49,6 +49,7 @@ import {
   DotsThree,
   Trash,
   User,
+  Palette,
 } from "@phosphor-icons/react";
 import {
   type Book,
@@ -82,6 +83,8 @@ import { type ReaderNote } from "@pagechime/core";
 import AccountPanel from "./AccountPanel";
 import AddBookWizard, { slotsText } from "./AddBookWizard";
 import Modal from "./Modal";
+import ThemePicker from "./ThemePicker";
+import { looks, useLook } from "../lib/look";
 import SharedBookUpload from "./SharedBookUpload";
 import { sharedCatalog } from "../lib/shared-library";
 import { usePlayback, type Playback } from "../lib/playback";
@@ -150,9 +153,11 @@ function Cover({ book, small = false }: { book: Book; small?: boolean }) {
         />
       </div>
     );
+  const tone = [...book.id].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 4;
   return (
     <div
       className={`book-cover ${small ? "small" : ""}`}
+      data-tone={tone}
       aria-label={`${book.title} cover`}
     >
       <div className="cover-spine" />
@@ -250,6 +255,7 @@ export default function ReaderApp() {
     [readerKey, setReaderKey] = useState(0),
     [drawer, setDrawer] = useState(false),
     [narrow, setNarrow] = useState(false),
+    [wide, setWide] = useState(false),
     [modal, setModal] = useState(""),
     [theme, setTheme] = useState("paper"),
     [bookmarks, setBookmarks] = useState<Bookmark[]>([]),
@@ -284,6 +290,15 @@ export default function ReaderApp() {
     query.addEventListener("change", changed);
     return () => query.removeEventListener("change", changed);
   }, []);
+  useEffect(() => {
+    const query = matchMedia("(min-width: 1280px)");
+    const changed = () => setWide(query.matches);
+    changed();
+    query.addEventListener("change", changed);
+    return () => query.removeEventListener("change", changed);
+  }, []);
+  const look = useLook();
+  const headline = looks.find((l) => l.id === look)!.headline;
   function openModal(name: string) {
     setDrawer(false);
     setModal(name);
@@ -899,12 +914,10 @@ export default function ReaderApp() {
         )}
         <div className="sidebar-foot">
           <span>A little time for yourself.</span>
-          <IconButton
-            label={theme === "night" ? "Use paper theme" : "Use night theme"}
-            onClick={() => setTheme(theme === "night" ? "paper" : "night")}
-          >
-            {theme === "night" ? <Sun /> : <Moon />}
+          <IconButton label="Themes" onClick={() => openModal("themes")}>
+            <Palette />
           </IconButton>
+          {look !== "studio" && <IconButton label={theme === "night" ? "Use paper theme" : "Use night theme"} onClick={() => setTheme(theme === "night" ? "paper" : "night")}>{theme === "night" ? <Sun /> : <Moon />}</IconButton>}
         </div>
         <button
           className="install-link"
@@ -952,6 +965,7 @@ export default function ReaderApp() {
           </p>
         </Modal>
       )}
+      {modal === "themes" && <ThemePicker onClose={() => setModal("")} />}
       {modal === "account" && !isGuest && (
         <Modal title="Your reading account" onClose={() => setModal("")}>
           <AccountPanel />
@@ -1129,7 +1143,7 @@ export default function ReaderApp() {
         <div className="main-shell">
           <header className="topbar">
             <div className="topbar-left"><img src="/icons/pagechime.svg" alt="" width={28} height={28} className="brand-logo" />{reading ? <><button className="topbar-back" onClick={showLibrary}><ArrowLeft size={16} /> Library</button><button className="chapter-trigger" aria-haspopup="dialog" aria-expanded={drawer} onClick={() => setDrawer(true)}>{p.book?.chapters[p.chapter]?.title || 'Contents & Bookmarks'} <CaretRight size={14} /></button></> : <button className="topbar-brand" onClick={showLibrary}>Pagechime<span>.</span></button>}</div>
-            <div className="topbar-right">{!reading && <button className="primary-button topbar-add" onClick={() => openModal(isGuest ? "join" : "import")}>+ Add book</button>}<IconButton label="Search" onClick={() => openModal("search")}><MagnifyingGlass /></IconButton><IconButton label="Notes" onClick={() => openModal(isGuest ? "join" : "notes")}><TextAa /></IconButton><IconButton label={theme === "night" ? "Use paper theme" : "Use night theme"} onClick={() => setTheme(theme === "night" ? "paper" : "night")}>{theme === "night" ? <Sun /> : <Moon />}</IconButton><details className="account-menu"><summary aria-label="Account menu"><User size={18} /></summary><div><button onClick={() => isGuest ? requestAccount() : openModal("account")}>Account</button><button onClick={() => isGuest ? requestAccount() : void logout()}>{isGuest ? "Sign in" : "Sign out"}</button>{account?.role === "admin" && <button onClick={() => openModal("publish")}>Admin Publish</button>}</div></details></div>
+            <div className="topbar-right">{!reading && <button className="primary-button topbar-add" onClick={() => openModal(isGuest ? "join" : "import")}><span>+<span className="add-word"> Add book</span></span></button>}<IconButton label="Search" onClick={() => openModal("search")}><MagnifyingGlass /></IconButton><IconButton label="Notes" onClick={() => openModal(isGuest ? "join" : "notes")}><TextAa /></IconButton><IconButton label="Themes" onClick={() => openModal("themes")}><Palette /></IconButton>{look !== "studio" && <IconButton label={theme === "night" ? "Use paper theme" : "Use night theme"} onClick={() => setTheme(theme === "night" ? "paper" : "night")}>{theme === "night" ? <Sun /> : <Moon />}</IconButton>}<details className="account-menu"><summary aria-label="Account menu"><User size={18} /></summary><div><button onClick={() => isGuest ? requestAccount() : openModal("account")}>Account</button><button onClick={() => isGuest ? requestAccount() : void logout()}>{isGuest ? "Sign in" : "Sign out"}</button>{account?.role === "admin" && <button onClick={() => openModal("publish")}>Admin Publish</button>}</div></details></div>
           </header>
           <AnimatePresence mode="wait" initial={false}>
             {reading && p.book ? (
@@ -1141,6 +1155,24 @@ export default function ReaderApp() {
                 transition={{ duration: 0.2 }}
                 className="reader-main"
               >
+                {look === "shelf" && wide && p.book.chapters.length > 1 && (
+                  <nav className="chapter-rail" aria-label="Chapter list">
+                    <strong>{p.book.title}</strong>
+                    {p.book.chapters.map((ch, i) => (
+                      <button
+                        key={i}
+                        aria-current={i === p.chapter ? "true" : undefined}
+                        onClick={() => {
+                          writeSaved("follow." + p.book!.id, true);
+                          p.load(i, 0, p.playing);
+                          setReaderKey((k) => k + 1);
+                        }}
+                      >
+                        {ch.title}
+                      </button>
+                    ))}
+                  </nav>
+                )}
                 <Reader
                   key={p.book.id + readerKey}
                   p={p}
@@ -1205,7 +1237,7 @@ export default function ReaderApp() {
               >
                 <div className="library-intro">
                   <div>
-                    <h1>Your <em>library.</em></h1>
+                    <h1>{headline[0]} <em>{headline[1]}</em></h1>
                   </div>
                   <div className="intro-ornament" aria-hidden="true">
                     <svg viewBox="0 0 160 160">

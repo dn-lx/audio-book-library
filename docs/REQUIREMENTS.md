@@ -2,6 +2,10 @@
 
 Accepted scope: Next.js website and Expo React Native app, based on Agent Project Starter. Updated 2026-10-28.
 
+## [x] REQ-028 - Switchable web themes
+- Open Shelf is the default web look; Reading Room and Night Studio can be chosen from a Themes button and are remembered per device.
+- Acceptance: all themes keep the same features, with desktop and phone browser checks, accessibility audit and theme persistence tests (`tests/e2e/themes.spec.ts`). The mobile app redesign is not included.
+
 ## [ ] REQ-026 - Hosted Qwen-Audio narration voice
 - Let the narration worker use Alibaba's `qwen-audio-3.1-tts-plus` when configured by environment variables, keeping the self-hosted Qwen path otherwise; never expose the key or workspace address in errors.
 - Verify with a real key on one short chapter (English quality, word timing, cost), tell users their book text is sent to Alibaba, and deploy Modal only with owner authorization. Mocked unit tests pass; the real API has not been called.

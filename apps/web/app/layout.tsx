@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/newsreader";
 import "@fontsource-variable/dm-sans";
 import "./globals.css";
+import "./themes.css";
+import { LookSync } from "../components/ThemePicker";
 export const metadata: Metadata = {
   title: "Pagechime · Read & Listen",
   description:
@@ -13,13 +15,16 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#f5f3ec",
+  themeColor: "#ffffff",
   viewportFit: "cover",
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body>{children}</body>
+    <html lang="en" data-look="shelf" suppressHydrationWarning>
+      <body>
+        <LookSync />
+        {children}
+      </body>
     </html>
   );
 }

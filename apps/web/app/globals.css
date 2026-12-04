@@ -13,6 +13,7 @@
   --player: 112px;
   --sans: "DM Sans Variable", sans-serif;
   --serif: "Newsreader Variable", Georgia, serif;
+  --reading: var(--serif);
   color-scheme: light;
 }
 :root[data-theme="night"] {
@@ -231,7 +232,9 @@ kbd {
 .sidebar-foot .icon-button {
   width: 32px;
   height: 32px;
-  margin-left: auto;
+}
+.sidebar-foot > span {
+  margin-right: auto;
 }
 .install-link {
   display: flex;
@@ -862,7 +865,7 @@ progress::-webkit-progress-value {
 }
 .prose {
   padding: 54px 61px;
-  font-family: var(--serif);
+  font-family: var(--reading);
   line-height: 1.85;
   color: var(--ink);
 }
@@ -2994,7 +2997,7 @@ button.player-book {
   margin-top: 25px;
 }
 .ebook-prose {
-  font-family: var(--serif);
+  font-family: var(--reading);
   color: var(--book-ink);
   padding: 30px 52px 10px;
   min-height: calc(100% - 140px);
@@ -3838,7 +3841,7 @@ button.player-book {
 .featured-book:hover { transform: translateY(-4px); box-shadow: 0 12px 30px #0001; }
 .narration-progress progress { display: block; width: 100%; height: 3px; margin-top: 6px; }
 .wizard-stepper { display: flex; justify-content: space-between; gap: 8px; padding: 0; list-style: none; font-size: 12px; }
-.wizard-stepper li { display: flex; align-items: center; gap: 6px; opacity: .6; }
+.wizard-stepper li { display: flex; align-items: center; gap: 6px; opacity: .75; }
 .wizard-stepper li[aria-current] { opacity: 1; font-weight: 700; }
 .wizard-stepper span { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid currentColor; border-radius: 50%; }
 .source-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

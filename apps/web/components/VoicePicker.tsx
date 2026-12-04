@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { formatUsd, quoteUsd, readerClient, ReaderApiError, sourceChars, type NarrationCatalog, type NarrationEngine, type NormalizedBookSource } from "@pagechime/core";
 import Modal from "./Modal";
 
@@ -44,16 +44,25 @@ export type VoiceChoice = ReturnType<typeof useVoiceChoice>;
 
 export default function VoicePicker({ choice }: { choice: VoiceChoice }) {
   const { catalog, engine, voice, price, affordable } = choice;
+  const group = useId();
   if (choice.failed) return <p role="alert">Voices could not load. <button type="button" className="source-link" onClick={() => void choice.reload()}>Retry</button></p>;
   if (!catalog) return <p role="status">Loading voices…</p>;
   if (!engine || !voice) return <p role="status">No voices are available right now.</p>;
   return <div className="voice-picker">
-    <label>Engine<select value={engine.id} onChange={e => choice.setPick({ engine: e.target.value, voice: voice.id })}>{catalog.engines.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
-    <label>Voice<select value={voice.id} onChange={e => choice.setPick({ engine: engine.id, voice: e.target.value })}>{engine.voices.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
-    <p role="status">Estimated price: {formatUsd(price)}</p>
-    <p>{catalog.free ? "Free for you (admin)" : `Your audio credit: ${formatUsd(catalog.creditUsd)}`}</p>
+    <fieldset className="voice-tiles">
+      <legend>Voice</legend>
+      <div>{engine.voices.map(x => <label key={x.id}><input type="radio" name={`${group}-voice`} value={x.id} checked={voice.id === x.id} onChange={() => choice.setPick({ engine: engine.id, voice: x.id })} /><span>{x.label}</span></label>)}</div>
+    </fieldset>
+    <fieldset className="voice-engines">
+      <legend>Engine</legend>
+      <div>{catalog.engines.map(x => <label key={x.id}><input type="radio" name={`${group}-engine`} value={x.id} checked={engine.id === x.id} onChange={() => choice.setPick({ engine: x.id, voice: voice.id })} /><span><strong>{x.label}</strong><small>{formatUsd(x.usdPer10kChars)} per 10,000 characters</small></span></label>)}</div>
+    </fieldset>
+    <div className="voice-price">
+      <p role="status">Estimated price: {formatUsd(price)}</p>
+      <p>{catalog.free ? "Free for you (admin)" : `Your audio credit: ${formatUsd(catalog.creditUsd)}`}</p>
+      <p>{destinationNote(engine)}</p>
+    </div>
     {!affordable && <p className="account-error" role="alert">You do not have enough audio credit for this book. Your book is saved; ask the administrator to add credit.</p>}
-    <p className="account-hint">{destinationNote(engine)}</p>
   </div>;
 }
 
