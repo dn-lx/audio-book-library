@@ -236,13 +236,17 @@ test("expiry signs out an open reader and logout survives unavailable local stor
   page,
 }) => {
   const alice = await user(page);
+  // Expire far enough ahead that sign-in cannot race it, then move the page clock.
+  const lifetime = 5 * 60_000;
+  await page.clock.install();
   await page.route("**/api/reader/login", async (route) => {
     const response = await route.fetch(),
       data = await response.json();
-    data.expiresAt = new Date(Date.now() + 1600).toISOString();
+    data.expiresAt = new Date(Date.now() + lifetime).toISOString();
     await route.fulfill({ response, json: data });
   });
   await signIn(page, alice);
+  await page.clock.fastForward(lifetime + 1000);
   await expect(
     page.getByRole("heading", { name: "Welcome back." }),
   ).toBeVisible({ timeout: 5000 });
