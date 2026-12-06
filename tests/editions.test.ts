@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  ORIGINAL_EDITION, activateEdition, addEdition, editionLabel, formatUsd, knowsEdition, removeEdition, switchProgress, withEditions,
+  ORIGINAL_EDITION, activateEdition, addEdition, editionLabel, formatUsd, humanizeVoiceLabel, knowsEdition, removeEdition, switchProgress, withEditions,
   type Book, type BookEdition, type EditionRecord,
 } from "../packages/core/src/index";
 
@@ -17,7 +17,7 @@ function book(starts: number[][], texts?: string[][]): Book {
 }
 const files = (content: string) => [{ name: "0.mp3", blob: new Blob([content]) }];
 const edition = (id: string, content = id, starts = [[0, 20]]): BookEdition => ({
-  id, engine: "qwen", voice: "stoic-calm", label: "Qwen3-TTS · Stoic Calm", createdAt: "2026-12-03T00:00:00Z", priceUsd: 0.1,
+  id, engine: "qwen", voice: "stoic-calm", label: editionLabel("qwen", "stoic-calm"), createdAt: "2026-12-03T00:00:00Z", priceUsd: 0.1,
   book: { ...book(starts), title: "From the bundle" }, audio: files(content),
 });
 const textOnly = (): EditionRecord => ({ book: book([[0, 0]]), audio: [] });
@@ -33,12 +33,22 @@ test("the first audio becomes active and later versions are added without switch
   assert.equal(second.activeEditionId, "a");
   assert.equal(second.audio, first.audio);
   assert.equal(second.book, first.book);
-  assert.deepEqual(second.editions!.map((e) => e.label), ["Qwen3-TTS · Stoic Calm", "Qwen3-TTS · Stoic Calm (2)"]);
+  assert.deepEqual(second.editions!.map((e) => e.label), ["Stoic Calm", "Stoic Calm (2)"]);
   assert.equal(addEdition(second, edition("b")), second);
   const switched = activateEdition(second, "b");
   assert.equal(switched.audio, switched.editions![1].audio);
   assert.equal(activateEdition(switched, "b"), switched);
   assert.equal(activateEdition(switched, "missing"), switched);
+});
+
+test("activating an edition keeps the book's selected cover tone", () => {
+  const empty = textOnly();
+  empty.book.coverTone = 0;
+  const first = addEdition(empty, edition("a"));
+  const other = edition("b");
+  other.book.coverTone = 5;
+  assert.equal(first.book.coverTone, 0);
+  assert.equal(activateEdition(addEdition(first, other), "b").book.coverTone, 0);
 });
 
 test("existing audio becomes an edition without losing data, and is not stored twice", () => {
@@ -96,5 +106,20 @@ test("prices and labels read clearly", () => {
   assert.equal(formatUsd(0.1234), "$0.1234");
   assert.equal(formatUsd(0.0003), "less than $0.01");
   assert.equal(formatUsd(0), "$0.00");
-  assert.equal(editionLabel("qwen", "british-editorial"), "Qwen3-TTS · British Editorial");
+  assert.equal(editionLabel("qwen", "british-editorial"), "British Editorial");
+  assert.equal(editionLabel("qwen", ""), "Audio edition");
+});
+
+test("legacy and current voice labels display the voice name", () => {
+  for (const [raw, label] of [
+    ["qwen-audio-3.1-tts-plus / longanhuan_v3.1 / british-editorial", "British Editorial"],
+    ["qwen / stoic-calm / ", "Stoic Calm"],
+    ["Qwen3-TTS Â· British Editorial", "British Editorial"],
+    ["Qwen-Audio 3.1 Plus · Stoic Calm", "Stoic Calm"],
+    ["Kokoro · Emma · British English · female", "Emma"],
+    ["Piper · Cori", "Cori"],
+    ["author sample", "Custom Voice"],
+    ["  ", ""],
+    [undefined, ""],
+  ] as const) assert.equal(humanizeVoiceLabel(raw), label);
 });

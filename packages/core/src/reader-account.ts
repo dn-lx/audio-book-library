@@ -7,16 +7,22 @@ export type NarrationJob = {
   createdAt: string; updatedAt: string;
 };
 export type NarrationCapacity = { limit: number; free: number };
+const narrationUnavailable = "Audio narration is temporarily unavailable. Your book is saved — please try again shortly.";
 /** Job errors written for readers. Anything else is raw worker output and stays in the database. */
 const readerNarrationErrors = [
   "No audio generator picked this book up. Please try again.",
   "The audio generator stopped responding. Please try again.",
   "This voice is not available. Choose another voice. Your book is saved.",
-  "Qwen-Audio 3.1 Plus is not available right now. Choose another voice engine. Your book is saved.",
+  "All resources are currently in use. Your book is saved — please try again later.",
+  narrationUnavailable,
+  "Audio for this book and voice is already being created.",
   "Audio generation failed. Please try again.",
 ];
-export const narrationFailureMessage = (error?: string | null) =>
-  error && readerNarrationErrors.includes(error) ? error : "Audio generation failed. Please try again.";
+export function narrationFailureMessage(error?: string | null): string {
+  if (error === "Qwen-Audio 3.1 Plus is not available right now. Choose another voice engine. Your book is saved.")
+    return narrationUnavailable;
+  return error && readerNarrationErrors.includes(error) ? error : "Audio generation failed. Please try again.";
+}
 export type NarrationEngine = {
   id: string; label: string; voices: { id: string; label: string }[];
   usdPer10kChars: number; textDestination: string;

@@ -31,7 +31,7 @@ test("forms explain bad input, menus close and the header fits at 320 pixels", a
   await page.getByRole("button", { name: "GitHub URL", exact: true }).click();
   for (const bad of ["", "not-a-url"]) {
     await page.locator("#github-url").fill(bad);
-    await page.getByRole("button", { name: /Create audiobook|Next/ }).click();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(page.locator("#github-error")).toBeVisible();
     await expect(page.locator("#github-error")).not.toContainText("URL':");
   }
@@ -73,7 +73,7 @@ test("the audio limit is shown before Create", async ({ page }) => {
   await page.getByRole("button", { name: /Add (a )?book/ }).first().click();
   await page.getByRole("button", { name: /Paste/ }).click();
   await page.getByLabel("Paste text").fill("# Long\n\n## One\n\n" + "word ".repeat(5200));
-  await page.getByRole("button", { name: /^(Create audiobook|Next)$/ }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.locator(".account-error")).toContainText("up to 5,000 words");
   await expect(page.getByRole("button", { name: "Create Audiobook" })).toHaveCount(0);
 });

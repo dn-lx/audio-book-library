@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Review the title, author, cover and voice before importing GitHub Markdown, text or a PDF. Read extracted PDF text or open the original, and add narration when selectable text is available. The shelf uses plain-language voice and progress labels, and returning to it pauses playback. The new About page explains the technology, storage and database.
+
+- Queue up to five narration jobs per reader, with 50 active jobs across the service and five slots reserved for administrators. Duplicate jobs for the same book and voice are declined. Qwen-Audio Plus appears first and automatically finishes on Modal Qwen if Alibaba synthesis is unavailable. Audio editions show voice names, keep their book's cover color, and scanned PDF-only books can open without extracted text. The new limits and fallback require migration `20261207000000_parallel_narration_jobs.sql`, the reader API, and the Modal worker.
+
 - Fix six problems found in a third audit. One visitor can no longer block sign-in for others. A reading place saved on two devices now resolves to the newer one, and a changed note or bookmark asks on the page which version to keep. Each account has a storage limit. The 5,000-word audio limit is shown before you create audio. The browser Back button returns to the bookshelf, a reload returns to the open book, and guests stay guests after a reload. Reading Room book cards have room around their text on phones. Needs migration `20261206000000_reader_state_limits.sql` and a redeploy of `book-reader-api`.
 
 - Fix the problems found in two audits of the development site. Failed narration jobs show a plain message instead of internal errors (the API part needs `book-reader-api` redeployed). Shelf progress, Continue and chapter labels agree for text-only books, and the reader percentage no longer drops when the window is resized. Add-book, note, publishing and sign-in forms say what is missing. The account menu and bookmark message close when you move on, Themes has a Done button, and the mobile header, reader bar, covers, library drawer and sign-in page no longer overflow or wrap badly at widths from 320 pixels.
@@ -12,7 +16,6 @@
 
 - Fix the floating audio player covering the page-turn buttons in the fullscreen reader, give the seek bar its own row on narrow screens, use icon buttons in the phone reader toolbar, and keep short reading pages at full width so text no longer repeats after a page turn.
 
-- Never switch narration engines: if the chosen engine is unavailable or fails, the job fails (and is refunded) so you can retry with another. Needs the matching worker and migration deployed.
 - Choose the narrator engine and voice with an estimated price, keep several audio versions of a book and switch between them without losing your place; administrators can add audio credit. Needs the matching backend deployed.
 - Add the optional Alibaba voice and tell users where their book text is sent.
 - Accept existing shorter passwords at sign-in, and create an audiobook from pasted text or a GitHub URL with one button.

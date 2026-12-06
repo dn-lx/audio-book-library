@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import {
   useCallback,
   useEffect,
@@ -26,6 +27,7 @@ import {
   Clock,
   DownloadSimple,
   Headphones,
+  Info,
   Leaf,
   List,
   MagnifyingGlass,
@@ -74,6 +76,7 @@ import {
   knowsEdition,
   switchProgress,
   editionLabel,
+  humanizeVoiceLabel,
 } from "@pagechime/core";
 import { materialize, type StoredBook } from "../lib/storage";
 import SyncChoice from "./SyncChoice";
@@ -82,7 +85,7 @@ import { unpackZip } from "../lib/zip";
 import { useAccount } from "../lib/account";
 import { type ReaderNote } from "@pagechime/core";
 import AccountPanel from "./AccountPanel";
-import AddBookWizard, { slotsText } from "./AddBookWizard";
+import AddBookWizard from "./AddBookWizard";
 import Modal from "./Modal";
 import { savedPlacePercent } from "../lib/saved-percent";
 import ThemePicker from "./ThemePicker";
@@ -97,6 +100,17 @@ import Reader, {
 } from "./BookReader";
 const api = readerClient("/api/reader");
 const activeJob = (job: NarrationJob) => ["queued", "synthesizing", "aligning", "packaging"].includes(job.status);
+function jobStatus(job: NarrationJob) {
+  const percent = Math.round(job.progressPct);
+  switch (job.status) {
+    case "queued": return "In queue — starting soon…";
+    case "synthesizing": return `Creating audio · ${percent}%`;
+    case "aligning": return `Syncing words · ${percent}%`;
+    case "packaging": return "Finishing up…";
+    case "ready": return "Attaching audio…";
+    case "failed": return narrationFailureMessage(job.error);
+  }
+}
 const progressUnavailable = "Audio progress unavailable.";
 const attachFailed = "Could not attach audio. Refresh the library to retry.";
 /** Server's message for a refused job (new backend sends a code); otherwise the generic text. */
@@ -155,7 +169,7 @@ function Cover({ book, small = false }: { book: Book; small?: boolean }) {
         />
       </div>
     );
-  const tone = [...book.id].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 4;
+  const tone = book.coverTone ?? ([...book.id].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 4);
   return (
     <div
       className={`book-cover ${small ? "small" : ""}`}
@@ -289,6 +303,7 @@ export default function ReaderApp() {
     timeout.current = setTimeout(() => setNotice(""), 4500);
   }, []);
   const p = usePlayback(notify, storage);
+  const showPlayer = reading && !!p.book && p.book.chapters.some(c => !!c.audio);
   const fullscreen = useReaderFullscreen();
   const shelfBooks = books;
   const currentBook = p.book;
@@ -470,6 +485,18 @@ export default function ReaderApp() {
           return { name, blob };
         });
         const book = validateBook({ ...raw, id: record.book.id, pdf: '', cover: undefined });
+        if (record.pdf) {
+          // Narration bundles use page 1. Restore the PDF locations of the original paragraphs.
+          book.pageCount = record.book.pageCount;
+          book.chapters = book.chapters.map((chapter, i) => {
+            const original = record.book.chapters[i];
+            const segments = chapter.segments.map((segment, j) => {
+              const prior = original?.segments[j];
+              return prior?.text === segment.text ? { ...segment, page: prior.page } : segment;
+            });
+            return { ...chapter, firstPage: segments[0]?.page ?? original?.firstPage ?? 1, segments };
+          });
+        }
         if (cancelled()) { attaching.current.delete(job.id); return; }
         const engine = job.engine, engineUsed = job.engineUsed, voice = job.voicePreset ?? "";
         const edition: BookEdition = { id: job.id, engine, ...(engineUsed ? { engineUsed } : {}), voice, label: editionLabel(engineUsed ?? engine, voice), createdAt: job.createdAt, priceUsd: job.chargedUsd, book, audio: orderedAudio };
@@ -532,7 +559,7 @@ export default function ReaderApp() {
       .catch(() => notify("The voice could not be changed. Please try again."));
   }
   function deleteVersion(book: Book, edition: BookEdition) {
-    if (!confirm(`Delete the “${edition.label}” version of “${book.title}” from this device?`)) return;
+    if (!confirm(`Delete the “${humanizeVoiceLabel(edition.label)}” version of “${book.title}” from this device?`)) return;
     void changeRecord(book.id, r => removeEdition(r, edition.id))
       .catch(() => notify("The version could not be deleted. Please try again."));
   }
@@ -619,6 +646,7 @@ export default function ReaderApp() {
   function showLibrary() {
     setNotice("");
     void fullscreen.exit();
+    p.pause();
     setReading(false);
     setDrawer(false);
   }
@@ -1013,7 +1041,7 @@ export default function ReaderApp() {
     </>
   );
   const voiceChoices = modal === "voices" && (
-    <p className="muted voice-intro">{currentBook?.voice || "This book uses its supplied audio."}</p>
+    <p className="muted voice-intro">{humanizeVoiceLabel(currentBook?.voice) || "This book uses its supplied audio."}</p>
   );
   const libraryMenu = (
     <button
@@ -1119,6 +1147,7 @@ export default function ReaderApp() {
               {editingNote && (
                 <button
                   type="button"
+                  className="ghost-button"
                   onClick={() => {
                     setEditingNote(null);
                     setNoteText("");
@@ -1150,6 +1179,8 @@ export default function ReaderApp() {
                   <p>{n.body}</p>
                   <div>
                     <button
+                      type="button"
+                      className="secondary-button"
                       onClick={() => {
                         const b = books.find((b) => b.id === n.bookId);
                         if (b) {
@@ -1180,6 +1211,8 @@ export default function ReaderApp() {
                       Open page
                     </button>
                     <button
+                      type="button"
+                      className="ghost-button"
                       onClick={() => {
                         setEditingNote(n);
                         setNoteText(n.body);
@@ -1188,6 +1221,8 @@ export default function ReaderApp() {
                       Edit note
                     </button>
                     <button
+                      type="button"
+                      className="danger-button"
                       onClick={() => {
                         const next = notes.filter((x) => x.id !== n.id);
                         writeSaved("notes", next);
@@ -1210,7 +1245,7 @@ export default function ReaderApp() {
         </Modal>
       )}
       <div
-        className={`app-shell ${p.book ? "has-player" : ""} ${reading ? "is-reading" : ""} ${fullscreen.active ? "focus-reading" : ""}`}
+        className={`app-shell ${showPlayer ? "has-player" : ""} ${reading ? "is-reading" : ""} ${fullscreen.active ? "focus-reading" : ""}`}
       >
         {drawer && (
           <Modal
@@ -1225,7 +1260,23 @@ export default function ReaderApp() {
         <div className="main-shell">
           <header className="topbar">
             <div className="topbar-left"><img src="/icons/pagechime.svg" alt="" width={28} height={28} className="brand-logo" />{reading ? <><button className="topbar-back" aria-label="Library" onClick={showLibrary}><ArrowLeft size={16} /><span>Library</span></button><button className="chapter-trigger" aria-haspopup="dialog" aria-expanded={drawer} onClick={() => setDrawer(true)}><span>{p.book?.chapters[p.chapter]?.title || 'Contents & Bookmarks'}</span> <CaretRight size={14} /></button></> : <button className="topbar-brand" onClick={showLibrary}>Pagechime<span>.</span></button>}</div>
-            <div className="topbar-right">{!reading && <button className="primary-button topbar-add" onClick={() => openModal(isGuest ? "join" : "import")}><span>+<span className="add-word"> Add book</span></span></button>}<IconButton label="Search" onClick={() => openModal("search")}><MagnifyingGlass /></IconButton><IconButton label="Notes" onClick={() => openModal(isGuest ? "join" : "notes")}><Notebook /></IconButton><IconButton label="Themes" onClick={() => openModal("themes")}><Palette /></IconButton>{look === "studio" ? <IconButton label="Night Studio is always dark" onClick={() => notify("Night Studio is always dark. Choose another theme for paper mode.")}><Moon weight="fill" /></IconButton> : <IconButton label={theme === "night" ? "Use paper theme" : "Use night theme"} onClick={() => setTheme(theme === "night" ? "paper" : "night")}>{theme === "night" ? <Sun /> : <Moon />}</IconButton>}<details className="account-menu" ref={accountMenu}><summary aria-label="Account menu"><User size={18} /></summary><div onClickCapture={() => closeAccountMenu(true)}><button onClick={() => isGuest ? requestAccount() : openModal("account")}>Account</button><button onClick={() => isGuest ? requestAccount() : void logout()}>{isGuest ? "Sign in" : "Sign out"}</button>{account?.role === "admin" && <button onClick={() => openModal("publish")}>Admin Publish</button>}</div></details></div>
+            <div className="topbar-right">
+              {!reading && <button className="primary-button topbar-add" onClick={() => openModal(isGuest ? "join" : "import")}><span>+<span className="add-word"> Add book</span></span></button>}
+              <IconButton label="Search" onClick={() => openModal("search")}><MagnifyingGlass /></IconButton>
+              <IconButton label="Notes" onClick={() => openModal(isGuest ? "join" : "notes")}><Notebook /></IconButton>
+              <Link href="/about/" className="icon-button topbar-about" aria-label="How PageChime works" title="How PageChime works"><Info /></Link>
+              <IconButton label="Themes" onClick={() => openModal("themes")}><Palette /></IconButton>
+              {look === "studio" ? <IconButton label="Night Studio is always dark" onClick={() => notify("Night Studio is always dark. Choose another theme for paper mode.")}><Moon weight="fill" /></IconButton> : <IconButton label={theme === "night" ? "Use paper theme" : "Use night theme"} onClick={() => setTheme(theme === "night" ? "paper" : "night")}>{theme === "night" ? <Sun /> : <Moon />}</IconButton>}
+              <details className="account-menu" ref={accountMenu}>
+                <summary aria-label="Account menu"><User size={18} /></summary>
+                <div onClickCapture={() => closeAccountMenu(true)}>
+                  <button onClick={() => isGuest ? requestAccount() : openModal("account")}>Account</button>
+                  <Link href="/about/" className="account-menu-link">How it works</Link>
+                  <button onClick={() => isGuest ? requestAccount() : void logout()}>{isGuest ? "Sign in" : "Sign out"}</button>
+                  {account?.role === "admin" && <button onClick={() => openModal("publish")}>Admin Publish</button>}
+                </div>
+              </details>
+            </div>
           </header>
           <SyncChoice className="sync-banner" />
           <AnimatePresence mode="wait" initial={false}>
@@ -1393,10 +1444,16 @@ export default function ReaderApp() {
                       const percent = progress
                         ? savedPlacePercent(b, progress, readSaved("follow." + b.id, !progress.reading))
                         : 0;
-                      const job = (jobsOwner.current === account?.id ? jobs : []).filter(j => j.bookId === b.id).sort((a, z) => z.createdAt.localeCompare(a.createdAt))[0];
+                      const bookJobs = (jobsOwner.current === account?.id ? jobs : []).filter(j => j.bookId === b.id).sort((a, z) => z.createdAt.localeCompare(a.createdAt));
+                      const inProgress = bookJobs.find(activeJob);
+                      const job = inProgress ?? bookJobs[0];
                       const stored = b.local ? versions[b.id] : undefined;
                       const editions = stored?.editions ?? [];
                       const edition = editions.find(e => e.id === stored?.activeEditionId);
+                      const hasAudio = b.chapters.some(c => !!c.audio);
+                      const voice = hasAudio ? humanizeVoiceLabel(b.voice) : "";
+                      const attachingAudio = job?.status === "ready" && b.local &&
+                        !(stored && knowsEdition(stored, job.id)) && !attachFailures.current.has(job.id);
                       return (
                         <motion.article
                           className={`featured-book ${i ? "secondary-book" : ""}`}
@@ -1420,14 +1477,14 @@ export default function ReaderApp() {
                           <div className="featured-info">
                             <h3>{b.title}</h3>
                             <p className="book-author">{b.author}</p>
-                            <div className="book-metadata"><span>{b.chapters.length} {b.chapters.length === 1 ? "chapter" : "chapters"}</span><span>{b.chapters.some(c => c.audio) ? listeningLength(b.duration) : "Text only"}</span>{b.chapters.some(c => c.audio) && <span>{b.voice}</span>}</div>
+                            <div className="book-metadata"><span>{b.chapters.length} {b.chapters.length === 1 ? "chapter" : "chapters"}</span><span>{hasAudio ? listeningLength(b.duration) : "Text only"}</span>{voice && <span>{voice}</span>}</div>
                             {editions.length > 1 && edition && <div className="edition-controls">
-                              <select aria-label={`Voice for ${b.title}`} value={edition.id} onChange={e => switchVersion(b.id, e.target.value)}>{editions.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
-                              <button type="button" className="source-link" onClick={() => deleteVersion(b, edition)}>Delete this version</button>
+                              <select aria-label={`Voice for ${b.title}`} value={edition.id} onChange={e => switchVersion(b.id, e.target.value)}>{editions.map(x => <option key={x.id} value={x.id}>{humanizeVoiceLabel(x.label)}</option>)}</select>
+                              <button type="button" className="ghost-button" onClick={() => deleteVersion(b, edition)}>Remove version</button>
                             </div>}
-                            {job && (activeJob(job) || (b.local && (job.status === "failed" || (b.chapters.every(c => !c.audio) && !attachFailures.current.has(job.id))))) && <div className="narration-progress" role="status">
-                              <span>{job.status === "failed" ? narrationFailureMessage(job.error) : job.status === "queued" ? "Queued - waiting for worker" : job.status === "ready" ? "Attaching audio..." : `${job.status[0].toUpperCase() + job.status.slice(1)}${job.currentChapter ? ` - ${job.currentChapter}` : ""} - ${Math.round(job.progressPct)}%`}</span>
-                              {job.status === "failed" && b.local && <button type="button" onClick={() => void openAudioDialog(b, { engine: job.engine, voice: job.voicePreset })}>{refusedBooks.includes(b.id) ? "Try again" : "Retry"}</button>}<progress max="100" value={job.progressPct} />
+                            {job && (inProgress || attachingAudio || (b.local && job.status === "failed")) && <div className="narration-progress" role="status">
+                              <span>{jobStatus(job)}</span>
+                              <progress aria-label="Audiobook progress" max="100" value={job.progressPct} />
                             </div>}
                             {progress && (
                               <div className="library-progress">
@@ -1439,28 +1496,19 @@ export default function ReaderApp() {
                               </div>
                             )}
                             <div className="book-actions">
-                              <button
-                                className="primary-button"
-                                onClick={() => open(b, false)}
-                              >
-                                {progress ? "Continue" : "Read"}
-                                <ArrowRight size={18} />
-                              </button>
-                              {b.local && b.chapters.some(c => c.segments.some(s => s.text.trim())) && (!job || !activeJob(job)) && <button className="generate-audio" onClick={() => void openAudioDialog(b)}>{refusedBooks.includes(b.id) ? "Try again" : b.chapters.some(c => c.audio) ? "Add another voice" : "Create audio"}</button>}
-                              {b.chapters.some(c => !!c.audio) && <button
-                                className="round-play"
-                                aria-label={`Listen to ${b.title}`}
-                                onClick={() => open(b, true)}
-                              >
-                                <Play weight="fill" />
-                              </button>}
-                              {b.local && (
-                                <IconButton
-                                  label={`Remove ${b.title}`}
-                                  onClick={() => removeBook(b)}
-                                >
-                                  <Trash />
-                                </IconButton>
+                              <div className="book-actions-main">
+                                <button type="button" className="primary-button" onClick={() => open(b, false)}>
+                                  {progress ? "Continue" : "Read"} <ArrowRight size={18} />
+                                </button>
+                                {hasAudio && <button type="button" className="round-play" aria-label={`Listen to ${b.title}`} onClick={() => open(b, true)}>
+                                  <Play weight="fill" />
+                                </button>}
+                                {b.local && <IconButton label={`Remove ${b.title}`} className="danger" onClick={() => removeBook(b)}><Trash /></IconButton>}
+                              </div>
+                              {b.local && !inProgress && !attachingAudio && b.chapters.some(c => c.segments.some(s => s.text.trim())) && (
+                                <button type="button" className="secondary-button generate-audio" onClick={() => void openAudioDialog(b, job?.status === "failed" ? { voice: job.voicePreset } : undefined)}>
+                                  {refusedBooks.includes(b.id) || job?.status === "failed" ? "Try again" : hasAudio ? "Add another voice" : "Create audio"}
+                                </button>
                               )}
                             </div>
                           </div>
@@ -1481,7 +1529,7 @@ export default function ReaderApp() {
                     </button>
                   </div>
                 )}
-                {jobError && <p role="status" className="job-message">{jobError}{capacity && jobError !== progressUnavailable && <span className="job-slots">{slotsText(capacity)}</span>}</p>}
+                {jobError && <p role="status" className="job-message">{jobError}</p>}
                 {sharedNext && (
                   <button
                     className="secondary-button"
@@ -1491,11 +1539,12 @@ export default function ReaderApp() {
                     {sharedBusy ? "Loading books…" : "More shared books"}
                   </button>
                 )}
+                <footer className="library-footer"><Link href="/about/">Technologies, Storage &amp; Database →</Link></footer>
               </motion.main>
             )}
           </AnimatePresence>
         </div>
-        {p.book && p.book.chapters.some(c => !!c.audio) && <Player p={p} reading={reading} onOpen={showReader} />}
+        {showPlayer && <Player p={p} reading={reading} onOpen={showReader} />}
         {reading && p.book && !p.book.chapters.some(c => !!c.audio) && jobs.some(j => j.bookId === p.book!.id && activeJob(j)) && <div className="audio-status" role="status">Generating audio…</div>}
         <AnimatePresence>
           {notice && (
@@ -1519,7 +1568,7 @@ export default function ReaderApp() {
               objects.current.push(b.pdf, ...(b.cover ? [b.cover] : []), ...b.chapters.map((c) => c.audio));
               setBooks((x) => [...x.filter(book => book.id !== b.id), b]);
               if (!stay) setModal("");
-              if (generating) { setJobRefresh(n => n + 1); setReading(false); }
+              if (generating) { setJobRefresh(n => n + 1); showLibrary(); }
               else open(b, b.chapters.some(c => !!c.audio));
               notify("Your book is on the shelf.");
             }}
@@ -1531,7 +1580,7 @@ export default function ReaderApp() {
             title={audioDialog.title}
             source={audioDialog.source}
             initial={audioDialog.initial}
-            note={capacity ? slotsText(capacity) : undefined}
+            note={capacity?.free === 0 ? "All resources are currently in use. You can keep reading and create audio later." : undefined}
             onCreate={(request) => createAudio(audioDialog.bookId, audioDialog.source, request)}
             onClose={() => setAudioDialog(null)}
           />

@@ -85,7 +85,7 @@ class ColabWorkerTests(unittest.TestCase):
         self.assertEqual(statuses[-1], "ready")
         self.assertEqual(patches[-1]["progressPct"], 100)
 
-    def _run(self, fake_patch, chunks=("One.", "Two.", "Three."), engine="qwen", voice_sample=None, targets=None, align_delay=0.0, engines=None, **options):
+    def _run(self, fake_patch, chunks=("One.", "Two.", "Three."), engine="qwen", voice_sample=None, targets=None, align_delay=0.0, engines=None, concat_inputs=None, **options):
         uploads: list[str] = []
         synth_calls: list[str] = []
 
@@ -116,6 +116,8 @@ class ColabWorkerTests(unittest.TestCase):
         }
 
         def write_fake_mp3(cmd, check=True):
+            if concat_inputs is not None:
+                concat_inputs.extend(Path(cmd[i + 1]).name for i, arg in enumerate(cmd) if arg == "-i")
             Path(cmd[-1]).write_bytes(b"ID3" + b"\x00" * 64)
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -227,7 +229,7 @@ class ColabWorkerTests(unittest.TestCase):
         self.assertEqual(synth, [])
         self.assertEqual(len(calls), 3)
         self.assertEqual(calls[0], ("longanhuan_v3.1", "One.", cw.cn.VOICE_PRESETS["stoic-calm"]["description"]))
-        self.assertEqual(bundle.call_args[0][3], "qwen-audio-3.1-tts-plus / longanhuan_v3.1 / stoic-calm")
+        self.assertEqual(bundle.call_args[0][3], "Stoic Calm")
         self.assertEqual(patches[-1]["status"], "ready")
         self.assertEqual(patches[-1]["engineUsed"], "qwen-audio-plus")
         self.assertIsInstance(patches[-1]["computeSeconds"], float)
@@ -245,6 +247,10 @@ class ColabWorkerTests(unittest.TestCase):
                 self.assertIsNone(error)
                 self.assertEqual(len(synth), 3)
                 ali.assert_not_called()
+
+    def test_preset_labels_hide_engine_and_sample_details(self):
+        self.assertEqual(cw._humanize_preset("british-editorial", False), "British Editorial")
+        self.assertEqual(cw._humanize_preset("stoic-calm", True), "Custom Voice")
 
     def test_chunk_cache_keys(self):
         def run_keys(env):
@@ -302,15 +308,74 @@ class ColabWorkerTests(unittest.TestCase):
 
     def test_job_closed_propagates_for_alibaba(self):
         patches: list[dict] = []
+        fallback = mock.Mock()
 
         def fake_patch(a, s, j, **f):
             patches.append(f)
             raise urllib.error.HTTPError("u", 409, "Conflict", {}, None)
 
         with self._env(**self._ALIBABA_ENV), mock.patch.object(cw.at, "synthesize") as ali:
-            uploads, synth, error = self._run(fake_patch, engine="qwen-audio-plus")
+            uploads, synth, error = self._run(fake_patch, engine="qwen-audio-plus", fallback_synthesize_missing=fallback)
         self.assertIsInstance(error, cw.JobClosedError)
         ali.assert_not_called()
+        fallback.assert_not_called()
+        self.assertEqual((uploads, synth), ([], []))
+        self.assertNotIn("failed", [p["status"] for p in patches])
+
+    def test_missing_or_invalid_alibaba_config_uses_gpu_fallback(self):
+        for env in ({}, {"DASHSCOPE_API_KEY": "sk-fake"}):
+            with self.subTest(config_present=bool(env)):
+                patches, calls = [], []
+                with self._env(**env), mock.patch.object(cw.at, "synthesize") as ali:
+                    uploads, synth, error = self._run(
+                        lambda a, s, j, **f: patches.append(f),
+                        engine="qwen-audio-plus",
+                        fallback_synthesize_missing=self._hook(calls),
+                    )
+                self.assertIsNone(error)
+                self.assertEqual((len(uploads), synth, calls), (1, [], [["One.", "Two.", "Three."]]))
+                ali.assert_not_called()
+                self.assertTrue(all(p["engineUsed"] == "qwen" for p in patches))
+                self.assertEqual((patches[-1]["status"], patches[-1]["computeSeconds"]), ("ready", 42.5))
+
+    def test_alibaba_synthesis_failure_rebuilds_every_chunk_for_gpu_fallback(self):
+        patches, alibaba_targets, concat_inputs, calls = [], [], [], []
+
+        def fake_ali(config, text, target, instruction):
+            alibaba_targets.append(target.name)
+            _write_wav(target, 0.2)
+            if text == "Two.":
+                raise cw.at.AlibabaTTSError("Hosted voice unavailable.")
+
+        with self._env(**self._ALIBABA_ENV), mock.patch.object(cw.at, "synthesize", side_effect=fake_ali):
+            uploads, synth, error = self._run(
+                lambda a, s, j, **f: patches.append(f),
+                engine="qwen-audio-plus",
+                concat_inputs=concat_inputs,
+                fallback_synthesize_missing=self._hook(calls),
+            )
+        self.assertIsNone(error)
+        self.assertEqual((len(uploads), synth, calls), (1, [], [["One.", "Two.", "Three."]]))
+        self.assertEqual(len(alibaba_targets), 2)
+        expected = [
+            hashlib.sha256(json.dumps([text, "qwen", "stoic-calm", "", "v1"]).encode()).hexdigest() + ".wav"
+            for text in calls[0]
+        ]
+        self.assertEqual(concat_inputs, expected)
+        self.assertNotIn("failed", [p["status"] for p in patches])
+        self.assertEqual((patches[-1]["status"], patches[-1]["engineUsed"]), ("ready", "qwen"))
+
+    def test_job_closed_from_alibaba_synthesis_never_falls_back(self):
+        closed = cw.JobClosedError("Closed.")
+        patches = []
+        fallback = mock.Mock()
+        with self._env(**self._ALIBABA_ENV), mock.patch.object(cw.at, "synthesize", side_effect=closed):
+            uploads, synth, error = self._run(
+                lambda a, s, j, **f: patches.append(f), engine="qwen-audio-plus", fallback_synthesize_missing=fallback,
+            )
+        self.assertIs(error, closed)
+        fallback.assert_not_called()
+        self.assertEqual((uploads, synth), ([], []))
         self.assertNotIn("failed", [p["status"] for p in patches])
 
     def test_engine_used_only_for_worker_engines(self):
@@ -345,14 +410,14 @@ class ColabWorkerTests(unittest.TestCase):
         self.assertEqual(patches[-1]["engineUsed"], "qwen")
         self.assertEqual(len(uploads), 1)
 
-    def test_hook_not_used_for_alibaba(self):
+    def test_fallback_hook_not_used_when_alibaba_succeeds(self):
         calls: list[list[str]] = []
 
         def fake_ali(config, text, target, instruction):
             _write_wav(Path(target), 0.2)
 
         with self._env(**self._ALIBABA_ENV), mock.patch.object(cw.at, "synthesize", side_effect=fake_ali) as ali:
-            uploads, synth, error = self._run(lambda a, s, j, **f: None, engine="qwen-audio-plus", synthesize_missing=self._hook(calls))
+            uploads, synth, error = self._run(lambda a, s, j, **f: None, engine="qwen-audio-plus", fallback_synthesize_missing=self._hook(calls))
         self.assertIsNone(error)
         self.assertEqual(calls, [])
         self.assertEqual(ali.call_count, 3)

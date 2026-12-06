@@ -213,9 +213,10 @@ type EngineRow = { id: string; label: string; voices: { id: string; label: strin
 const workerEngines = ["qwen", "qwen-audio-plus"];
 const statuses = ["queued", "synthesizing", "aligning", "packaging", "ready", "failed"];
 const refusals: Record<string, [number, string]> = {
-  busy: [429, "Our audio generators are busy right now. Your book is saved. Please try again in a few minutes."],
-  active_limit: [429, "You already have a book generating. Wait for it to finish, then try again."],
-  daily_limit: [429, "You have reached today's limit of 3 audiobooks. Your book is saved. Please try again tomorrow."],
+  busy: [429, "All resources are currently in use. Your book is saved — please try again later."],
+  active_limit: [429, "All resources are currently in use. Your book is saved — please try again later."],
+  duplicate_job: [409, "Audio for this book and voice is already being created."],
+  daily_limit: [429, "You have reached today's audio creation limit. Your book is saved — please try again tomorrow."],
   unverified: [403, "Audio generation needs a verified email sign-in. Your book is saved."],
   too_long: [400, "This book is longer than the 5,000 word limit for audio. Your book is saved and you can read it."],
   bad_engine: [400, "This voice is not available. Choose another voice. Your book is saved."],
@@ -474,7 +475,7 @@ export function createReaderApi(db: Database, pepper: string, config: ReaderAuth
         const result = await db.rpc<string>("book_narration_admit_job", { p_job: { ...row, accepted_usd: b.acceptedUsd ?? null } });
         if (result === "inactive") return fail(401, "Please sign in again.");
         if (result === "busy") return refuse(result, { capacity: await capacity(a.id) });
-        if (["unverified", "active_limit", "daily_limit", "bad_engine", "price_changed", "insufficient_credit"].includes(result)) return refuse(result);
+        if (["unverified", "active_limit", "duplicate_job", "daily_limit", "bad_engine", "price_changed", "insufficient_credit"].includes(result)) return refuse(result);
         if (result !== "created") return fail(503, "The reader service is temporarily unavailable.");
         dispatch(row.id);
         const [created] = await db.read<JobRow>("book_narration_jobs", { id: row.id }, jobFields);
@@ -482,6 +483,8 @@ export function createReaderApi(db: Database, pepper: string, config: ReaderAuth
       }
       if (path === "/narration/engines" && req.method === "GET") {
         const rows = await db.read<EngineRow>("narration_engines", { enabled: "true" }, "id,label,voices,usd_per_10k_chars,text_destination");
+        const preferred = (id: string) => Number(id === "qwen-audio-plus");
+        rows.sort((a, b) => preferred(b.id) - preferred(a.id) || a.id.localeCompare(b.id));
         return json({
           engines: rows.map(e => ({ id: e.id, label: e.label, voices: (Array.isArray(e.voices) ? e.voices : []).map(v => ({ id: v.id, label: v.label })), usdPer10kChars: Number(e.usd_per_10k_chars), textDestination: e.text_destination })),
           creditUsd: Number(await db.rpc("book_credit_balance", { p_account: a.id })),

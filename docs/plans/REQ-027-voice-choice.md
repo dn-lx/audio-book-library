@@ -76,11 +76,13 @@ Estimate = characters x catalog rate, shown before confirmation and stored on th
 
 ### Fallback
 
-None (owner decision 2026-12-03): the reader chooses the engine, and the audio is made with that engine or the job fails, is refunded and can be retried with another.
+The 2026-12-06 parallel narration update supersedes the earlier fallback decision. The catalog discloses Alibaba Cloud (Singapore) and Modal for Qwen-Audio Plus. The Modal coordinator tries Alibaba and rebuilds the whole chunk plan with Qwen cache keys if configuration or synthesis fails. It records the actual engine and preserves the accepted charge. If the job closes, the coordinator stops. An unsuccessful fallback follows the existing failure and refund path.
+
+The shared core supports scanned PDF-only books and voice-only edition labels. The reader API maps the admission result from `20261207000000_parallel_narration_jobs.sql`. The migration preserves the admission lock, ledger and refund behavior. Verify both quota thresholds, duplicate admission, reserved capacity, service-role grants, cancellation and cache isolation before deployment. With owner approval, deploy the compatible API first so it recognizes the new duplicate result. Apply the migration before deploying the worker so the catalog discloses both text destinations before fallback starts. To reverse the database change, restore the previous function definitions and catalog settings in a follow-up migration while preserving accepted jobs and ledger entries.
 
 ### Safety
 
-Keys stay in Modal secrets. Each engine states where book text goes before confirmation. Voice cloning from uploaded samples is out of scope until consent and abuse rules exist.
+Keys stay in Modal secrets. The web About page states where book text goes when a reader requests narration. Voice cloning from uploaded samples is out of scope until consent and abuse rules exist.
 
 ## Phases
 
@@ -88,6 +90,13 @@ Keys stay in Modal secrets. Each engine states where book text goes before confi
 2. Kokoro and Chatterbox, voice samples to listen to before choosing.
 3. Further hosted APIs, only those that win a listening test at an acceptable price.
 4. Full redesign. Phase 1 interface stays minimal so it is not built twice.
+
+### Web book setup and About page (REQ-023, REQ-029)
+
+1. Normalize the wizard’s three sources before showing the review step. Store PDF and cover blobs in the existing account IndexedDB and preserve original page numbers when attaching an audio edition.
+2. Select the preferred enabled narrator from the catalog, keep the credit quote in the job request, and use voice labels and simplified status text on the shelf.
+3. Use the existing theme tokens and picker for the static About route. Keep account, storage and worker APIs unchanged.
+4. Verify source review, saved covers, PDF-only reading, playback on leaving the reader, and About accessibility on desktop and mobile Chromium. Run the workspace check, static build, compressed-size budget and browser suite.
 
 ## Open decisions
 

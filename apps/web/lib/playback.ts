@@ -117,9 +117,10 @@ export function usePlayback(
         t = clamp(position, 0, Math.max(0, ch.duration - 0.01));
       save();
       a.pause();
+      const segment = ch.audio ? segmentAt(ch.segments, t) : (reading?.anchor.segment ?? 0);
       if (newBook || b.timing !== "audio-only")
         pageRef.current =
-          ch.segments[segmentAt(ch.segments, t)]?.page || ch.firstPage || 1;
+          ch.segments[segment]?.page || ch.firstPage || 1;
       setPageState(pageRef.current);
       if (newBook) {
         current.current = b;

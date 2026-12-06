@@ -2,26 +2,31 @@
 
 Accepted scope: Next.js website and Expo React Native app, based on Agent Project Starter. Updated 2026-10-28.
 
+## [ ] REQ-029 - Simplify web book setup and explain how PageChime works
+- Review title, author, cover and voice before saving or creating audio. Keep voice choices and progress readable, and pause and hide playback when returning to the shelf.
+- Provide a themeable About page reachable from sign-in and the shelf, with narration destinations, device and cloud storage, and an accessible database table.
+- Verify the three wizard sources, cover persistence, provider-neutral narration UI, reader-only playback, and zero About page overflow or automated WCAG 2.1 AA violations at 390 and 1440 pixels.
+
 ## [x] REQ-028 - Switchable web themes
 - Open Shelf is the default web look; Reading Room and Night Studio can be chosen from a Themes button and are remembered per device.
 - Acceptance: all themes keep the same features, with desktop and phone browser checks, accessibility audit and theme persistence tests (`tests/e2e/themes.spec.ts`). The mobile app redesign is not included.
 
 ## [ ] REQ-026 - Hosted Qwen-Audio narration voice
-- Let the narration worker use Alibaba's `qwen-audio-3.1-tts-plus` when configured by environment variables, keeping the self-hosted Qwen path otherwise; never expose the key or workspace address in errors.
-- Verify with a real key on one short chapter (English quality, word timing, cost), tell users their book text is sent to Alibaba, and deploy Modal only with owner authorization. Mocked unit tests pass; the real API has not been called.
+- Offer Qwen-Audio Plus first. Use Alibaba's `qwen-audio-3.1-tts-plus` when configured and regenerate the whole narration on Modal Qwen after a configuration or synthesis failure. Stop when the job closes, preserve the quoted charge, and use voice names and provider-neutral errors for readers.
+- Disclose both text destinations on the About page and verify the hosted voice and fallback with a short chapter, including English quality, word timing and cost. Deploy Modal only with owner authorization.
 
 ## [ ] REQ-025 - Limit and protect audio generation
-- Allow at most 10 active narration jobs (one held for administrators), one active job per account, three audiobooks and six attempts per reader per day, and 5,000 words per book; only administrators or email-verified Supabase sign-ins may generate. Release stuck jobs, require the worker secret on the Modal trigger, offer only the Qwen engine, show busy and free-slot messages, and show book covers.
-- Verify the migration on a real database, deploy Modal, then the migration, then the Edge Function with owner authorization, and check the screens on desktop and mobile. Unit tests and independent code review pass; the migration has not been run on any database and nothing is deployed to the backend or Modal.
+- Allow up to 50 active narration jobs with at most 45 reader jobs. Each reader can run five jobs at once and start up to ten non-failed jobs or fifteen total attempts per 24 hours. Block simultaneous duplicates for the same account, book and voice. Keep the 5,000-word limit, generation eligibility, stalled-job sweep, worker authorization, capacity display and book covers.
+- Verify the migration on PostgreSQL, deploy with owner authorization, and check the screens on desktop and mobile.
 
 ## [ ] REQ-024 ? Supabase sign-in bridge
 - Support Supabase email/password and Google sign-in while retaining legacy reader sign-in and account-scoped storage.
 - Verify migration, token validation and revocation boundaries, account reuse, browser flows and desktop/mobile behavior; deploy only with owner authorization.
 - Local implementation and API tests are present; build, browser verification and independent security review remain pending. Existing legacy accounts are not automatically linked by email.
 
-## [ ] REQ-023 ? Import text and Colab books
-- Import text, GitHub Markdown, Colab ZIP bundles, or PDF/audio through a four-step wizard with live narration status; support text-only reading and synchronized bundle audio.
-- Verify storage, validation, browser import and reader behavior on desktop and mobile, build and budget. Local implementation and unit tests are present; rendered and build verification remain pending.
+## [ ] REQ-023 - Import text, Markdown and PDFs on the web
+- Import GitHub Markdown, pasted or uploaded text, or a PDF through the four-step wizard. PDFs retain their original pages and support clean text and narration when selectable text is available.
+- Verify storage, validation, browser import and reader behavior on desktop and mobile, build and budget.
 
 ## [ ] REQ-022 ? Normalize multi-source book text
 - Provide the versioned source contract and Markdown parsing in shared core, plus CLI ingestion for GitHub, PDF, photos, EPUB, web and text with optional OCR and voice preferences.

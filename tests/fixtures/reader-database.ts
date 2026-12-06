@@ -148,8 +148,8 @@ export class MemoryDatabase implements Database {
       );
       const { total, readers } = this.activeNarration();
       result = admin
-        ? { limit: 10, free: Math.max(0, 10 - total) }
-        : { limit: 9, free: Math.max(0, Math.min(10 - total, 9 - readers)) };
+        ? { limit: 50, free: Math.max(0, 50 - total) }
+        : { limit: 45, free: Math.max(0, Math.min(50 - total, 45 - readers)) };
     } else if (name === "book_credit_balance") {
       result = this.creditBalance(a.p_account);
     } else if (name === "book_credit_adjust") {
@@ -249,7 +249,7 @@ export class MemoryDatabase implements Database {
     );
     if (!account || account.active !== true) return "inactive";
     const admin = account.role === "admin";
-    if (!admin && (account.supabase_user_id == null || account.email == null))
+    if (!admin && (account.supabase_user_id == null || !account.email?.trim()))
       return "unverified";
     const engine = this.table("narration_engines").find(
       (x) => x.id === job.engine,
@@ -266,19 +266,21 @@ export class MemoryDatabase implements Database {
     const own = this.table("book_narration_jobs").filter(
       (x) => x.account_id === account.id,
     );
-    if (own.some((x) => activeStatuses.includes(x.status)))
-      return "active_limit";
+    const active = own.filter((x) => activeStatuses.includes(x.status));
+    if (active.some((x) => x.book_id === job.book_id && (x.voice_preset ?? "") === (job.voice_preset ?? "")))
+      return "duplicate_job";
+    if (!admin && active.length >= 5) return "active_limit";
     const today = own.filter(
       (x) => Date.parse(x.created_at) > Date.now() - 86400000,
     );
     if (
       !admin &&
-      (today.filter((x) => x.status !== "failed").length >= 3 ||
-        today.length >= 6)
+      (today.filter((x) => x.status !== "failed").length >= 10 ||
+        today.length >= 15)
     )
       return "daily_limit";
     const { total, readers } = this.activeNarration();
-    if (total >= 10 || (!admin && readers >= 9)) return "busy";
+    if (total >= 50 || (!admin && readers >= 45)) return "busy";
     // Exact decimal arithmetic in SQL; rates have at most 4 decimals.
     const quote =
       Math.ceil((job.char_count * Math.round(engine.usd_per_10k_chars * 1e4)) / 1e4) / 1e4;
@@ -342,7 +344,7 @@ export async function fixtureDatabase() {
     { id: "chatterbox", label: "Chatterbox", runner: "colab", model: "chatterbox", voices: [], usd_per_10k_chars: 0, enabled: false, text_destination: "Colab", licence: "MIT" },
     { id: "kokoro", label: "Kokoro", runner: "colab", model: "kokoro", voices: [], usd_per_10k_chars: 0, enabled: false, text_destination: "Colab", licence: "Apache-2.0" },
     { id: "qwen", label: "Qwen3-TTS", runner: "modal", model: "Qwen/Qwen3-TTS-12Hz-1.7B-Base", voices, usd_per_10k_chars: 0.35, enabled: true, text_destination: "Modal", licence: "Apache-2.0" },
-    { id: "qwen-audio-plus", label: "Qwen-Audio 3.1 Plus", runner: "alibaba", model: "qwen-audio-3.1-tts-plus", voices, usd_per_10k_chars: 0.3, enabled: false, text_destination: "Alibaba Cloud (Singapore)", licence: "Alibaba Cloud Model Studio terms" },
+    { id: "qwen-audio-plus", label: "Qwen-Audio 3.1 Plus", runner: "alibaba", model: "qwen-audio-3.1-tts-plus", voices, usd_per_10k_chars: 0.3, enabled: true, text_destination: "Alibaba Cloud (Singapore); Modal fallback", licence: "Alibaba Cloud Model Studio terms" },
   ];
   return db;
 }

@@ -18,7 +18,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import alibaba_tts as at  # noqa: E402
 import colab_narrator as cn  # noqa: E402
 
-ALIBABA_UNAVAILABLE = "Qwen-Audio 3.1 Plus is not available right now. Choose another voice engine. Your book is saved."
+ALIBABA_UNAVAILABLE = "Audio narration is temporarily unavailable. Your book is saved — please try again shortly."
+
+
+def _humanize_preset(preset: str, has_sample: bool) -> str:
+    return "Custom Voice" if has_sample else " ".join(word.capitalize() for word in preset.split("-"))
 
 
 def api_request(url: str, method: str, secret: str, payload: dict | None = None, timeout: int = 30) -> dict:
@@ -69,11 +73,12 @@ def process_claimed_job(
     allow_alibaba: bool = True,
     synthesize_missing=None,
     heartbeat_seconds: float | None = None,
+    fallback_synthesize_missing=None,
 ) -> Path:
-    """Narrate one claimed job with exactly the chosen engine. A `qwen-audio-plus` job is only
-    narrated by Alibaba; if that is not possible (no valid config, allow_alibaba=False or a voice
-    sample) or Alibaba fails, the job is marked failed.
+    """Narrate one claimed job. A `qwen-audio-plus` job tries Alibaba first and uses the
+    optional fallback_synthesize_missing hook if Alibaba is unavailable or synthesis fails.
     synthesize_missing(items, beat) -> seconds: optional hook for Qwen runs without a voice sample.
+    The fallback hook has the same contract.
     It receives every uncached chunk as (text, target_wav), must write a 16-bit PCM WAV to each
     target, should call beat(done, total) while waiting, and returns the compute seconds used.
     heartbeat_seconds: when set, a background thread repeats the latest progress update at that
@@ -116,6 +121,8 @@ def process_claimed_job(
                 raise JobClosedError("This job is no longer active.") from exc
             if not heartbeat:
                 raise
+        except JobClosedError:
+            raise
         except Exception:
             if not heartbeat:
                 raise
@@ -137,11 +144,17 @@ def process_claimed_job(
     def beat(done: int, parts: int) -> None:
         report("synthesizing", max(5, min(88, int(done / max(1, parts) * 88))), f"Narrating: {done} of {parts} parts ready", heartbeat=True)
 
-    def chunk_wav(chunk: str) -> Path:
-        key_parts = [chunk, engine, preset, sample_hash, "v1"]
-        if use_alibaba:
-            key_parts += ["alibaba", alibaba["model"], alibaba["voice"]]
-        return job_dir / f"{hashlib.sha256(json.dumps(key_parts, ensure_ascii=False).encode()).hexdigest()}.wav"
+    def chunk_plan(speech_engine: str, alibaba: dict | None = None) -> list:
+        def chunk_wav(chunk: str) -> Path:
+            key_parts = [chunk, speech_engine, preset, sample_hash, "v1"]
+            if alibaba is not None:
+                key_parts += ["alibaba", alibaba["model"], alibaba["voice"]]
+            return job_dir / f"{hashlib.sha256(json.dumps(key_parts, ensure_ascii=False).encode()).hexdigest()}.wav"
+
+        return [
+            (chapter, [(chunk, chunk_wav(chunk)) for chunk in cn.chunk_text_for_tts(chapter["text"])])
+            for chapter in chapters
+        ]
 
     def cached(wav: Path) -> bool:
         digest = wav.with_suffix(".sha256")
@@ -155,47 +168,70 @@ def process_claimed_job(
         tmp.replace(wav)
         wav.with_suffix(".sha256").write_text(hashlib.sha256(wav.read_bytes()).hexdigest())
 
+    def synthesize_chapter(index: int, chapter: dict, items: list, synthesize) -> None:
+        for part, (chunk, wav) in enumerate(items, 1):
+            done = (index - 1) + (part - 1) / max(1, len(items))
+            report(
+                "synthesizing",
+                max(5, min(88, int(done / max(1, total) * 88))),
+                f"Chapter {index} of {total}: {chapter['title']} (part {part} of {len(items)})",
+                heartbeat=True,
+            )
+            if not cached(wav):
+                synthesize(chunk, wav.with_suffix(".partial.wav"))
+                store(wav)
+
+    def synthesize_batch(plan: list, hook) -> float:
+        missing = {wav: chunk for _, items in plan for chunk, wav in items if not cached(wav)}
+        if not missing:
+            return 0.0
+        seconds = float(hook([(chunk, wav.with_suffix(".partial.wav")) for wav, chunk in missing.items()], beat))
+        for wav in missing:
+            store(wav)
+        return seconds
+
     if heartbeat_seconds:
         threading.Thread(target=keepalive, daemon=True).start()
     try:
-        use_alibaba = engine == "qwen-audio-plus"
-        if use_alibaba:
-            try:
-                alibaba = at.load_config() if allow_alibaba and voice_sample is None else None
-            except at.AlibabaConfigError as exc:
-                raise at.AlibabaConfigError(ALIBABA_UNAVAILABLE) from exc
-            if alibaba is None:
-                raise at.AlibabaConfigError(ALIBABA_UNAVAILABLE)
         if engine in ("qwen", "qwen-audio-plus"):
             used["engineUsed"] = engine
-        use_hook = synthesize_missing is not None and not use_alibaba and voice_sample is None
-        plan = [(chapter, [(chunk, chunk_wav(chunk)) for chunk in cn.chunk_text_for_tts(chapter["text"])]) for chapter in chapters]
-        compute_seconds = 0.0
-        if use_hook:
-            missing = list({wav: (chunk, wav) for _, items in plan for chunk, wav in items if not cached(wav)}.values())
-            if missing:
-                compute_seconds = float(synthesize_missing([(chunk, wav.with_suffix(".partial.wav")) for chunk, wav in missing], beat))
-                for _, wav in missing:
-                    store(wav)
+        compute_seconds = None
+        synthesize_locally = False
+        if engine == "qwen-audio-plus":
+            try:
+                try:
+                    alibaba = at.load_config() if allow_alibaba and voice_sample is None else None
+                except at.AlibabaConfigError as exc:
+                    raise at.AlibabaConfigError(ALIBABA_UNAVAILABLE) from exc
+                if alibaba is None:
+                    raise at.AlibabaConfigError(ALIBABA_UNAVAILABLE)
+                plan = chunk_plan(engine, alibaba)
+                description = cn.VOICE_PRESETS.get(preset, cn.VOICE_PRESETS["stoic-calm"])["description"]
+                # Complete hosted synthesis before concatenating any chapter so a fallback
+                # uses Qwen for the entire recording.
+                for index, (chapter, items) in enumerate(plan, 1):
+                    synthesize_chapter(index, chapter, items, lambda chunk, wav: at.synthesize(alibaba, chunk, wav, description))
+            except JobClosedError:
+                raise
+            except Exception:
+                if closed.is_set():
+                    raise JobClosedError("This job is no longer active.")
+                if fallback_synthesize_missing is None:
+                    raise
+                used["engineUsed"] = "qwen"
+                plan = chunk_plan("qwen")
+                compute_seconds = synthesize_batch(plan, fallback_synthesize_missing)
+        else:
+            plan = chunk_plan(engine)
+            if synthesize_missing is not None and voice_sample is None:
+                compute_seconds = synthesize_batch(plan, synthesize_missing)
+            else:
+                synthesize_locally = True
+
         for index, (chapter, items) in enumerate(plan, 1):
-            paths = []
-            for part, (chunk, wav) in enumerate(items, 1):
-                if not use_hook:
-                    done = (index - 1) + (part - 1) / max(1, len(items))
-                    report(
-                        "synthesizing",
-                        max(5, min(88, int(done / max(1, total) * 88))),
-                        f"Chapter {index} of {total}: {chapter['title']} (part {part} of {len(items)})",
-                        heartbeat=True,
-                    )
-                if not cached(wav):
-                    tmp = wav.with_suffix(".partial.wav")
-                    if use_alibaba:
-                        at.synthesize(alibaba, chunk, tmp, cn.VOICE_PRESETS.get(preset, cn.VOICE_PRESETS["stoic-calm"])["description"])
-                    else:
-                        cn.synthesize(engine, chunk, tmp, voice_sample, preset)
-                    store(wav)
-                paths.append(wav)
+            if synthesize_locally:
+                synthesize_chapter(index, chapter, items, lambda chunk, wav: cn.synthesize(engine, chunk, wav, voice_sample, preset))
+            paths = [wav for _, wav in items]
             if not paths:
                 raise ValueError(f"Empty chapter: {chapter['title']}")
             mp3 = job_dir / f"chapter-{index:02d}.mp3"
@@ -229,10 +265,7 @@ def process_claimed_job(
 
         report("packaging", 95, "Packaging bundle")
         zip_path = job_dir / f"{job_id}.zip"
-        if use_alibaba:
-            voice_label = f"{alibaba['model']} / {alibaba['voice']} / {preset}"
-        else:
-            voice_label = f"{engine} / {'author sample' if voice_sample else preset}"
+        voice_label = _humanize_preset(preset, voice_sample is not None)
         cn.build_pagechime_bundle(source, audios, zip_path, voice_label)
         upload_file(upload_url, zip_path)
         stop.set()
@@ -248,7 +281,7 @@ def process_claimed_job(
                     progressPct=100,
                     currentChapter="Ready",
                     resultZipPath=result_zip_path,
-                    computeSeconds=round(compute_seconds if use_hook else time.monotonic() - started, 1),
+                    computeSeconds=round(compute_seconds if compute_seconds is not None else time.monotonic() - started, 1),
                     **used,
                 )
         except urllib.error.HTTPError as exc:

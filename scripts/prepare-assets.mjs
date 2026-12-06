@@ -17,13 +17,13 @@ try {
     join(pub, "pdf.worker.min.mjs"),
   );
 } catch {}
-await import("./bundle-mobile-book.mjs");
-
-
 const { guestLibraryPaths } = await import("./guest-library.mjs");
 mkdirSync(join(root, ".generated"), { recursive: true });
 writeFileSync(
   join(root, ".generated/guest-media.json"),
   JSON.stringify(await guestLibraryPaths(pub)),
 );
-await import("./build-pdf-viewer.mjs");
+if (!process.argv.includes("--web-only")) {
+  await import("./bundle-mobile-book.mjs");
+  await import("./build-pdf-viewer.mjs");
+}

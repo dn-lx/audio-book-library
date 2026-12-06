@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState, useRef, type ReactNode } from "react";
 import {
   Leaf,
@@ -655,6 +656,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
           >
             Continue as guest <ArrowRight />
           </button>
+          <Link href="/about/" className="text-button">How PageChime works</Link>
         </div>
       </section>
     </main>

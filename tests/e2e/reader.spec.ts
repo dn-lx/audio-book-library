@@ -128,7 +128,7 @@ test("offline download survives reload and serves audio ranges", async ({
     page.getByRole("button", { name: "Pause narration", exact: true }),
   ).toBeVisible();
 });
-test("imports a PDF and audio into persistent local storage", async ({
+test("imports PDF text and keeps the original in persistent local storage", async ({
   page,
 }) => {
   await page.goto("/");
@@ -136,19 +136,19 @@ test("imports a PDF and audio into persistent local storage", async ({
     .locator(".section-heading")
     .getByRole("button", { name: "Add a book" })
     .click();
-  await page.getByRole("button", { name: "PDF + Audio" }).click();
+  await page.getByRole("button", { name: "PDF", exact: true }).click();
   await page
     .getByLabel("Book PDF", { exact: true })
     .setInputFiles(resolve("tests/fixtures/book.pdf"));
-  await page
-    .getByLabel("Audio files")
-    .setInputFiles(resolve("tests/fixtures/audio.wav"));
-  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Title, Cover & Voice" })).toBeVisible();
   await page.getByLabel("Title", { exact: true }).fill("My own book");
-  await page.getByRole("button", { name: "Save & read" }).click();
+  await page.getByRole("button", { name: "Read without audio" }).click();
   await expect(page.locator(".ebook-heading h1")).toHaveText("My own book");
+  await expect(page.getByRole("article", { name: "Book text" })).toContainText("A quiet beginning.");
   await page.reload();
   await expect(page.locator(".ebook-heading h1")).toHaveText("My own book");
+  await page.getByRole("button", { name: "Original PDF", exact: true }).click();
   await expect(page.locator("canvas")).toBeVisible();
 });
 test("imported manual pages remain available offline without a bundled book download", async ({
@@ -160,17 +160,15 @@ test("imported manual pages remain available offline without a bundled book down
     .locator(".section-heading")
     .getByRole("button", { name: "Add a book" })
     .click();
-  await page.getByRole("button", { name: "PDF + Audio" }).click();
+  await page.getByRole("button", { name: "PDF", exact: true }).click();
   await page
     .getByLabel("Book PDF", { exact: true })
     .setInputFiles(resolve("tests/fixtures/book.pdf"));
-  await page
-    .getByLabel("Audio files")
-    .setInputFiles(resolve("tests/fixtures/audio.wav"));
-  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByLabel("Title", { exact: true }).fill("Offline journal");
-  await page.getByRole("button", { name: "Save & read" }).click();
+  await page.getByRole("button", { name: "Read without audio" }).click();
 
+  await page.getByRole("button", { name: "Original PDF", exact: true }).click();
   await page.getByRole("button", { name: "Next PDF page" }).click();
   await expect(page.getByLabel("PDF page number")).toHaveValue("2");
   await page.getByRole("button", { name: "Bookmark this moment" }).click();

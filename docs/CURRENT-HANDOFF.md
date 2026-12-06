@@ -22,16 +22,8 @@ Expo SDK 58.1 upgrade on develop (2026-12-04): both audits pass at high severity
 
 Web themes (REQ-028) are on develop (2026-12-04): Open Shelf default, Reading Room and Night Studio selectable. Verified locally in Chromium at 1440x1000 and the iPhone 13 profile against the fixture server; not tried on a physical phone or Safari. The Expo app still has the earlier look. No external writes besides the develop push.
 
+Parallel narration (REQ-025/026) and the web UI/UX improvements (Cover Studio, PDF-only extraction, mandatory Step 2, hidden library player, humanized voice labels, `/about/` page) are implemented and verified on `develop` (typecheck, 53 Python tests, 758 KiB / 900 KiB web budget, 113 Playwright E2E tests). Version impact is a minor feature addition in `CHANGELOG.md`. Remaining live steps (requiring owner authorization): apply `20261207000000_parallel_narration_jobs.sql` to Supabase, redeploy `book-reader-api`, and redeploy `workers/modal_narrator.py` to Modal.
+
 <!-- AGENT_TASK_STATE_START -->
-{"task_id":"supabase-auth-bridge","repository":"dn-lx/pagechime","base":"develop","branch":"develop","pr":null,"status":"testing","last_verified_sha":null,"next_step":"Resolve build access; independently review security and verify migration and rendered sign-in flows.","updated_at":"2026-12-02T00:00:00.000Z"}
+{"task_id":"parallel-narration-jobs","repository":"dn-lx/pagechime","base":"develop","branch":"develop","pr":null,"status":"testing","last_verified_sha":null,"next_step":"Run the migration in isolated PostgreSQL; deploy the API, migration and Modal worker only with owner authorization.","updated_at":"2026-12-06T04:52:00.000Z"}
 <!-- AGENT_TASK_STATE_END -->
-
-Web UI simplification is uncommitted on develop; requested Node suite passed (32 tests). Typecheck remains pending; local dev asset preparation is blocked by esbuild ancestor-directory access denial, so rendered desktop/mobile verification remains pending. See UI-SIMPLIFICATION-OUTPUT.md. No deployment occurred.
-
-Narration job backend (Step 2) is uncommitted on develop. The migration is local only; worker deployment, storage signing against Supabase, and an independent security review remain pending. See NARRATION-JOBS-OUTPUT.md. No external writes occurred.
-
-Narration progress UI and local bundle attachment are uncommitted on develop. Typecheck passes; build is blocked by esbuild directory access denial. Budget checked an existing export only. Browser host unavailable; rendered flows and attachment/retry regressions remain unverified. See NARRATION-PROGRESS-OUTPUT.md. No deployment or external writes occurred.
-
-Web UI modernization is in progress on develop. The compact shell and four-step wizard are implemented but need rendered desktop/mobile verification and remaining polish; asset preparation fails with esbuild directory access denial. See UI-MODERNIZATION-OUTPUT.md. No deployment occurred.
-
-Reader control restoration is uncommitted on develop. Requested 33-test Node suite passed. Typecheck did not complete in this environment; the dev server is blocked by esbuild ancestor-directory access denial, so rendered desktop/mobile verification and the generate-audio interaction remain pending. No deployment or external writes occurred. See UI-CONTROLS-OUTPUT.md.

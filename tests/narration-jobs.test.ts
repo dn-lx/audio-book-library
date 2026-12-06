@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createReaderApi, digest, type ReaderAuthConfig } from '../server/reader-api';
 import { fixtureDatabase, ids, type MemoryDatabase } from './fixtures/reader-database';
 import { parseMarkdownToSource } from '../packages/core/src/source-package';
-import { quoteUsd, sourceChars } from '../packages/core/src/reader-account';
+import { narrationFailureMessage, quoteUsd, sourceChars } from '../packages/core/src/reader-account';
 
 const tokens = { alice: 'a'.repeat(64), bob: 'b'.repeat(64), admin: 'c'.repeat(64) };
 const source = (body = 'Hello.') => parseMarkdownToSource(`# Title\n\n## Chapter\n${body}`);
@@ -11,6 +11,7 @@ const input = { bookId: 'book', source: source(), engine: 'qwen', acceptedUsd: 1
 const quote = quoteUsd(sourceChars(input.source), 0.35);
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 const minutes = 60000;
+const busyMessage = 'All resources are currently in use. Your book is saved — please try again later.';
 
 async function setup(config: ReaderAuthConfig = {}) {
   const db = await fixtureDatabase();
@@ -66,7 +67,7 @@ test('narration jobs enforce ownership and worker authentication through the bun
 
 test('disabled engines and unknown voices are refused while older jobs stay listed', async () => {
   const { db, call } = await setup();
-  for (const body of [{ engine: 'chatterbox' }, { engine: 'kokoro' }, { engine: 'qwen-audio-plus' }, { engine: 'unknown' }, { voicePreset: 'unknown-voice' }, { engine: 'qwen-audio-plus', voicePreset: 'stoic-calm' }]) {
+  for (const body of [{ engine: 'chatterbox' }, { engine: 'kokoro' }, { engine: 'unknown' }, { voicePreset: 'unknown-voice' }, { engine: 'qwen-audio-plus', voicePreset: 'unknown-voice' }]) {
     const response = await call('/jobs', 'POST', tokens.alice, { ...input, ...body });
     assert.equal(response.status, 400);
     assert.deepEqual(await response.json(), { error: 'This voice is not available. Choose another voice. Your book is saved.', code: 'bad_engine' });
@@ -77,8 +78,8 @@ test('disabled engines and unknown voices are refused while older jobs stay list
   const old = addJob(db, ids.alice, 'ready', 48 * 60 * minutes, 48 * 60 * minutes, 'kokoro');
   const listed = await (await call('/jobs', 'GET', tokens.alice)).json();
   assert.deepEqual(listed.jobs.map((j: { id: string; engine: string }) => [j.id, j.engine]), [[old, 'kokoro']]);
-  assert.deepEqual(listed.capacity, { limit: 9, free: 9 });
-  assert.deepEqual((await (await call('/jobs', 'GET', tokens.admin)).json()).capacity, { limit: 10, free: 10 });
+  assert.deepEqual(listed.capacity, { limit: 45, free: 45 });
+  assert.deepEqual((await (await call('/jobs', 'GET', tokens.admin)).json()).capacity, { limit: 50, free: 50 });
 });
 
 test('generation requires a verified email sign-in for readers', async () => {
@@ -90,43 +91,80 @@ test('generation requires a verified email sign-in for readers', async () => {
   assert.equal((await call('/jobs', 'POST', tokens.admin, input)).status, 200);
 });
 
-test('each account may have one active job', async () => {
-  const { call } = await setup();
-  assert.equal((await call('/jobs', 'POST', tokens.alice, input)).status, 200);
-  const response = await call('/jobs', 'POST', tokens.alice, input);
-  assert.equal(response.status, 429);
-  assert.deepEqual(await response.json(), { error: 'You already have a book generating. Wait for it to finish, then try again.', code: 'active_limit' });
-  assert.equal((await call('/jobs', 'POST', tokens.admin, input)).status, 200);
-  assert.equal((await (await call('/jobs', 'POST', tokens.admin, input)).json()).code, 'active_limit');
-});
-
-test('readers are limited to three audiobooks or six attempts per day', async () => {
-  let { db, call } = await setup();
-  for (let i = 0; i < 3; i++) addJob(db, ids.alice, 'ready', (i + 1) * 60 * minutes);
-  addJob(db, ids.alice, 'ready', 25 * 60 * minutes);
-  let response = await call('/jobs', 'POST', tokens.alice, input);
-  assert.equal(response.status, 429);
-  assert.deepEqual(await response.json(), { error: "You have reached today's limit of 3 audiobooks. Your book is saved. Please try again tomorrow.", code: 'daily_limit' });
-  ({ db, call } = await setup());
-  for (let i = 0; i < 2; i++) addJob(db, ids.alice, 'ready', (i + 1) * 60 * minutes);
-  for (let i = 0; i < 3; i++) addJob(db, ids.alice, 'failed', (i + 3) * 60 * minutes);
-  assert.equal((await call('/jobs', 'POST', tokens.alice, input)).status, 200);
-  db.table('book_narration_jobs').at(-1)!.status = 'failed';
-  assert.equal((await (await call('/jobs', 'POST', tokens.alice, input)).json()).code, 'daily_limit');
-  for (let i = 0; i < 6; i++) addJob(db, ids.admin, 'ready', (i + 1) * 60 * minutes);
-  assert.equal((await call('/jobs', 'POST', tokens.admin, input)).status, 200);
-});
-
-test('the tenth slot is held for administrators', async () => {
+test('readers may queue five distinct book and voice pairs in parallel', async () => {
   const { call, db } = await setup();
-  await addReaders(db, 9, 'synthesizing', minutes);
-  const response = await call('/jobs', 'POST', tokens.alice, input);
+  const jobs = [
+    { ...input, voicePreset: 'stoic-calm' },
+    { ...input, voicePreset: 'british-editorial' },
+    ...[2, 3, 4].map(i => ({ ...input, bookId: `book-${i}`, voicePreset: 'stoic-calm' })),
+  ];
+  const responses = await Promise.all(jobs.map(job => call('/jobs', 'POST', tokens.alice, job)));
+  assert.deepEqual(responses.map(r => r.status), [200, 200, 200, 200, 200]);
+  const response = await call('/jobs', 'POST', tokens.alice, { ...input, bookId: 'book-5' });
   assert.equal(response.status, 429);
-  assert.deepEqual(await response.json(), { error: 'Our audio generators are busy right now. Your book is saved. Please try again in a few minutes.', code: 'busy', capacity: { limit: 9, free: 0 } });
-  assert.deepEqual((await (await call('/jobs', 'GET', tokens.admin)).json()).capacity, { limit: 10, free: 1 });
+  assert.deepEqual(await response.json(), { error: busyMessage, code: 'active_limit' });
+  assert.equal(db.table('book_narration_jobs').length, 5);
+});
+
+test('overlapping requests for the same account, book and voice admit exactly one job', async () => {
+  const { call, db } = await setup();
+  const job = { ...input, voicePreset: 'stoic-calm' };
+  const responses = await Promise.all([
+    call('/jobs', 'POST', tokens.alice, job),
+    call('/jobs', 'POST', tokens.alice, { ...job, engine: 'qwen-audio-plus' }),
+  ]);
+  assert.deepEqual(responses.map(r => r.status).sort(), [200, 409]);
+  assert.deepEqual(await responses.find(r => r.status === 409)!.json(), {
+    error: 'Audio for this book and voice is already being created.',
+    code: 'duplicate_job',
+  });
+  assert.equal(db.table('book_credit_ledger').filter(row => row.reason === 'debit').length, 1);
+  assert.equal((await call('/jobs', 'POST', tokens.admin, job)).status, 200);
+  assert.equal((await call('/jobs', 'POST', tokens.admin, job)).status, 409);
+});
+
+test('readers are limited to ten non-failed jobs or fifteen attempts per day', async () => {
+  let { db, call } = await setup();
+  for (let i = 0; i < 9; i++) addJob(db, ids.alice, 'ready', (i + 1) * 60 * minutes);
+  addJob(db, ids.alice, 'ready', 25 * 60 * minutes);
+  assert.equal((await call('/jobs', 'POST', tokens.alice, input)).status, 200);
+  let response = await call('/jobs', 'POST', tokens.alice, { ...input, bookId: 'another' });
+  assert.equal(response.status, 429);
+  assert.deepEqual(await response.json(), { error: "You have reached today's audio creation limit. Your book is saved — please try again tomorrow.", code: 'daily_limit' });
+  ({ db, call } = await setup());
+  for (let i = 0; i < 8; i++) addJob(db, ids.alice, 'ready', (i + 1) * 60 * minutes);
+  for (let i = 0; i < 6; i++) addJob(db, ids.alice, 'failed', (i + 9) * 60 * minutes);
+  assert.equal((await call('/jobs', 'POST', tokens.alice, input)).status, 200);
+  response = await call('/jobs', 'POST', tokens.alice, { ...input, bookId: 'another' });
+  assert.equal(response.status, 429);
+  assert.equal((await response.json()).code, 'daily_limit');
+  for (let i = 0; i < 15; i++) addJob(db, ids.admin, 'ready', (i + 1) * 60 * minutes);
   assert.equal((await call('/jobs', 'POST', tokens.admin, input)).status, 200);
-  assert.deepEqual((await (await call('/jobs', 'GET', tokens.admin)).json()).capacity, { limit: 10, free: 0 });
-  assert.deepEqual((await (await call('/jobs', 'GET', tokens.alice)).json()).capacity, { limit: 9, free: 0 });
+});
+
+test('reader admission reserves five of the fifty global slots for administrators', async () => {
+  const { call, db } = await setup();
+  await addReaders(db, 44, 'synthesizing', minutes);
+  assert.equal((await call('/jobs', 'POST', tokens.alice, input)).status, 200);
+  const response = await call('/jobs', 'POST', tokens.alice, { ...input, bookId: 'another' });
+  assert.equal(response.status, 429);
+  assert.deepEqual(await response.json(), { error: busyMessage, code: 'busy', capacity: { limit: 45, free: 0 } });
+  assert.deepEqual((await (await call('/jobs', 'GET', tokens.admin)).json()).capacity, { limit: 50, free: 5 });
+  for (let i = 0; i < 5; i++)
+    assert.equal((await call('/jobs', 'POST', tokens.admin, { ...input, bookId: `admin-${i}` })).status, 200);
+  const full = await call('/jobs', 'POST', tokens.admin, input);
+  assert.equal(full.status, 429);
+  assert.deepEqual(await full.json(), { error: busyMessage, code: 'busy', capacity: { limit: 50, free: 0 } });
+});
+
+test('an administrator can use all fifty slots and reader capacity reflects global usage', async () => {
+  const { call } = await setup();
+  for (let i = 0; i < 49; i++)
+    assert.equal((await call('/jobs', 'POST', tokens.admin, { ...input, bookId: `admin-${i}` })).status, 200);
+  assert.deepEqual((await (await call('/jobs', 'GET', tokens.alice)).json()).capacity, { limit: 45, free: 1 });
+  assert.equal((await call('/jobs', 'POST', tokens.admin, input)).status, 200);
+  assert.equal((await (await call('/jobs', 'POST', tokens.admin, { ...input, bookId: 'another' })).json()).code, 'busy');
+  assert.equal((await (await call('/jobs', 'POST', tokens.alice, input)).json()).code, 'busy');
 });
 
 test('books over 5,000 spoken words are refused before admission', async () => {
@@ -148,7 +186,7 @@ test('stalled and unclaimed jobs are swept so their slots are freed', async () =
   const listed = await (await call('/jobs', 'GET', tokens.alice)).json();
   assert.equal(listed.jobs.find((j: { id: string }) => j.id === own).status, 'failed');
   assert.equal(listed.jobs.find((j: { id: string }) => j.id === own).error, 'No audio generator picked this book up. Please try again.');
-  assert.deepEqual(listed.capacity, { limit: 9, free: 9 });
+  assert.deepEqual(listed.capacity, { limit: 45, free: 45 });
   assert.ok(db.table('book_narration_jobs').filter(j => j.account_id !== ids.alice).every(j => j.status === 'failed' && j.error === 'The audio generator stopped responding. Please try again.'));
   assert.equal((await call('/jobs', 'POST', tokens.alice, input)).status, 200);
 });
@@ -210,8 +248,10 @@ test('the engine list shows enabled engines, credit and whether generation is fr
   const { db, call } = await setup();
   assert.equal((await call('/narration/engines')).status, 401);
   const reader = await (await call('/narration/engines', 'GET', tokens.alice)).json();
-  assert.deepEqual(reader.engines.map((e: { id: string }) => e.id), ['qwen']);
-  assert.deepEqual(reader.engines[0], {
+  assert.deepEqual(reader.engines.map((e: { id: string }) => e.id), ['qwen-audio-plus', 'qwen']);
+  assert.equal(reader.engines[0].usdPer10kChars, 0.3);
+  assert.equal(reader.engines[0].textDestination, 'Alibaba Cloud (Singapore); Modal fallback');
+  assert.deepEqual(reader.engines[1], {
     id: 'qwen', label: 'Qwen3-TTS', usdPer10kChars: 0.35, textDestination: 'Modal',
     voices: [['stoic-calm', 'Stoic Calm'], ['warm-storyteller', 'Warm Storyteller'], ['modern-conversational', 'Modern Conversational'], ['academic-crisp', 'Academic Crisp'], ['british-editorial', 'British Editorial']].map(([id, label]) => ({ id, label })),
   });
@@ -219,10 +259,17 @@ test('the engine list shows enabled engines, credit and whether generation is fr
   assert.equal(reader.free, false);
   const admin = await (await call('/narration/engines', 'GET', tokens.admin)).json();
   assert.deepEqual([admin.creditUsd, admin.free], [0, true]);
-  db.table('narration_engines').find(e => e.id === 'qwen-audio-plus')!.enabled = true;
-  const both = await (await call('/narration/engines', 'GET', tokens.alice)).json();
-  assert.deepEqual(both.engines.map((e: { id: string; usdPer10kChars: number }) => [e.id, e.usdPer10kChars]), [['qwen', 0.35], ['qwen-audio-plus', 0.3]]);
-  assert.equal(both.engines[1].textDestination, 'Alibaba Cloud (Singapore)');
+  db.table('narration_engines').find(e => e.id === 'qwen-audio-plus')!.enabled = false;
+  const enabled = await (await call('/narration/engines', 'GET', tokens.alice)).json();
+  assert.deepEqual(enabled.engines.map((e: { id: string }) => e.id), ['qwen']);
+});
+
+test('reader failure messages hide provider errors and preserve known messages', () => {
+  const unavailable = 'Audio narration is temporarily unavailable. Your book is saved — please try again shortly.';
+  assert.equal(narrationFailureMessage('Qwen-Audio 3.1 Plus is not available right now. Choose another voice engine. Your book is saved.'), unavailable);
+  for (const message of [unavailable, busyMessage, 'Audio for this book and voice is already being created.'])
+    assert.equal(narrationFailureMessage(message), message);
+  assert.equal(narrationFailureMessage('Alibaba raised an error'), 'Audio generation failed. Please try again.');
 });
 
 test('quotes round up to the next 0.0001 USD', () => {
@@ -270,7 +317,6 @@ test('a failed job refunds its charge exactly once from the worker or the sweep'
   const { job } = await (await call('/jobs', 'POST', tokens.alice, input)).json();
   assert.equal(db.creditBalance(ids.alice), 10 - quote);
   await call('/worker/claim', 'POST', 'worker-secret', {});
-  // Falling back to the other engine never changes the accepted charge.
   assert.equal((await call(`/worker/jobs/${job.id}`, 'PATCH', 'worker-secret', { engineUsed: 'qwen', progressPct: 50 })).status, 200);
   assert.equal(db.creditBalance(ids.alice), 10 - quote);
   assert.equal((await call(`/worker/jobs/${job.id}`, 'PATCH', 'worker-secret', { status: 'failed', error: 'Out of memory' })).status, 200);
@@ -292,16 +338,17 @@ test('a failed job refunds its charge exactly once from the worker or the sweep'
   await assert.rejects(db.update('book_narration_jobs', { id: second.id }, { status: 'queued' }));
 });
 
-test('the worker may report the engine used and compute time', async () => {
+test('the worker may report the fallback engine and compute time without altering the accepted charge', async () => {
   const { db, call } = await setup();
-  const { job } = await (await call('/jobs', 'POST', tokens.alice, input)).json();
+  const { job } = await (await call('/jobs', 'POST', tokens.alice, { ...input, engine: 'qwen-audio-plus' })).json();
+  const alibabaQuote = quoteUsd(sourceChars(input.source), 0.3);
   for (const body of [{ engineUsed: 'kokoro' }, { engineUsed: 'unknown' }, { engineUsed: 1 }, { computeSeconds: -1 }, { computeSeconds: 1000001 }, { computeSeconds: '5' }, { computeSeconds: null }])
     assert.equal((await call(`/worker/jobs/${job.id}`, 'PATCH', 'worker-secret', body)).status, 400, JSON.stringify(body));
-  assert.equal((await call(`/worker/jobs/${job.id}`, 'PATCH', 'worker-secret', { engineUsed: 'qwen-audio-plus', computeSeconds: 12.5 })).status, 200);
+  assert.equal((await call(`/worker/jobs/${job.id}`, 'PATCH', 'worker-secret', { engineUsed: 'qwen', computeSeconds: 12.5 })).status, 200);
   assert.equal((await call(`/worker/jobs/${job.id}`, 'PATCH', 'worker-secret', { computeSeconds: 1000000 })).status, 200);
   const row = db.table('book_narration_jobs').find(j => j.id === job.id)!;
-  assert.deepEqual([row.engine_used, row.compute_seconds, row.charged_usd], ['qwen-audio-plus', 1000000, quote]);
-  assert.equal((await (await call('/jobs', 'GET', tokens.alice)).json()).jobs[0].engineUsed, 'qwen-audio-plus');
+  assert.deepEqual([row.engine, row.engine_used, row.compute_seconds, row.charged_usd], ['qwen-audio-plus', 'qwen', 1000000, alibabaQuote]);
+  assert.equal((await (await call('/jobs', 'GET', tokens.alice)).json()).jobs[0].engineUsed, 'qwen');
 });
 
 test('only administrators grant credit and balances never go negative', async () => {

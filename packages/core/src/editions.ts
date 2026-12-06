@@ -36,7 +36,12 @@ export function activateEdition<R extends EditionRecord>(record: R, id: string):
     activeEditionId: id,
     audio: edition.audio,
     // The identity belongs to the book, not to one of its recordings.
-    book: { ...edition.book, id: book.id, title: book.title, author: book.author, pageCount: Math.max(book.pageCount, edition.book.pageCount) },
+    book: {
+      ...edition.book,
+      id: book.id, title: book.title, author: book.author,
+      pageCount: Math.max(book.pageCount, edition.book.pageCount),
+      ...(book.coverTone !== undefined ? { coverTone: book.coverTone } : {}),
+    },
   };
 }
 
@@ -108,8 +113,26 @@ export function switchProgress(progress: Progress, from: Book, to: Book): Progre
 const engineNames: Record<string, string> = { qwen: "Qwen3-TTS", "qwen-audio-plus": "Qwen-Audio 3.1 Plus", chatterbox: "Chatterbox", kokoro: "Kokoro" };
 export const engineName = (id: string) => engineNames[id] ?? id;
 export const voiceName = (id: string) => id.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
-export const editionLabel = (engine: string, voice: string) =>
-  [engineName(engine), voiceName(voice)].filter(Boolean).join(" · ");
+export const VOICE_DESCRIPTIONS: Record<string, string> = {
+  "stoic-calm": "Measured, calm & reflective",
+  "warm-storyteller": "Warm, expressive storytelling",
+  "modern-conversational": "Natural & relaxed pace",
+  "academic-crisp": "Clear, structured & precise",
+  "british-editorial": "Composed British narration",
+};
+
+export function humanizeVoiceLabel(raw?: string): string {
+  if (!raw?.trim()) return "";
+  let part = raw.split("/").map((value) => value.trim()).filter(Boolean).at(-1) ?? "";
+  const [prefix, ...labels] = part.split(/Â?·/).map((value) => value.trim()).filter(Boolean);
+  if (/^(qwen|chatterbox|kokoro|alibaba|modal|piper|google)/i.test(prefix ?? "") && labels.length)
+    part = labels[0];
+  if (part.toLowerCase() === "author sample") return "Custom Voice";
+  return /^[a-z0-9-]+$/.test(part) ? voiceName(part) : part;
+}
+
+export const editionLabel = (_engine: string, voice: string) =>
+  voice ? voiceName(voice) : "Audio edition";
 /** At least two decimals, and never "$0.00" for an amount that is not zero. */
 export const formatUsd = (usd: number) =>
   usd > 0 && usd < 0.01

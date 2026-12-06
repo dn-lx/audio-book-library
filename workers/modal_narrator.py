@@ -6,7 +6,7 @@ NARRATION_WORKER_SECRET, claims one queued job and routes it by the engine the u
 - `qwen-audio-plus`: the CPU `run_alibaba_job`, which sends the book text to Alibaba Cloud's
   hosted `qwen-audio-3.1-tts-plus` model (DASHSCOPE_API_KEY and ALIBABA_TTS_BASE_URL live in the
   `pagechime-alibaba` secret; ALIBABA_TTS_VOICE is optional). A missing, partial or invalid
-  config, or a failed run, marks the job failed; no other engine is ever substituted.
+  config or a synthesis failure switches the job to the Modal Qwen GPU worker.
 - any other engine: the job is marked failed.
 
 `run_qwen_job` claims nothing itself: it concatenates, aligns, packages and uploads on CPU and
@@ -140,7 +140,7 @@ def _execute_claimed(claimed: dict, use_alibaba: bool) -> str:
 
     api_url = os.environ["PAGECHIME_API_URL"]
     secret = os.environ["NARRATION_WORKER_SECRET"]
-    extra = {} if use_alibaba else {"synthesize_missing": _qwen_synthesizer(claimed["job"].get("voicePreset") or "stoic-calm")}
+    synthesize = _qwen_synthesizer(claimed["job"].get("voicePreset") or "stoic-calm")
     try:
         out_zip = cw.process_claimed_job(
             api_url,
@@ -149,7 +149,8 @@ def _execute_claimed(claimed: dict, use_alibaba: bool) -> str:
             Path("/tmp/pagechime-worker"),
             allow_alibaba=use_alibaba,
             heartbeat_seconds=HEARTBEAT_SECONDS,
-            **extra,
+            synthesize_missing=None if use_alibaba else synthesize,
+            fallback_synthesize_missing=synthesize if use_alibaba else None,
         )
         return str(out_zip)
     finally:
@@ -200,8 +201,8 @@ def run_qwen_job(claimed: dict) -> str:
 
 @app.function(
     image=cpu_image,
-    timeout=1800,
-    max_containers=10,
+    timeout=3600,
+    max_containers=50,
     secrets=[modal.Secret.from_name("pagechime-narrator"), modal.Secret.from_name("pagechime-alibaba")],
 )
 def run_alibaba_job(claimed: dict) -> str:

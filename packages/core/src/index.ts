@@ -30,6 +30,7 @@ export type Book = {
   pageCount: number;
   pdf: string;
   cover?: string;
+  coverTone?: number;
   chapters: Chapter[];
   duration: number;
   timing?: string;
@@ -170,6 +171,7 @@ export function validateTimedBook(
   data: unknown,
   audioNames: string[],
   pageCount: number,
+  allowEmptyPdfOnly = false,
 ): Chapter[] {
   const d = data as { chapters?: Array<Record<string, unknown>> };
   if (!d || !Array.isArray(d.chapters) || !d.chapters.length)
@@ -183,16 +185,16 @@ export function validateTimedBook(
     const file = String(chapter.file || chapter.audio || "")
       .split("/")
       .pop()!;
-    const textOnly = !file && Array.isArray(chapter.segments) && chapter.segments.length > 0;
-    if (!textOnly && !audioNames.includes(file))
+    const textOnly = !file;
+    if (chapter.segments !== undefined && !Array.isArray(chapter.segments))
+      throw Error("Chapter passages must be a list.");
+    if (textOnly ? !allowEmptyPdfOnly && !chapter.segments?.length : !audioNames.includes(file))
       throw new Error(
         `Choose the audio file “${file || `chapter ${i + 1}`}” too.`,
       );
     const duration = Number(chapter.duration);
     if (!Number.isFinite(duration) || (textOnly ? duration < 0 : duration <= 0))
       throw new Error("Each timed chapter needs a positive duration.");
-    if (chapter.segments !== undefined && !Array.isArray(chapter.segments))
-      throw Error("Chapter passages must be a list.");
     let previous = -1;
     const source = (chapter.segments || []) as Segment[];
     const segments = source.map((s, segmentIndex) => {
@@ -305,6 +307,8 @@ export function validateBook(value: unknown): Book {
     typeof b.author !== "string" ||
     (b.pdf !== undefined && typeof b.pdf !== "string") ||
     typeof b.title !== "string" ||
+    (b.coverTone !== undefined &&
+      (!Number.isInteger(b.coverTone) || b.coverTone < 0 || b.coverTone > 5)) ||
     !Array.isArray(b.chapters) ||
     !b.chapters.length ||
     !Number.isInteger(b.pageCount) ||
@@ -313,7 +317,6 @@ export function validateBook(value: unknown): Book {
       (c) =>
         !c ||
         typeof c.audio !== "string" ||
-        (!c.audio && (!Array.isArray(c.segments) || !c.segments.length)) ||
         (c.file !== undefined && typeof c.file !== "string") ||
         (c.firstPage !== undefined &&
           (!Number.isInteger(c.firstPage) ||
@@ -373,6 +376,7 @@ export function validateBook(value: unknown): Book {
     b,
     b.chapters.map((c) => (c.file || c.audio).split("/").pop()!),
     b.pageCount,
+    Boolean(b.pdf),
   ).map((c, i) => ({
     ...c,
     audio: b.chapters[i].audio,

@@ -85,7 +85,7 @@ class ModalNarratorTests(unittest.TestCase):
         spec.loader.exec_module(self.mn)
         self.claimed = {"job": {"id": "job-1"}}
 
-    def test_alibaba_failure_propagates_without_other_engine(self):
+    def test_coordinator_propagates_worker_errors_without_dispatching_a_second_job(self):
         for error in (AlibabaTTSError("down"), JobClosedError("closed")):
             self.cw.process_claimed_job.side_effect = error
             with self.assertRaises(type(error)):
@@ -130,6 +130,7 @@ class ModalNarratorTests(unittest.TestCase):
         kwargs = self.cw.process_claimed_job.call_args.kwargs
         self.assertFalse(kwargs["allow_alibaba"])
         self.assertTrue(callable(kwargs["synthesize_missing"]))
+        self.assertIsNone(kwargs["fallback_synthesize_missing"])
         self.assertEqual(kwargs["heartbeat_seconds"], self.mn.HEARTBEAT_SECONDS)
 
     def test_only_alibaba_run_gets_alibaba_secret(self):
@@ -137,9 +138,17 @@ class ModalNarratorTests(unittest.TestCase):
         for fn in (self.mn.run_qwen_job, self.mn.trigger, self.mn.qwen_speech):
             self.assertNotIn("pagechime-alibaba", fn.options.get("secrets", []))
 
-    def test_alibaba_run_has_no_gpu_hook(self):
-        self.mn.run_alibaba_job(self.claimed)
-        self.assertNotIn("synthesize_missing", self.cw.process_claimed_job.call_args.kwargs)
+    def test_alibaba_run_passes_the_gpu_fallback_hook_for_the_selected_voice(self):
+        claimed = {"job": {"id": "job-1", "engine": "qwen-audio-plus", "voicePreset": "british-editorial"}}
+        with mock.patch.object(self.mn, "_qwen_synthesizer") as synthesizer:
+            self.mn.run_alibaba_job(claimed)
+        synthesizer.assert_called_once_with("british-editorial")
+        kwargs = self.cw.process_claimed_job.call_args.kwargs
+        self.assertTrue(kwargs["allow_alibaba"])
+        self.assertIsNone(kwargs["synthesize_missing"])
+        self.assertIs(kwargs["fallback_synthesize_missing"], synthesizer.return_value)
+        self.assertEqual(self.mn.run_alibaba_job.options["max_containers"], 50)
+        self.assertEqual(self.mn.run_alibaba_job.options["timeout"], 3600)
 
     # Parts on the GPU.
     def test_group_parts(self):
