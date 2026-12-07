@@ -16,7 +16,13 @@ export default async (
         Location: `/api/library/media/${shared[1]}/${shared[2]}`,
       },
     });
-  if (!(await authorizeMedia(request, fetch, guestPaths)))
+  // The reader API runs on this site: ask it whether the session cookie is valid.
+  const me = (_url: unknown, init?: RequestInit) =>
+    fetch(new URL("/api/reader/me", request.url), {
+      headers: { cookie: request.headers.get("cookie") ?? "" },
+      signal: init?.signal,
+    });
+  if (!(await authorizeMedia(request, me, guestPaths)))
     return new Response("Please sign in to read this book.", {
       status: 401,
       headers: privateHeaders,
