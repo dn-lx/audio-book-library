@@ -30,6 +30,6 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
-    "jose": "^6.3.0"
+    "jose": "^5.10.0"
   }
 }
