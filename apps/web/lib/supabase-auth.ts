@@ -20,9 +20,15 @@ export async function signUpWithEmail(email: string, password: string, displayNa
   return data.session?.access_token ? { session: await reader.supabaseLogin(data.session.access_token) } : { needsConfirmation: true };
 }
 export async function signInWithEmail(email: string, password: string) {
-  const { data, error } = await (await auth()).signInWithPassword({ email, password });
-  if (error || !data.session) throw failed(error);
-  return reader.supabaseLogin(data.session.access_token);
+  const client = await auth();
+  const { data, error } = await client
+    .signInWithPassword({ email, password })
+    .catch((thrown: Error) => ({ data: { session: null }, error: thrown }));
+  let session = data.session;
+  // Neon can cancel its own session request right after a successful sign-in; ask once more.
+  if (!session && /abort/i.test(error?.message ?? "")) session = (await client.getSession()).data.session;
+  if (!session) throw failed(error);
+  return reader.supabaseLogin(session.access_token);
 }
 export async function startGoogleSignIn() {
   const client = await auth();
