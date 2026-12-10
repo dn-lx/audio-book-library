@@ -51,34 +51,15 @@ Claude Code gets a small, intentional enhancement set. Repository rules in `AGEN
 
 ### Ponytail — default simplicity guard
 
-Use Ponytail to suppress unnecessary abstractions and prefer reuse/native capabilities/minimal diffs after the real code path is understood.
-
-Install in Claude Code:
-
-```text
-/plugin marketplace add DietrichGebert/ponytail
-/plugin install ponytail@ponytail
-```
-
-Recommended default: `/ponytail full`.
+Use the repository's own `ponytail` skill (`.agents/skills/ponytail`) to suppress unnecessary abstractions and prefer reuse/native capabilities/minimal diffs after the real code path is understood. It is a plain skill file with no hooks. Do not install the Ponytail plugin.
 
 Ponytail must never be used to remove validation, security boundaries, data-loss protection, accessibility requirements or required tests.
 
-### Superpowers — implementation methodology
+### Superpowers plugin — do not install
 
-Install the official Superpowers plugin:
+Tested on 2026-11-27 and removed: no gain in cost or quality over working without it.
 
-```text
-/plugin install superpowers@claude-plugins-official
-```
-
-Use its brainstorming, TDD, systematic debugging and subagent-development techniques **inside** the outcome workflow already selected by this repository.
-
-Important distinction:
-- `.agents/superpowers/` = this repository's compact outcome workflows such as finish-feature/full-qa.
-- the Claude Superpowers plugin = reusable implementation methodology.
-
-The external plugin does not replace the repository workflows or branch rules.
+`.agents/superpowers/` is unrelated: it holds this repository's own compact outcome workflows such as finish-feature/full-qa, and stays in use.
 
 ### Code Review — high-confidence PR review
 
@@ -92,7 +73,7 @@ Use `/code-review` for substantive PRs or high-risk changes. Prefer manual/on-de
 
 Code Review is an additional reviewer, not a substitute for tests, builds, lint/type checks, security checks or human production approval.
 
-The three plugins above are optional Claude enhancements. Enable only the ones a project needs; do not auto-enable plugins without a concrete gap.
+Code Review is an optional Claude enhancement. Enable only the ones a project needs; do not auto-enable plugins without a concrete gap.
 
 ### Claude token/cost discipline
 
@@ -109,28 +90,9 @@ Ponytail is only the implementation-simplicity layer. Control Claude usage indep
 
 For recurring/broad work, use `scripts/context-packet.mjs` before expanding context. Keep permanent knowledge in repository artifacts and temporary exploration in the session.
 
-### claude-mem — optional persistent episodic memory
+### claude-mem — do not install
 
-Install only when cross-session recall is useful and the project's privacy boundary allows it:
-
-```text
-npx claude-mem install
-```
-
-or in Claude Code:
-
-```text
-/plugin marketplace add thedotmack/claude-mem
-/plugin install claude-mem
-```
-
-Rules:
-- repository source, tests, ADRs, Project Memory and Current Handoff remain authoritative;
-- do not use claude-mem as the only copy of a decision;
-- do not capture secrets, credentials or sensitive customer data;
-- review the selected memory provider and retention before enabling it;
-- prefer the most privacy-preserving provider/configuration that still meets the project's need;
-- stale memories must be revalidated against current source.
+Removed on 2026-11-27. It adds hooks to most events, summarises sessions with a second model and sends telemetry by default. Cross-session memory lives in Project Memory, Current Handoff, ADRs and Git.
 
 ### Obsidian skills — optional knowledge workspace
 

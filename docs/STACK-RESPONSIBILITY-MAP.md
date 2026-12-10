@@ -16,7 +16,7 @@ Use this map before adding a new skill, MCP, CI job or agent tool. The goal is c
 | Task Continuity | Bind/recover task → repository → branch → PR state across interruptions | Choosing implementation strategy or treating every open branch as active |
 | Execution Routing | Assign agent/host, model class and justified parallelism | Task decomposition logic inside a Superpower |
 | Optional CLI Stack | Claude Code, Codex CLI, Gemini CLI and OpenCode host setup/isolation when a project uses them | Core repository policy |
-| Optional Claude Plugins | Ponytail/Superpowers/Code Review plus optional claude-mem/Obsidian integration | Core repository policy or automatic activation |
+| Optional Claude Plugins | Code Review and optional Obsidian integration | Core repository policy or automatic activation |
 | REVIEW.md | Shared correctness/security/regression review contract | Replacing CI, tests or production approval |
 | Superpowers | End-to-end sequencing around resume/deliver/repair/verify/release/audit outcomes | Duplicating specialist skill instructions |
 | Memory Context | Retrieval/context discipline, task-packet sizing and durable memory rules | Compression proxy implementation or omitting evidence just to save tokens |
