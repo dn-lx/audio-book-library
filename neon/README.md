@@ -1,6 +1,6 @@
-# PageChime on Neon (branch `db-migration`, test only)
+# PageChime on Neon (branch `develop`, test only)
 
-Neon project `audiobook-library` (`crimson-sound-85785877`), branch `db-migration`.
+Neon project `audiobook-library` (`crimson-sound-85785877`), branch `develop`.
 
 ## What moved
 
@@ -10,8 +10,8 @@ Neon project `audiobook-library` (`crimson-sound-85785877`), branch `db-migratio
 
 ## Needed once
 
-Add `DATABASE_URL` (Neon branch `db-migration`, pooled) as a Netlify environment variable for the
-`db-migration` branch only, with the Functions scope. Then redeploy. Without it, sign-in and
+Add `DATABASE_URL` (Neon branch `develop`, pooled) as a Netlify environment variable for the
+`develop` branch only, with the Functions scope. Then redeploy. Without it, sign-in and
 syncing answer "temporarily unavailable"; guest reading still works.
 
 ## Signing in
