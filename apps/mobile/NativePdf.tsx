@@ -3,17 +3,19 @@ import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { Asset } from "expo-asset";
 import * as FS from "expo-file-system/legacy";
-import { palette } from "@pagechime/core";
+import type { Colors } from "./look";
 export default function NativePdf({
   source,
   page,
   onCount,
   onError,
+  colors,
 }: {
   source: number | string;
   page: number;
   onCount?: (n: number) => void;
   onError?: (message: string) => void;
+  colors: Colors;
 }) {
   const ref = useRef<WebView<{}>>(null),
     [html, setHtml] = useState(""),
@@ -59,11 +61,19 @@ export default function NativePdf({
         `window.pagechimePDF?.setPage(${page});true;`,
       );
   }, [page]);
+  // The offline viewer ships with a light background; match the theme around it.
+  const backdrop = `document.documentElement.style.background=document.body.style.background=${JSON.stringify(colors.paper)};true;`;
+  useEffect(() => {
+    if (ready.current) ref.current?.injectJavaScript(backdrop);
+  }, [backdrop]);
+  const fill = { backgroundColor: colors.paper },
+    note = [styles.note, { color: colors.muted }];
   function message(e: WebViewMessageEvent) {
     try {
       const m = JSON.parse(e.nativeEvent.data);
       if (m.type === "ready") {
         ready.current = true;
+        ref.current?.injectJavaScript(backdrop);
         ref.current?.injectJavaScript(
           `window.pagechimePDF.load(${JSON.stringify(data.current)},${currentPage.current});true;`,
         );
@@ -81,7 +91,7 @@ export default function NativePdf({
     }
   }
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, fill]}>
       {html && !error && (
         <WebView<{}>
           key={String(source)}
@@ -96,7 +106,7 @@ export default function NativePdf({
           onMessage={message}
           javaScriptEnabled
           domStorageEnabled={false}
-          style={styles.web}
+          style={fill}
           onError={() => {
             setError("The PDF viewer could not load.");
             setLoading(false);
@@ -104,28 +114,26 @@ export default function NativePdf({
         />
       )}
       {loading && (
-        <View style={styles.wait}>
-          <ActivityIndicator color={palette.accent} />
-          <Text style={styles.note}>Opening your page…</Text>
+        <View style={[styles.wait, fill]}>
+          <ActivityIndicator color={colors.accent} />
+          <Text style={note}>Opening your page…</Text>
         </View>
       )}
       {error && (
-        <View style={styles.wait}>
-          <Text style={styles.note}>{error}</Text>
+        <View style={[styles.wait, fill]}>
+          <Text style={note}>{error}</Text>
         </View>
       )}
     </View>
   );
 }
 const styles = StyleSheet.create({
-  root: { flex: 1, minHeight: 300, backgroundColor: palette.paper },
-  web: { backgroundColor: palette.paper },
+  root: { flex: 1, minHeight: 300 },
   wait: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: palette.paper,
     alignItems: "center",
     justifyContent: "center",
     gap: 14,
   },
-  note: { color: palette.muted, fontSize: 13 },
+  note: { fontSize: 13 },
 });

@@ -59,6 +59,16 @@ import { catalog } from "./assets/catalog.generated";
 import NativePdf from "./NativePdf";
 import BookText from "./BookText";
 import ReaderAccountGate, { useReaderAccount } from "./ReaderAccount";
+import ThemePicker from "./ThemePicker";
+import { LookProvider, lookType, useLook, type Type } from "./theme";
+import {
+  coverColors,
+  isDark,
+  lookColors,
+  looks,
+  type Colors,
+  type LookId,
+} from "./look";
 import type { ReaderNote } from "@pagechime/core";
 type Entry = {
   book: Book;
@@ -67,24 +77,6 @@ type Entry = {
   cover?: number;
 };
 type IconName = React.ComponentProps<typeof Feather>["name"];
-const paper = {
-  bg: "#f5f3ec",
-  paper: "#fffefb",
-  ink: "#292e24",
-  muted: "#686e60",
-  accent: "#65704f",
-  soft: "#e9eddf",
-  line: "#ddded2",
-};
-const night = {
-  bg: "#232820",
-  paper: "#2c3228",
-  ink: "#eef0e7",
-  muted: "#bcc3b2",
-  accent: "#b7c69c",
-  soft: "#3d4833",
-  line: "#48513f",
-};
 function Button({
   icon,
   label,
@@ -124,9 +116,11 @@ function Button({
 export default function App() {
   return (
     <SafeAreaProvider>
-      <ReaderAccountGate>
-        <PagechimeApp />
-      </ReaderAccountGate>
+      <LookProvider>
+        <ReaderAccountGate>
+          <PagechimeApp />
+        </ReaderAccountGate>
+      </LookProvider>
     </SafeAreaProvider>
   );
 }
@@ -175,8 +169,19 @@ function PagechimeApp() {
   useEffect(() => {
     if (sheet !== "notes") setNoteDraft(null);
   }, [sheet]);
-  const colors = theme === "night" ? night : paper,
-    s = useMemo(() => makeStyles(colors), [colors]);
+  const { look } = useLook(),
+    colors = lookColors(look, theme),
+    type = lookType[look],
+    s = useMemo(() => makeStyles(colors, look), [colors, look]),
+    shelf = look === "shelf",
+    studio = look === "studio",
+    headline = looks.find((l) => l.id === look)!.headline,
+    // Open Shelf lays covers out side by side when there is room.
+    libraryWidth = Math.min(width, 1100) - 50,
+    columns = shelf ? Math.max(1, Math.floor((libraryWidth + 24) / 324)) : 1,
+    rail = shelf && width >= 1024 && (entry?.book.chapters.length || 0) > 1,
+    // A narrow reader header has no spare slot; Themes stays under My account.
+    themesInHeader = !reading || studio || width >= 430;
   const fade = useRef(new Animated.Value(1)).current,
     scroll = useRef<React.ComponentRef<typeof ScrollView>>(null),
     paragraphY = useRef<Record<number, number>>({}),
@@ -546,7 +551,7 @@ function PagechimeApp() {
   };
   return (
     <View style={[s.root, { paddingTop: insets.top }]}>
-      <StatusBar style={theme === "night" ? "light" : "dark"} />
+      <StatusBar style={isDark(look, theme) ? "light" : "dark"} />
       <View style={s.header}>
         <Pressable
           accessibilityRole="button"
@@ -578,16 +583,26 @@ function PagechimeApp() {
               onPress={() => setSheet("chapters")}
             />
           )}
-          <Button
-            icon={theme === "night" ? "sun" : "moon"}
-            label="Change reading theme"
-            styles={s}
-            onPress={() => {
-              const t = theme === "night" ? "paper" : "night";
-              setTheme(t);
-              store("theme", t);
-            }}
-          />
+          {!studio && (
+            <Button
+              icon={theme === "night" ? "sun" : "moon"}
+              label="Change reading theme"
+              styles={s}
+              onPress={() => {
+                const t = theme === "night" ? "paper" : "night";
+                setTheme(t);
+                store("theme", t);
+              }}
+            />
+          )}
+          {themesInHeader && (
+            <Button
+              icon="droplet"
+              label="Themes"
+              styles={s}
+              onPress={() => setSheet("themes")}
+            />
+          )}
           <Button
             icon="user"
             label="My account"
@@ -611,16 +626,32 @@ function PagechimeApp() {
         <ScrollView
           contentContainerStyle={[
             s.library,
+            studio && { maxWidth: 1080 },
             { paddingBottom: entry ? 180 + insets.bottom : 40 },
           ]}
         >
-          <Text style={s.eyebrow}>READ A LITTLE. FEEL A LITTLE MORE.</Text>
-          <Text style={[s.hero, { fontSize: width > 700 ? 66 : 54 }]}>
-            Your next{`\n`}quiet <Text style={s.heroAccent}>moment.</Text>
-          </Text>
-          <Text style={s.intro}>
-            A good book, a familiar voice.{`\n`}Pick up wherever life left you.
-          </Text>
+          {look === "room" ? (
+            <>
+              <Text style={s.eyebrow}>READ A LITTLE. FEEL A LITTLE MORE.</Text>
+              <Text style={[s.hero, { fontSize: width > 700 ? 66 : 54 }]}>
+                Your next{`\n`}quiet <Text style={s.heroAccent}>moment.</Text>
+              </Text>
+              <Text style={s.intro}>
+                A good book, a familiar voice.{`\n`}Pick up wherever life left
+                you.
+              </Text>
+            </>
+          ) : (
+            <Text
+              accessibilityRole="header"
+              style={[
+                s.headline,
+                width > 700 && { fontSize: 60, lineHeight: 63 },
+              ]}
+            >
+              {headline[0]} {headline[1]}
+            </Text>
+          )}
           <View style={s.sectionHead}>
             <Text style={s.sectionTitle}>On your bookshelf</Text>
             <Text style={s.small}>
@@ -628,154 +659,213 @@ function PagechimeApp() {
             </Text>
           </View>
           {books.length ? (
-            books.map((e) => {
-              const b = e.book,
-                p = progress[b.id],
-                percent =
-                  p && b.duration
-                    ? Math.round(
-                        (globalPosition(b.chapters, p.chapter, p.time) /
-                          b.duration) *
-                          100,
-                      )
-                    : 0;
-              return (
-                <View
-                  key={b.id}
-                  style={[
-                    s.feature,
-                    width > 700 && { flexDirection: "row", gap: 32 },
-                  ]}
-                >
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Open ${b.title}`}
-                    onPress={() => open(e)}
-                    style={[s.coverStage, width > 700 && { width: 280 }]}
+            <View style={s.shelfGrid}>
+              {books.map((e) => {
+                const b = e.book,
+                  p = progress[b.id],
+                  percent =
+                    p && b.duration
+                      ? Math.round(
+                          (globalPosition(b.chapters, p.chapter, p.time) /
+                            b.duration) *
+                            100,
+                        )
+                      : 0;
+                const tone = look === "room" ? null : coverColors(look, b.id);
+                return (
+                  <View
+                    key={b.id}
+                    style={[
+                      s.feature,
+                      look === "room" &&
+                        width > 700 && { flexDirection: "row", gap: 32 },
+                      columns > 1 && {
+                        width: Math.floor(
+                          (libraryWidth - 24 * (columns - 1)) / columns,
+                        ),
+                      },
+                      studio && width >= 768 && { gap: 20, padding: 16 },
+                    ]}
                   >
-                    <View style={s.bookCover}>
-                      <Text style={s.coverAuthor}>
-                        {b.author.toUpperCase()}
-                      </Text>
-                      <Text style={s.coverTitle}>
-                        {b.title}
-                      </Text>
-                      <View style={s.coverLine} />
-                      <Text style={s.coverSubtitle}>
-                        {b.subtitle || "A little time, a good book."}
-                      </Text>
-                      <Text style={s.coverFoot}>READ & LISTEN</Text>
-                    </View>
-                  </Pressable>
-                  <View style={s.bookInfo}>
-                    <Text style={s.eyebrow}>
-                      {b.local
-                        ? "YOUR PERSONAL LIBRARY"
-                        : "A PRACTICE IN POSSIBILITY"}
-                    </Text>
-                    <Text style={s.bookTitle}>{b.title}</Text>
-                    <Text style={s.author}>by {b.author}</Text>
-                    <Text style={s.description}>
-                      {b.description ||
-                        "Some pages are better with a little company. Read and listen at your own pace."}
-                    </Text>
-                    <View style={s.facts}>
-                      <Text style={s.small}>{b.pageCount} pages</Text>
-                      <Text style={s.small}>{listeningLength(b.duration)}</Text>
-                      <Text style={s.small}>{b.chapters.length} chapters</Text>
-                    </View>
-                    {p && (
-                      <View style={s.progressBlock}>
-                        <View style={s.spaceBetween}>
-                          <Text style={s.small}>Your place is waiting</Text>
-                          <Text style={s.small}>{percent}%</Text>
-                        </View>
-                        <View style={s.progressTrack}>
-                          <View
-                            style={[
-                              s.progressFill,
-                              { width: `${clamp(percent, 0, 100)}%` },
-                            ]}
-                          />
-                        </View>
-                      </View>
-                    )}
                     <Pressable
                       accessibilityRole="button"
-                      style={({ pressed }) => [s.primary, pressed && s.pressed]}
+                      accessibilityLabel={`Open ${b.title}`}
                       onPress={() => open(e)}
+                      style={[
+                        s.coverStage,
+                        look === "room" && width > 700 && { width: 280 },
+                        shelf && width >= 768 && { height: 340 },
+                        studio && width >= 768 && { width: 132, height: 176 },
+                      ]}
                     >
-                      <Text style={s.primaryText}>
-                        {p ? "Continue reading" : "Open book"}
-                      </Text>
-                      <Feather
-                        name="arrow-right"
-                        size={18}
-                        color={colors.paper}
-                      />
-                    </Pressable>
-                    {b.local && (
-                      <Button
-                        icon="trash-2"
-                        label={`Remove ${b.title}`}
-                        styles={s}
-                        onPress={() =>
-                          Alert.alert(
-                            "Remove this book?",
-                            "Its imported files will be removed from this device.",
-                            [
-                              { text: "Cancel", style: "cancel" },
-                              {
-                                text: "Remove",
-                                style: "destructive",
-                                onPress: async () => {
-                                  const next = books.filter(
-                                    (x) => x.book.id !== b.id,
-                                  );
-                                  if (
-                                    !(await store(
-                                      "books",
-                                      next.filter((x) => x.book.local),
-                                    ))
-                                  )
-                                    return;
-                                  if (current.current.entry?.book.id === b.id) {
-                                    player.pause();
-                                    pending.current = null;
-                                    loadToken.current++;
-                                    current.current = {
-                                      entry: null,
-                                      chapter: 0,
-                                    };
-                                    setEntry(null);
-                                    setReading(false);
-                                  }
-                                  setBooks(next);
-                                  await FS.deleteAsync(
-                                    FS.documentDirectory +
-                                      `reader-${storageId}/books/` +
-                                      b.id +
-                                      "/",
-                                    { idempotent: true },
-                                  ).catch(() =>
-                                    setToast(
-                                      "Book removed. Some files could not be cleared.",
-                                    ),
-                                  );
+                      {tone ? (
+                        <View
+                          style={[
+                            s.toneCover,
+                            { backgroundColor: tone.background },
+                            studio && width >= 768 && { padding: 14 },
+                          ]}
+                        >
+                          <Text
+                            numberOfLines={shelf ? 4 : 5}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.6}
+                            style={[
+                              s.toneName,
+                              { color: tone.ink },
+                              studio &&
+                                width >= 768 && {
+                                  fontSize: 19,
+                                  lineHeight: 23,
                                 },
-                              },
-                            ],
-                          )
-                        }
-                      />
-                    )}
-                    <Text style={s.voice}>
-                      {b.voice || "Your audio · your pace"}
-                    </Text>
+                            ]}
+                          >
+                            {b.title}
+                          </Text>
+                          {shelf && (
+                            <Text style={[s.toneAuthor, { color: tone.ink }]}>
+                              {b.author}
+                            </Text>
+                          )}
+                        </View>
+                      ) : (
+                        <View style={s.bookCover}>
+                          <Text style={s.coverAuthor}>
+                            {b.author.toUpperCase()}
+                          </Text>
+                          <Text style={s.coverTitle}>{b.title}</Text>
+                          <View style={s.coverLine} />
+                          <Text style={s.coverSubtitle}>
+                            {b.subtitle || "A little time, a good book."}
+                          </Text>
+                          <Text style={s.coverFoot}>READ & LISTEN</Text>
+                        </View>
+                      )}
+                    </Pressable>
+                    <View style={s.bookInfo}>
+                      {look === "room" && (
+                        <Text style={s.eyebrow}>
+                          {b.local
+                            ? "YOUR PERSONAL LIBRARY"
+                            : "A PRACTICE IN POSSIBILITY"}
+                        </Text>
+                      )}
+                      <Text style={s.bookTitle}>{b.title}</Text>
+                      <Text style={s.author}>by {b.author}</Text>
+                      <Text
+                        numberOfLines={studio ? 2 : undefined}
+                        style={s.description}
+                      >
+                        {b.description ||
+                          "Some pages are better with a little company. Read and listen at your own pace."}
+                      </Text>
+                      <View style={s.facts}>
+                        <Text style={s.small}>{b.pageCount} pages</Text>
+                        <Text style={s.small}>
+                          {listeningLength(b.duration)}
+                        </Text>
+                        <Text style={s.small}>
+                          {b.chapters.length} chapters
+                        </Text>
+                      </View>
+                      {p && (
+                        <View style={s.progressBlock}>
+                          <View style={s.spaceBetween}>
+                            <Text style={s.small}>Your place is waiting</Text>
+                            <Text style={s.small}>{percent}%</Text>
+                          </View>
+                          <View style={s.progressTrack}>
+                            <View
+                              style={[
+                                s.progressFill,
+                                { width: `${clamp(percent, 0, 100)}%` },
+                              ]}
+                            />
+                          </View>
+                        </View>
+                      )}
+                      <Pressable
+                        accessibilityRole="button"
+                        style={({ pressed }) => [
+                          s.primary,
+                          pressed && s.pressed,
+                        ]}
+                        onPress={() => open(e)}
+                      >
+                        <Text style={s.primaryText}>
+                          {p ? "Continue reading" : "Open book"}
+                        </Text>
+                        <Feather
+                          name="arrow-right"
+                          size={18}
+                          color={colors.onAccent}
+                        />
+                      </Pressable>
+                      {b.local && (
+                        <Button
+                          icon="trash-2"
+                          label={`Remove ${b.title}`}
+                          styles={s}
+                          onPress={() =>
+                            Alert.alert(
+                              "Remove this book?",
+                              "Its imported files will be removed from this device.",
+                              [
+                                { text: "Cancel", style: "cancel" },
+                                {
+                                  text: "Remove",
+                                  style: "destructive",
+                                  onPress: async () => {
+                                    const next = books.filter(
+                                      (x) => x.book.id !== b.id,
+                                    );
+                                    if (
+                                      !(await store(
+                                        "books",
+                                        next.filter((x) => x.book.local),
+                                      ))
+                                    )
+                                      return;
+                                    if (
+                                      current.current.entry?.book.id === b.id
+                                    ) {
+                                      player.pause();
+                                      pending.current = null;
+                                      loadToken.current++;
+                                      current.current = {
+                                        entry: null,
+                                        chapter: 0,
+                                      };
+                                      setEntry(null);
+                                      setReading(false);
+                                    }
+                                    setBooks(next);
+                                    await FS.deleteAsync(
+                                      FS.documentDirectory +
+                                        `reader-${storageId}/books/` +
+                                        b.id +
+                                        "/",
+                                      { idempotent: true },
+                                    ).catch(() =>
+                                      setToast(
+                                        "Book removed. Some files could not be cleared.",
+                                      ),
+                                    );
+                                  },
+                                },
+                              ],
+                            )
+                          }
+                        />
+                      )}
+                      <Text style={s.voice}>
+                        {b.voice || "Your audio · your pace"}
+                      </Text>
+                    </View>
                   </View>
-                </View>
-              );
-            })
+                );
+              })}
+            </View>
           ) : (
             <View style={s.empty}>
               <Feather name="book-open" size={40} color={colors.accent} />
@@ -808,195 +898,229 @@ function PagechimeApp() {
           style={[
             s.reader,
             { opacity: fade, paddingBottom: entry ? 157 + insets.bottom : 0 },
+            rail && { flexDirection: "row" },
           ]}
         >
-          <View style={s.readerTop}>
-            <Text style={s.eyebrow}>
-              {String(
-                (progress[entry.book.id]?.reading?.chapter ?? chapter) + 1,
-              ).padStart(2, "0")}{" "}
-              / {String(entry.book.chapters.length).padStart(2, "0")} CHAPTERS
-            </Text>
-            <Text style={s.readerTitle}>{entry.book.title}</Text>
-            <Text style={s.small}>
-              {entry.book.title} · {entry.book.author}
-            </Text>
-          </View>
-          <View style={s.toolbar}>
-            <View style={s.segmented}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ selected: mode === "text" }}
-                style={[s.segment, mode === "text" && s.segmentOn]}
-                onPress={() => setMode("text")}
-              >
-                <Text style={s.segmentLabel}>Reading</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ selected: mode === "pdf" }}
-                style={[s.segment, mode === "pdf" && s.segmentOn]}
-                onPress={() => setMode("pdf")}
-              >
-                <Text style={s.segmentLabel}>Original PDF</Text>
-              </Pressable>
-            </View>
-            <View style={s.row}>
-              <Button
-                icon="bookmark"
-                label="Bookmark this moment"
-                styles={s}
-                onPress={bookmark}
-              />
-            </View>
-          </View>
-          <View style={s.pageWrap}>
-            {mode === "pdf" ? (
-              <NativePdf
-                key={entry.book.id}
-                source={entry.pdf}
-                page={page}
-                onCount={updatePageCount}
-              />
-            ) : entry.book.chapters.some((c) => c.segments.length) ? (
-              <BookText
-                key={entry.book.id + ":" + readingKey}
-                book={entry.book}
-                chapter={chapter}
-                time={status.currentTime}
-                follow={follow}
-                onFollow={setFollow}
-                theme={theme}
-                onTheme={(t) => {
-                  setTheme(t);
-                  void store("theme", t);
-                }}
-                initialAnchor={
-                  readingAnchors.current[entry.book.id] ||
-                  progress[entry.book.id]?.reading
-                }
-                notes={notes}
-                onNoText={(sourcePage) => {
-                  setFollow(false);
-                  setPage(sourcePage);
-                  setMode("pdf");
-                }}
-                onListen={(target, t) => {
-                  if (target !== chapter) load(target, t, true);
-                  else {
-                    seek(t);
-                    player.play();
-                  }
-                  setFollow(true);
-                }}
-                onAnchor={(a) => {
-                  readingAnchors.current[entry.book.id] = a;
-                  if (!follow)
-                    setPage(
-                      entry.book.chapters[a.chapter]?.segments[a.segment]
-                        ?.page || page,
-                    );
-                  setProgress((old) => {
-                    const previous = old[entry.book.id] || {
-                      chapter,
-                      time: pending.current?.time ?? status.currentTime,
-                      page,
-                      updated: Date.now(),
+          {rail && (
+            <ScrollView
+              accessibilityLabel="Chapter list"
+              style={s.rail}
+              contentContainerStyle={{ gap: 4, paddingVertical: 16 }}
+            >
+              <Text style={s.railTitle}>{entry.book.title}</Text>
+              {entry.book.chapters.map((item, i) => (
+                <Pressable
+                  key={i}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: chapter === i }}
+                  style={[s.railRow, chapter === i && s.chapterSelected]}
+                  onPress={() => {
+                    readingAnchors.current[entry.book.id] = {
+                      chapter: i,
+                      segment: 0,
+                      offset: 0,
                     };
-                    const next = {
-                      ...old,
-                      [entry.book.id]: {
-                        ...previous,
-                        reading: a,
-                        updated: Date.now(),
-                      },
-                    };
-                    void store("progress", next);
-                    return next;
-                  });
-                }}
-                onAnnotate={(draft, kind) => {
-                  if (isGuest) {
-                    setSheet("join");
-                    return;
-                  }
-                  if (kind === "note") {
-                    setNoteDraft(draft);
-                    setNoteText("");
-                    setEditingNote(null);
-                    setSheet(isGuest ? "join" : "notes");
-                    return;
-                  }
-                  const highlight: ReaderNote = {
-                    id:
-                      Date.now().toString(36) +
-                      "-" +
-                      Math.random().toString(36).slice(2),
-                    bookId: entry.book.id,
-                    body: draft.quote,
-                    created: Date.now(),
-                    kind,
-                    ...draft,
-                  };
-                  const next = [highlight, ...notes];
-                  void store("notes", next).then((ok) => {
-                    if (ok) {
-                      setNotes(next);
-                      setToast("A sentence to keep. Highlight saved.");
-                    }
-                  });
-                }}
-              />
-            ) : (
-              <View style={s.empty}>
-                <Text style={s.description}>
-                  This book has no timed transcript. Read the original PDF and
-                  turn the pages at your own pace.
-                </Text>
-                <Pressable style={s.primary} onPress={() => setMode("pdf")}>
-                  <Text style={s.primaryText}>Open original PDF</Text>
+                    load(i, 0, status.playing);
+                    setReadingKey((k) => k + 1);
+                  }}
+                >
+                  <Text style={[s.railText, chapter === i && s.railTextOn]}>
+                    {item.title}
+                  </Text>
                 </Pressable>
+              ))}
+            </ScrollView>
+          )}
+          <View style={{ flex: 1 }}>
+            <View style={s.readerTop}>
+              <Text style={s.eyebrow}>
+                {String(
+                  (progress[entry.book.id]?.reading?.chapter ?? chapter) + 1,
+                ).padStart(2, "0")}{" "}
+                / {String(entry.book.chapters.length).padStart(2, "0")} CHAPTERS
+              </Text>
+              <Text style={s.readerTitle}>{entry.book.title}</Text>
+              <Text style={s.small}>
+                {entry.book.title} · {entry.book.author}
+              </Text>
+            </View>
+            <View style={s.toolbar}>
+              <View style={s.segmented}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: mode === "text" }}
+                  style={[s.segment, mode === "text" && s.segmentOn]}
+                  onPress={() => setMode("text")}
+                >
+                  <Text style={s.segmentLabel}>Reading</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: mode === "pdf" }}
+                  style={[s.segment, mode === "pdf" && s.segmentOn]}
+                  onPress={() => setMode("pdf")}
+                >
+                  <Text style={s.segmentLabel}>Original PDF</Text>
+                </Pressable>
+              </View>
+              <View style={s.row}>
+                <Button
+                  icon="bookmark"
+                  label="Bookmark this moment"
+                  styles={s}
+                  onPress={bookmark}
+                />
+              </View>
+            </View>
+            <View style={s.pageWrap}>
+              {mode === "pdf" ? (
+                <NativePdf
+                  key={entry.book.id}
+                  colors={colors}
+                  source={entry.pdf}
+                  page={page}
+                  onCount={updatePageCount}
+                />
+              ) : entry.book.chapters.some((c) => c.segments.length) ? (
+                <BookText
+                  key={entry.book.id + ":" + readingKey}
+                  book={entry.book}
+                  chapter={chapter}
+                  time={status.currentTime}
+                  follow={follow}
+                  onFollow={setFollow}
+                  theme={theme}
+                  onTheme={(t) => {
+                    setTheme(t);
+                    void store("theme", t);
+                  }}
+                  initialAnchor={
+                    readingAnchors.current[entry.book.id] ||
+                    progress[entry.book.id]?.reading
+                  }
+                  notes={notes}
+                  onNoText={(sourcePage) => {
+                    setFollow(false);
+                    setPage(sourcePage);
+                    setMode("pdf");
+                  }}
+                  onListen={(target, t) => {
+                    if (target !== chapter) load(target, t, true);
+                    else {
+                      seek(t);
+                      player.play();
+                    }
+                    setFollow(true);
+                  }}
+                  onAnchor={(a) => {
+                    readingAnchors.current[entry.book.id] = a;
+                    if (!follow)
+                      setPage(
+                        entry.book.chapters[a.chapter]?.segments[a.segment]
+                          ?.page || page,
+                      );
+                    setProgress((old) => {
+                      const previous = old[entry.book.id] || {
+                        chapter,
+                        time: pending.current?.time ?? status.currentTime,
+                        page,
+                        updated: Date.now(),
+                      };
+                      const next = {
+                        ...old,
+                        [entry.book.id]: {
+                          ...previous,
+                          reading: a,
+                          updated: Date.now(),
+                        },
+                      };
+                      void store("progress", next);
+                      return next;
+                    });
+                  }}
+                  onAnnotate={(draft, kind) => {
+                    if (isGuest) {
+                      setSheet("join");
+                      return;
+                    }
+                    if (kind === "note") {
+                      setNoteDraft(draft);
+                      setNoteText("");
+                      setEditingNote(null);
+                      setSheet(isGuest ? "join" : "notes");
+                      return;
+                    }
+                    const highlight: ReaderNote = {
+                      id:
+                        Date.now().toString(36) +
+                        "-" +
+                        Math.random().toString(36).slice(2),
+                      bookId: entry.book.id,
+                      body: draft.quote,
+                      created: Date.now(),
+                      kind,
+                      ...draft,
+                    };
+                    const next = [highlight, ...notes];
+                    void store("notes", next).then((ok) => {
+                      if (ok) {
+                        setNotes(next);
+                        setToast("A sentence to keep. Highlight saved.");
+                      }
+                    });
+                  }}
+                />
+              ) : (
+                <View style={s.empty}>
+                  <Text style={s.description}>
+                    This book has no timed transcript. Read the original PDF and
+                    turn the pages at your own pace.
+                  </Text>
+                  <Pressable style={s.primary} onPress={() => setMode("pdf")}>
+                    <Text style={s.primaryText}>Open original PDF</Text>
+                  </Pressable>
+                </View>
+              )}
+            </View>
+            {mode === "pdf" && (
+              <View style={s.pageNav}>
+                <Button
+                  icon="chevron-left"
+                  label="Previous PDF page"
+                  styles={s}
+                  disabled={page <= 1}
+                  onPress={() => turn(page - 1)}
+                />
+                <Text style={s.small}>
+                  Page {page} of {entry.book.pageCount}
+                </Text>
+                <Button
+                  icon="chevron-right"
+                  label="Next PDF page"
+                  styles={s}
+                  disabled={page >= entry.book.pageCount}
+                  onPress={() => turn(page + 1)}
+                />
+                {ch.segments.length > 0 && (
+                  <Pressable
+                    style={[s.follow, follow && s.followOn]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: follow }}
+                    onPress={() => setFollow(!follow)}
+                  >
+                    <Text
+                      style={[
+                        s.small,
+                        { color: follow ? colors.accent : colors.muted },
+                      ]}
+                    >
+                      {follow ? "● Follow audio" : "Follow audio"}
+                    </Text>
+                  </Pressable>
+                )}
               </View>
             )}
           </View>
-          {mode === "pdf" && (
-            <View style={s.pageNav}>
-              <Button
-                icon="chevron-left"
-                label="Previous PDF page"
-                styles={s}
-                disabled={page <= 1}
-                onPress={() => turn(page - 1)}
-              />
-              <Text style={s.small}>
-                Page {page} of {entry.book.pageCount}
-              </Text>
-              <Button
-                icon="chevron-right"
-                label="Next PDF page"
-                styles={s}
-                disabled={page >= entry.book.pageCount}
-                onPress={() => turn(page + 1)}
-              />
-              {ch.segments.length > 0 && (
-                <Pressable
-                  style={[s.follow, follow && s.followOn]}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: follow }}
-                  onPress={() => setFollow(!follow)}
-                >
-                  <Text
-                    style={[
-                      s.small,
-                      { color: follow ? colors.accent : colors.muted },
-                    ]}
-                  >
-                    {follow ? "● Follow audio" : "Follow audio"}
-                  </Text>
-                </Pressable>
-              )}
-            </View>
-          )}
         </Animated.View>
       ) : null}
       {entry && ch && (
@@ -1065,12 +1189,12 @@ function PagechimeApp() {
               style={s.bigPlay}
             >
               {status.isBuffering ? (
-                <ActivityIndicator color={colors.paper} />
+                <ActivityIndicator color={colors.onAccent} />
               ) : (
                 <Feather
                   name={status.playing ? "pause" : "play"}
                   size={23}
-                  color={theme === "night" ? "#273120" : colors.paper}
+                  color={colors.onAccent}
                 />
               )}
             </Pressable>
@@ -1143,21 +1267,23 @@ function PagechimeApp() {
             <View style={s.sheetHandle} />
             <View style={s.sheetHead}>
               <Text style={s.sheetTitle}>
-                {sheet === "notes"
-                  ? "Your notes"
-                  : sheet === "account"
-                    ? "Your account"
-                    : sheet === "chapters"
-                      ? "Contents"
-                      : sheet === "marks"
-                        ? "Your bookmarks"
-                        : sheet === "sleep"
-                          ? "A little rest"
-                          : sheet === "voices"
-                            ? "A voice to read with"
-                            : sheet === "rate"
-                              ? "Find your pace"
-                              : "Make room for another book"}
+                {sheet === "themes"
+                  ? "Choose a theme"
+                  : sheet === "notes"
+                    ? "Your notes"
+                    : sheet === "account"
+                      ? "Your account"
+                      : sheet === "chapters"
+                        ? "Contents"
+                        : sheet === "marks"
+                          ? "Your bookmarks"
+                          : sheet === "sleep"
+                            ? "A little rest"
+                            : sheet === "voices"
+                              ? "A voice to read with"
+                              : sheet === "rate"
+                                ? "Find your pace"
+                                : "Make room for another book"}
               </Text>
               <Button
                 icon="x"
@@ -1166,6 +1292,15 @@ function PagechimeApp() {
                 onPress={() => setSheet("")}
               />
             </View>
+            {sheet === "themes" && <ThemePicker colors={colors} />}
+            {sheet === "account" && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setSheet("themes")}
+              >
+                <Text style={[s.muted, { paddingVertical: 15 }]}>Themes →</Text>
+              </Pressable>
+            )}
             {sheet === "chapters" && entry && (
               <FlatList
                 data={entry.book.chapters}
@@ -1263,7 +1398,9 @@ function PagechimeApp() {
               </View>
             )}
             {sheet === "voices" && (
-              <Text style={s.description}>{entry?.book.voice || "This book uses its supplied audio."}</Text>
+              <Text style={s.description}>
+                {entry?.book.voice || "This book uses its supplied audio."}
+              </Text>
             )}
             {sheet === "rate" && (
               <View style={s.rates}>
@@ -1307,6 +1444,7 @@ function PagechimeApp() {
                       placeholder="What would you like to remember?"
                       placeholderTextColor={colors.muted}
                       style={{
+                        ...type.body,
                         minHeight: 120,
                         borderWidth: 1,
                         borderColor: colors.line,
@@ -1367,6 +1505,7 @@ function PagechimeApp() {
                     </Text>
                     <Text
                       style={{
+                        ...type.body,
                         color: colors.ink,
                         fontSize: 16,
                         lineHeight: 25,
@@ -1677,6 +1816,7 @@ function ImportBook({
         <View style={{ width: 100, height: 1, opacity: 0 }}>
           <NativePdf
             key={pdf.uri}
+            colors={s.colors}
             source={pdf.uri}
             page={1}
             onCount={setPages}
@@ -1718,12 +1858,16 @@ function ImportBook({
         onPress={submit}
       >
         <Text style={s.primaryText}>{busy || "Add to my bookshelf"}</Text>
-        <Feather name="plus" size={18} color={s.colors.paper} />
+        <Feather name="plus" size={18} color={s.colors.onAccent} />
       </Pressable>
     </ScrollView>
   );
 }
-function makeStyles(c: typeof paper) {
+function makeStyles(c: Colors, look: LookId) {
+  const f: Type = lookType[look],
+    shelf = look === "shelf",
+    studio = look === "studio",
+    room = look === "room";
   return {
     colors: c,
     ...StyleSheet.create({
@@ -1745,7 +1889,7 @@ function makeStyles(c: typeof paper) {
         marginRight: 8,
       },
       logo: {
-        fontFamily: Platform.OS === "ios" ? "Georgia" : "serif",
+        ...f.display,
         fontSize: 26,
         letterSpacing: -1,
         flexShrink: 1,
@@ -1770,11 +1914,11 @@ function makeStyles(c: typeof paper) {
       eyebrow: {
         fontSize: 9,
         letterSpacing: 1.5,
-        fontWeight: "600",
+        ...f.medium,
         color: c.accent,
       },
       hero: {
-        fontFamily: Platform.OS === "ios" ? "Georgia" : "serif",
+        ...f.display,
         lineHeight: 59,
         letterSpacing: -2,
         color: c.ink,
@@ -1782,6 +1926,7 @@ function makeStyles(c: typeof paper) {
       },
       heroAccent: { fontStyle: "italic", color: c.accent },
       intro: {
+        ...f.body,
         fontSize: 12,
         lineHeight: 21,
         color: c.muted,
@@ -1797,25 +1942,66 @@ function makeStyles(c: typeof paper) {
         borderColor: c.line,
       },
       sectionTitle: {
-        fontFamily: Platform.OS === "ios" ? "Georgia" : "serif",
+        ...f.display,
         fontSize: 25,
         color: c.ink,
       },
-      small: { fontSize: 10, color: c.muted, lineHeight: 17 },
-      muted: { fontSize: 13, color: c.muted },
-      feature: {
-        marginTop: 23,
-        paddingBottom: 30,
-        borderBottomWidth: 1,
-        borderColor: c.line,
+      small: { ...f.body, fontSize: 10, color: c.muted, lineHeight: 17 },
+      muted: { ...f.body, fontSize: 13, color: c.muted },
+      headline: {
+        ...f.display,
+        fontSize: 36,
+        lineHeight: 39,
+        letterSpacing: -0.8,
+        color: c.ink,
+        marginTop: 4,
+        marginBottom: 24,
       },
-      coverStage: {
-        height: 289,
-        backgroundColor: "#e9e6dc",
-        borderRadius: 9,
-        alignItems: "center",
-        justifyContent: "center",
+      shelfGrid: shelf
+        ? { flexDirection: "row", flexWrap: "wrap", columnGap: 24 }
+        : {},
+      feature: room
+        ? {
+            marginTop: 23,
+            paddingBottom: 30,
+            borderBottomWidth: 1,
+            borderColor: c.line,
+          }
+        : shelf
+          ? { marginTop: 23, width: "100%" }
+          : {
+              marginTop: 14,
+              flexDirection: "row",
+              alignItems: "flex-start",
+              gap: 14,
+              padding: 12,
+              borderRadius: 18,
+              backgroundColor: c.paper,
+            },
+      coverStage: room
+        ? {
+            height: 289,
+            backgroundColor: c.bg === "#f5f3ec" ? "#e9e6dc" : "#363b2e",
+            borderRadius: 9,
+            alignItems: "center",
+            justifyContent: "center",
+          }
+        : shelf
+          ? { height: 260 }
+          : { width: 84, height: 112 },
+      toneCover: {
+        flex: 1,
+        borderRadius: 14,
+        padding: shelf ? 22 : 8,
+        justifyContent: shelf ? "space-between" : "flex-end",
+        overflow: "hidden",
       },
+      toneName: {
+        ...f.display,
+        fontSize: shelf ? 40 : 12,
+        lineHeight: shelf ? 42 : 15,
+      },
+      toneAuthor: { ...f.body, fontSize: 13 },
       bookCover: {
         height: 224,
         width: 158,
@@ -1827,6 +2013,7 @@ function makeStyles(c: typeof paper) {
         boxShadow: "8px 12px 23px rgba(75,51,30,0.2)",
       },
       coverAuthor: {
+        ...f.body,
         fontSize: 7,
         letterSpacing: 1.2,
         color: "#f8eedc",
@@ -1849,57 +2036,72 @@ function makeStyles(c: typeof paper) {
         marginBottom: 12,
       },
       coverSubtitle: {
+        ...f.body,
         fontSize: 8,
         lineHeight: 13,
         textAlign: "center",
         color: "#f8eedc",
       },
       coverFoot: {
+        ...f.body,
         fontSize: 6,
         letterSpacing: 1.2,
         color: "#f8eedc",
         marginTop: "auto",
       },
-      bookInfo: { paddingTop: 24, flex: 1, alignItems: "flex-start" },
+      bookInfo: {
+        paddingTop: room ? 24 : shelf ? 14 : 0,
+        flex: shelf ? undefined : 1,
+        alignItems: "flex-start",
+      },
       bookTitle: {
-        fontFamily: Platform.OS === "ios" ? "Georgia" : "serif",
-        fontSize: 32,
+        ...f.display,
+        fontSize: room ? 32 : shelf ? 22 : 20,
         letterSpacing: -0.8,
         color: c.ink,
-        marginTop: 12,
+        marginTop: room ? 12 : 0,
       },
-      author: { fontSize: 12, color: c.muted, marginTop: 8 },
+      author: { ...f.body, fontSize: 12, color: c.muted, marginTop: 8 },
       description: {
+        ...f.body,
         fontSize: 12,
         lineHeight: 22,
         color: c.muted,
         marginTop: 14,
         marginBottom: 17,
       },
-      facts: { flexDirection: "row", gap: 19 },
+      facts: {
+        flexDirection: "row",
+        flexWrap: "wrap",
+        columnGap: studio ? 12 : 19,
+      },
       primary: {
         minHeight: 46,
-        borderRadius: 6,
+        borderRadius: room ? 6 : 10,
         backgroundColor: c.accent,
-        paddingHorizontal: 20,
+        paddingHorizontal: studio ? 14 : 20,
         paddingVertical: 13,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
-        gap: 25,
-        marginTop: 21,
+        gap: room ? 25 : 8,
+        marginTop: room ? 21 : studio ? 12 : 16,
       },
-      primaryText: { color: c.paper, fontSize: 12, fontWeight: "600" },
-      voice: { fontSize: 9, color: c.muted, marginTop: 13 },
+      primaryText: { color: c.onAccent, fontSize: 12, ...f.bold },
+      voice: { ...f.body, fontSize: 9, color: c.muted, marginTop: 13 },
       progressBlock: { alignSelf: "stretch", marginTop: 18 },
       spaceBetween: { flexDirection: "row", justifyContent: "space-between" },
       progressTrack: {
-        height: 3,
+        height: shelf ? 5 : 3,
         backgroundColor: c.line,
         borderRadius: 3,
         marginTop: 6,
       },
-      progressFill: { height: 3, backgroundColor: c.accent, borderRadius: 3 },
+      progressFill: {
+        height: shelf ? 5 : 3,
+        backgroundColor: c.accent,
+        borderRadius: 3,
+      },
       footer: {
         flexDirection: "row",
         alignItems: "center",
@@ -1908,7 +2110,7 @@ function makeStyles(c: typeof paper) {
         paddingTop: 24,
       },
       footerText: {
-        fontFamily: Platform.OS === "ios" ? "Georgia" : "serif",
+        ...f.display,
         fontSize: 15,
         fontStyle: "italic",
         lineHeight: 21,
@@ -1924,7 +2126,7 @@ function makeStyles(c: typeof paper) {
       reader: { flex: 1 },
       readerTop: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 20 },
       readerTitle: {
-        fontFamily: Platform.OS === "ios" ? "Georgia" : "serif",
+        ...f.display,
         fontSize: 31,
         lineHeight: 36,
         letterSpacing: -0.7,
@@ -1950,7 +2152,7 @@ function makeStyles(c: typeof paper) {
       },
       segment: { paddingHorizontal: 11, paddingVertical: 10, borderRadius: 4 },
       segmentOn: { backgroundColor: c.paper },
-      segmentLabel: { fontSize: 10, color: c.ink },
+      segmentLabel: { ...f.body, fontSize: 10, color: c.ink },
       pageWrap: {
         flex: 1,
         margin: 16,
@@ -1991,7 +2193,7 @@ function makeStyles(c: typeof paper) {
         gap: 20,
       },
       nextTitle: {
-        fontFamily: Platform.OS === "ios" ? "Georgia" : "serif",
+        ...f.display,
         fontSize: 23,
         color: c.ink,
         marginTop: 8,
@@ -2018,12 +2220,12 @@ function makeStyles(c: typeof paper) {
       },
       playerTop: { flexDirection: "row", alignItems: "center", gap: 8 },
       playerTitle: {
-        fontFamily: Platform.OS === "ios" ? "Georgia" : "serif",
+        ...f.display,
         fontSize: 17,
         color: c.ink,
       },
       rateButton: { padding: 11 },
-      rateText: { fontSize: 12, fontWeight: "600", color: c.ink },
+      rateText: { fontSize: 12, ...f.medium, color: c.ink },
       playerControls: {
         flexDirection: "row",
         alignItems: "center",
@@ -2032,10 +2234,10 @@ function makeStyles(c: typeof paper) {
         marginTop: 4,
       },
       bigPlay: {
-        width: 52,
+        width: studio ? 56 : 52,
         height: 52,
         backgroundColor: c.accent,
-        borderRadius: 26,
+        borderRadius: room ? 26 : shelf ? 12 : 22,
         alignItems: "center",
         justifyContent: "center",
       },
@@ -2048,7 +2250,7 @@ function makeStyles(c: typeof paper) {
       },
       skipNumber: {
         fontSize: 11,
-        fontWeight: "600",
+        ...f.medium,
         color: c.muted,
       },
       seekRow: {
@@ -2057,11 +2259,17 @@ function makeStyles(c: typeof paper) {
         gap: 8,
         marginTop: 3,
       },
-      time: { fontSize: 9, color: c.muted, fontVariant: ["tabular-nums"] },
+      time: {
+        ...f.body,
+        fontSize: 9,
+        color: c.muted,
+        fontVariant: ["tabular-nums"],
+      },
       errorText: {
+        ...f.body,
         fontSize: 11,
         lineHeight: 18,
-        color: "#b34f3e",
+        color: c.error,
         paddingVertical: 8,
       },
       toast: {
@@ -2075,7 +2283,13 @@ function makeStyles(c: typeof paper) {
         gap: 10,
         alignItems: "center",
       },
-      toastText: { fontSize: 12, lineHeight: 18, color: c.paper, flex: 1 },
+      toastText: {
+        ...f.body,
+        fontSize: 12,
+        lineHeight: 18,
+        color: c.paper,
+        flex: 1,
+      },
       sheetBackdrop: {
         flex: 1,
         backgroundColor: "#18211680",
@@ -2104,7 +2318,7 @@ function makeStyles(c: typeof paper) {
         marginBottom: 17,
       },
       sheetTitle: {
-        fontFamily: Platform.OS === "ios" ? "Georgia" : "serif",
+        ...f.display,
         fontSize: 26,
         color: c.ink,
         flex: 1,
@@ -2118,8 +2332,8 @@ function makeStyles(c: typeof paper) {
         minHeight: 64,
       },
       chapterSelected: { backgroundColor: c.soft },
-      chapterNo: { fontSize: 10, color: c.muted, width: 20 },
-      chapterText: { fontSize: 13, lineHeight: 21, color: c.ink },
+      chapterNo: { ...f.body, fontSize: 10, color: c.muted, width: 20 },
+      chapterText: { ...f.body, fontSize: 13, lineHeight: 21, color: c.ink },
       bookmarkRow: {
         flexDirection: "row",
         gap: 10,
@@ -2128,13 +2342,35 @@ function makeStyles(c: typeof paper) {
         borderColor: c.line,
       },
       markText: {
-        fontFamily: Platform.OS === "ios" ? "Georgia" : "serif",
+        ...f.display,
         fontSize: 18,
         lineHeight: 27,
         color: c.ink,
         marginBottom: 7,
       },
       rates: { paddingBottom: 8 },
+      rail: {
+        width: 230,
+        flexGrow: 0,
+        paddingHorizontal: 8,
+        marginLeft: 12,
+      },
+      railTitle: {
+        ...f.display,
+        fontSize: 16,
+        color: c.ink,
+        paddingHorizontal: 12,
+        paddingBottom: 8,
+      },
+      railRow: {
+        minHeight: 44,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        borderRadius: 8,
+        justifyContent: "center",
+      },
+      railText: { ...f.body, fontSize: 13, color: c.ink },
+      railTextOn: { ...f.bold, color: c.accentDeep },
       rateOption: {
         padding: 16,
         borderRadius: 6,
@@ -2143,12 +2379,14 @@ function makeStyles(c: typeof paper) {
         justifyContent: "space-between",
       },
       fieldLabel: {
+        ...f.body,
         fontSize: 11,
         color: c.ink,
         marginBottom: 7,
         marginTop: 12,
       },
       input: {
+        ...f.body,
         minHeight: 45,
         borderRadius: 5,
         borderWidth: 1,

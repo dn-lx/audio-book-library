@@ -20,6 +20,8 @@ import {
   type ReadingSelection,
 } from "@pagechime/core";
 import { useReaderAccount } from "./ReaderAccount";
+import { lookType, useLook, usePageFonts } from "./theme";
+import { readerColors } from "./look";
 type Props = {
   book: Book;
   chapter: number;
@@ -51,6 +53,9 @@ export default function BookText({
   onNoText,
 }: Props) {
   const { read, store } = useReaderAccount();
+  const { look } = useLook(),
+    type = lookType[look],
+    pageFonts = usePageFonts(look);
   const web = useRef<WebView<{}>>(null);
   const [appearance, setAppearance] = useState(() => readingAppearance(null));
   const [loaded, setLoaded] = useState(false),
@@ -95,36 +100,7 @@ export default function BookText({
   const chapterNotes = notes.filter(
     (n) => n.bookId === book.id && n.chapter === readingChapter,
   );
-  const dark = theme === "night" || appearance.surface === "night";
-  const c = dark
-    ? {
-        paper: "#292f26",
-        ink: "#edf0e5",
-        muted: "#bdc5b4",
-        line: "#48513f",
-        accent: "#b7c69c",
-        highlight: "#575638",
-        soft: "#3d4833",
-      }
-    : appearance.surface === "sepia"
-      ? {
-          paper: "#f5ecd9",
-          ink: "#42382b",
-          muted: "#685b47",
-          line: "#d9cbb3",
-          accent: "#65704f",
-          highlight: "#e9d18f",
-          soft: "#e8dfc8",
-        }
-      : {
-          paper: "#fffefb",
-          ink: "#292e24",
-          muted: "#5c6254",
-          line: "#ddded2",
-          accent: "#65704f",
-          highlight: "#f4e5ab",
-          soft: "#e9eddf",
-        };
+  const c = readerColors(look, theme, appearance.surface);
   useEffect(() => {
     let alive = true;
     read("reading.appearance", null).then((v) => {
@@ -217,8 +193,19 @@ export default function BookText({
         c,
         context,
         ch.segments,
+        pageFonts,
       ),
-    [visible, ch.title, readingChapter, page, appearance, notes, theme],
+    [
+      visible,
+      ch.title,
+      readingChapter,
+      page,
+      appearance,
+      notes,
+      theme,
+      look,
+      pageFonts,
+    ],
   );
   const cue =
     active >= 0 ? activeWord(audioChapter.segments[active], time) : null;
@@ -261,7 +248,7 @@ export default function BookText({
       <View style={[s.head, { borderColor: c.line }]}>
         <Text
           numberOfLines={1}
-          style={[s.running, { color: c.muted, flex: 1 }]}
+          style={[s.running, type.body, { color: c.muted, flex: 1 }]}
         >
           {book.title.toUpperCase()}
         </Text>
@@ -351,11 +338,11 @@ export default function BookText({
         <View style={{ alignItems: "center" }}>
           <Text
             accessibilityLiveRegion="polite"
-            style={{ fontSize: 12, color: c.ink }}
+            style={[type.body, { fontSize: 12, color: c.ink }]}
           >
             Page {page + 1} of {Math.max(1, pages.length)}
           </Text>
-          <Text style={[s.small, { color: c.muted }]}>
+          <Text style={[s.small, type.body, { color: c.muted }]}>
             {readingProgress(
               book.chapters,
               readingAnchorAt(pages, page, readingChapter),
@@ -379,7 +366,7 @@ export default function BookText({
           style={s.follow}
         >
           <Feather name="headphones" size={15} color={c.accent} />
-          <Text style={{ color: c.accent, fontSize: 11 }}>
+          <Text style={[type.medium, { color: c.accent, fontSize: 11 }]}>
             {follow ? "Following audio" : "Follow audio"}
           </Text>
         </Pressable>
@@ -398,7 +385,7 @@ export default function BookText({
             )}
           </View>
         ) : (
-          <Text style={{ color: c.muted, fontSize: 10 }}>
+          <Text style={[type.body, { color: c.muted, fontSize: 10 }]}>
             Select text to keep it.
           </Text>
         )}
@@ -412,7 +399,7 @@ export default function BookText({
         <View style={s.scrim}>
           <View style={[s.panel, { backgroundColor: c.paper }]}>
             <View style={s.panelHead}>
-              <Text style={[s.panelTitle, { color: c.ink }]}>
+              <Text style={[s.panelTitle, type.display, { color: c.ink }]}>
                 Make yourself comfortable.
               </Text>
               {button("Close reading appearance", "x", () =>
@@ -420,7 +407,7 @@ export default function BookText({
               )}
             </View>
             <View style={s.optionRow}>
-              <Text style={{ color: c.ink }}>Text size</Text>
+              <Text style={[type.body, { color: c.ink }]}>Text size</Text>
               {button(
                 "Smaller reading text",
                 "minus",
@@ -431,7 +418,9 @@ export default function BookText({
                   })),
                 appearance.size <= 17,
               )}
-              <Text style={{ color: c.ink }}>{appearance.size}</Text>
+              <Text style={[type.body, { color: c.ink }]}>
+                {appearance.size}
+              </Text>
               {button(
                 "Larger reading text",
                 "plus",
@@ -472,7 +461,7 @@ export default function BookText({
               ] as const
             ).map((option) => (
               <View key={option.key} style={{ marginTop: 20 }}>
-                <Text style={{ fontSize: 12, color: c.muted, marginBottom: 8 }}>
+                <Text style={[type.body, s.optionLabel, { color: c.muted }]}>
                   {option.label}
                 </Text>
                 <View style={s.optionRow}>
@@ -508,7 +497,7 @@ export default function BookText({
                           onTheme(value === "night" ? "night" : "paper");
                       }}
                     >
-                      <Text style={{ color: c.ink, fontSize: 12 }}>
+                      <Text style={[type.body, { color: c.ink, fontSize: 12 }]}>
                         {option.labels[i]}
                       </Text>
                     </Pressable>
@@ -521,7 +510,7 @@ export default function BookText({
               onPress={() => setSettings(false)}
               style={[s.done, { backgroundColor: c.accent }]}
             >
-              <Text style={{ color: dark ? "#292e24" : "#fffefb" }}>
+              <Text style={[type.bold, { color: c.onAccent }]}>
                 Back to my book
               </Text>
             </Pressable>
@@ -594,7 +583,8 @@ const s = StyleSheet.create({
     alignSelf: "center",
   },
   panelHead: { flexDirection: "row", alignItems: "center", gap: 8 },
-  panelTitle: { fontFamily: "serif", fontSize: 26, flex: 1 },
+  panelTitle: { fontSize: 26, flex: 1 },
+  optionLabel: { fontSize: 12, marginBottom: 8 },
   optionRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   option: {
     flex: 1,
