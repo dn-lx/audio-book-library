@@ -7,6 +7,7 @@
     "packages/*"
   ],
   "scripts": {
+    "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "dev": "npm run dev -w @pagechime/web",
@@ -26,6 +27,9 @@
     "@types/node": "^24.0.0",
     "@types/react": "~19.3.0",
     "esbuild": "^0.25.12",
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "~58.0.4",
+    "eslint-config-next": "^16.4.6",
     "prettier": "^3.6.2",
     "tsx": "^4.20.6",
     "typescript": "~6.0.3"

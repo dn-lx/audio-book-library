@@ -66,7 +66,7 @@ export default function SharedBookUpload({
       active = false;
     };
   }, []);
-  function useTemplate(b: SharedBookPackage) {
+  function applyTemplate(b: SharedBookPackage) {
     b = sharedDescription(b);
     setTemplate(b);
     setTitle(b.title || "");
@@ -199,7 +199,7 @@ export default function SharedBookUpload({
               onChange={(e) => {
                 setDraft(e.target.value);
                 const d = drafts.find((d) => d.id === e.target.value);
-                if (d) useTemplate(d.package);
+                if (d) applyTemplate(d.package);
               }}
             >
               <option value="">New book</option>
@@ -387,7 +387,7 @@ export default function SharedBookUpload({
                   if (f) {
                     if (f.size > 100000)
                       throw Error("Choose a smaller book description.");
-                    useTemplate(JSON.parse(await f.text()));
+                    applyTemplate(JSON.parse(await f.text()));
                   }
                 } catch (e) {
                   setError((e as Error).message);
