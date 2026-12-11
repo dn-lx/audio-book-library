@@ -7,7 +7,7 @@
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
     "splash": {
-      "backgroundColor": "#f5f3ec",
+      "backgroundColor": "#ffffff",
       "image": "./assets/icon.png",
       "resizeMode": "contain"
     },

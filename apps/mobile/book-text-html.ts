@@ -31,9 +31,18 @@ export function bookTextHtml(
     accent: string;
     highlight: string;
     soft: string;
+    spoken?: string;
+    spokenInk?: string;
   },
   context = "",
   segments: Segment[] = [],
+  fonts?: {
+    face: string;
+    reading: string;
+    sans: string;
+    display: string;
+    weight: number;
+  },
 ) {
   const fragments = readingParagraphs(page)
     .map((group) => {
@@ -59,8 +68,17 @@ export function bookTextHtml(
         .join("")}</p>`;
     })
     .join("");
+  const spoken = colors.spoken || "#ced7b4",
+    spokenInk = colors.spokenInk || "#26301d",
+    body =
+      appearance.font === "serif"
+        ? fonts?.reading || "Georgia,serif"
+        : fonts?.sans || "system-ui,sans-serif",
+    heading = fonts
+      ? `${fonts.weight} 28px/1.2 ${fonts.display}`
+      : "normal 28px/1.2 Georgia,serif";
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5"><style>
-*{box-sizing:border-box}body{margin:0;padding:25px ${appearance.width === "wide" ? 18 : 27}px;background:${colors.paper};color:${colors.ink};font-family:${appearance.font === "serif" ? "Georgia,serif" : "system-ui,sans-serif"};font-size:${appearance.size}px;line-height:${appearance.leading};overflow-wrap:anywhere;-webkit-text-size-adjust:100%}h1{font:normal 28px/1.2 Georgia,serif;text-align:center;margin:15px 0 30px}.chapter{font:9px system-ui;letter-spacing:.18em;text-align:center;color:${colors.muted}}p{position:relative;white-space:pre-wrap;margin:0 0 19px;padding:3px 5px;border-radius:3px}.spoken{background:${colors.soft}}.heading{font:500 13px/1.7 system-ui;letter-spacing:.07em}.spoken-word{background:#ced7b4;color:#26301d;border-radius:.15em;box-shadow:0 0 0 2px #ced7b4}mark,::selection{background:${colors.highlight};color:inherit}button{position:absolute;left:-25px;top:0;width:25px;min-height:44px;padding:0;background:none;border:0;color:${colors.accent};font-size:14px}button:focus-visible{outline:2px solid ${colors.accent}}.end{width:25px;height:1px;background:${colors.line};margin:30px auto}
+${fonts?.face || ""}*{box-sizing:border-box}body{margin:0;padding:25px ${appearance.width === "wide" ? 18 : 27}px;background:${colors.paper};color:${colors.ink};font-family:${body};font-size:${appearance.size}px;line-height:${appearance.leading};overflow-wrap:anywhere;-webkit-text-size-adjust:100%}h1{font:${heading};text-align:center;margin:15px 0 30px}.chapter{font:9px system-ui;letter-spacing:.18em;text-align:center;color:${colors.muted}}p{position:relative;white-space:pre-wrap;margin:0 0 19px;padding:3px 5px;border-radius:3px}.spoken{background:${colors.soft}}.heading{font:500 13px/1.7 system-ui;letter-spacing:.07em}.spoken-word{background:${spoken};color:${spokenInk};border-radius:.15em;box-shadow:0 0 0 2px ${spoken}}mark,::selection{background:${colors.highlight};color:inherit}button{position:absolute;left:-25px;top:0;width:25px;min-height:44px;padding:0;background:none;border:0;color:${colors.accent};font-size:14px}button:focus-visible{outline:2px solid ${colors.accent}}.end{width:25px;height:1px;background:${colors.line};margin:30px auto}
 </style><body>${first ? `<div class="chapter">CHAPTER ${chapter + 1}</div><h1>${escape(title)}</h1>` : ""}<article aria-label="Book text">${fragments}</article><div class="end"></div><script>
 const send=x=>window.ReactNativeWebView?.postMessage(JSON.stringify({...x,context:${JSON.stringify(context).replace(/</g, "\\u003c")}}));
 document.addEventListener('click',e=>{const b=e.target.closest('[data-listen]');if(b)send({type:'listen',segment:Number(b.dataset.listen)});});

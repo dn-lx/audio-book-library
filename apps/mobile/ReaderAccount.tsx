@@ -2,6 +2,7 @@ import React, {
   createContext,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -29,6 +30,9 @@ import {
   type ReaderSession,
   type CloudItem,
 } from "@pagechime/core";
+import { StatusBar } from "expo-status-bar";
+import { isDark, lookColors, type Colors, type LookId } from "./look";
+import { lookType, useLook } from "./theme";
 const BASE =
   "https://wbqnctrvxohxwiaignhg.supabase.co/functions/v1/book-reader-api";
 const SESSION = "reader.session.v1";
@@ -80,6 +84,10 @@ export default function ReaderAccountGate({
     [activate, setActivate] = useState(false),
     [register, setRegister] = useState(false),
     [showPassword, setShowPassword] = useState(false);
+  // Sign-in follows the device theme; the paper/night setting is per account.
+  const { look } = useLook(),
+    colors = lookColors(look, "paper"),
+    styles = useMemo(() => makeStyles(lookColors(look, "paper"), look), [look]);
   const generation = useRef(0);
   const engine = useRef<ReaderSync | null>(null),
     timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -322,17 +330,34 @@ export default function ReaderAccountGate({
       isGuest: true,
       storageId,
       requestAccount: () => void leave(),
-      api: Object.assign(async () => {
-        throw new ReaderApiError("Sign in to save your reading.", 401);
-      }, {
-        listNarrationEngines: async () => { throw new ReaderApiError("Sign in to save your reading.", 401); },
-        grantCredit: async () => { throw new ReaderApiError("Sign in to save your reading.", 401); },
-        createNarrationJob: async () => { throw new ReaderApiError("Sign in to save your reading.", 401); },
-        listNarrationJobs: async () => { throw new ReaderApiError("Sign in to save your reading.", 401); },
-        getNarrationBundle: async () => { throw new ReaderApiError("Sign in to save your reading.", 401); },
-        authConfig: async () => { throw new ReaderApiError("Sign in to save your reading.", 401); },
-        supabaseLogin: async () => { throw new ReaderApiError("Sign in to save your reading.", 401); },
-      }) as ReturnType<typeof readerClient>,
+      api: Object.assign(
+        async () => {
+          throw new ReaderApiError("Sign in to save your reading.", 401);
+        },
+        {
+          listNarrationEngines: async () => {
+            throw new ReaderApiError("Sign in to save your reading.", 401);
+          },
+          grantCredit: async () => {
+            throw new ReaderApiError("Sign in to save your reading.", 401);
+          },
+          createNarrationJob: async () => {
+            throw new ReaderApiError("Sign in to save your reading.", 401);
+          },
+          listNarrationJobs: async () => {
+            throw new ReaderApiError("Sign in to save your reading.", 401);
+          },
+          getNarrationBundle: async () => {
+            throw new ReaderApiError("Sign in to save your reading.", 401);
+          },
+          authConfig: async () => {
+            throw new ReaderApiError("Sign in to save your reading.", 401);
+          },
+          supabaseLogin: async () => {
+            throw new ReaderApiError("Sign in to save your reading.", 401);
+          },
+        },
+      ) as ReturnType<typeof readerClient>,
       read: async <T,>(key: string, fallback: T) =>
         (values.get(key) as T) ?? fallback,
       store: async (key, value) => {
@@ -352,6 +377,7 @@ export default function ReaderAccountGate({
     );
   return (
     <SafeAreaView style={styles.root}>
+      <StatusBar style={isDark(look, "paper") ? "light" : "dark"} />
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.content}
@@ -373,7 +399,7 @@ export default function ReaderAccountGate({
           their own.
         </Text>
         {loading ? (
-          <ActivityIndicator color="#65704f" />
+          <ActivityIndicator color={colors.accent} />
         ) : (
           <>
             {activate && (
@@ -548,65 +574,96 @@ export default function ReaderAccountGate({
     </SafeAreaView>
   );
 }
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#f5f3ec" },
-  content: {
-    flexGrow: 1,
-    justifyContent: "center",
-    padding: 30,
-    maxWidth: 500,
-    width: "100%",
-    alignSelf: "center",
-  },
-  emblem: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    backgroundColor: "#e5e9d9",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 20,
-  },
-  wordmark: {
-    fontFamily: "serif",
-    fontSize: 30,
-    color: "#292e24",
-    marginBottom: 30,
-  },
-  leaf: { fontSize: 48, color: "#65704f" },
-  eyebrow: {
-    fontSize: 10,
-    letterSpacing: 2,
-    color: "#686e60",
-    marginBottom: 15,
-  },
-  title: {
-    fontFamily: "serif",
-    fontSize: 43,
-    color: "#292e24",
-    letterSpacing: -1.4,
-    marginBottom: 16,
-  },
-  intro: { fontSize: 15, lineHeight: 24, color: "#686e60", marginBottom: 30 },
-  label: { fontSize: 13, color: "#292e24", marginBottom: 9, marginTop: 15 },
-  input: {
-    backgroundColor: "#fffefb",
-    borderWidth: 1,
-    borderColor: "#ddded2",
-    borderRadius: 10,
-    padding: 15,
-    fontSize: 16,
-    color: "#292e24",
-  },
-  hint: { fontSize: 12, lineHeight: 19, color: "#686e60", marginTop: 15 },
-  error: { fontSize: 13, color: "#94382e", paddingVertical: 12 },
-  primary: {
-    backgroundColor: "#65704f",
-    padding: 18,
-    borderRadius: 10,
-    marginTop: 24,
-    alignItems: "center",
-  },
-  primaryText: { color: "#fff", fontSize: 15 },
-  link: { color: "#65704f", textAlign: "center", padding: 20, fontSize: 13 },
-});
+function makeStyles(c: Colors, look: LookId) {
+  const f = lookType[look],
+    room = look === "room",
+    radius = room ? 10 : 12;
+  return StyleSheet.create({
+    root: { flex: 1, backgroundColor: c.bg },
+    content: {
+      flexGrow: 1,
+      justifyContent: "center",
+      padding: 30,
+      maxWidth: 500,
+      width: "100%",
+      alignSelf: "center",
+    },
+    emblem: {
+      width: 70,
+      height: 70,
+      borderRadius: 35,
+      backgroundColor: c.soft,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 20,
+    },
+    wordmark: {
+      ...f.display,
+      fontSize: 30,
+      color: c.ink,
+      marginBottom: 30,
+    },
+    leaf: { fontSize: 48, color: c.accent },
+    eyebrow: {
+      fontSize: 10,
+      ...f.body,
+      letterSpacing: 2,
+      color: c.muted,
+      marginBottom: 15,
+    },
+    title: {
+      ...f.display,
+      fontSize: 43,
+      color: c.ink,
+      letterSpacing: -1.4,
+      marginBottom: 16,
+    },
+    intro: {
+      ...f.body,
+      fontSize: 15,
+      lineHeight: 24,
+      color: c.muted,
+      marginBottom: 30,
+    },
+    label: {
+      ...f.body,
+      fontSize: 13,
+      color: c.ink,
+      marginBottom: 9,
+      marginTop: 15,
+    },
+    input: {
+      ...f.body,
+      backgroundColor: c.paper,
+      borderWidth: 1,
+      borderColor: c.line,
+      borderRadius: radius,
+      padding: 15,
+      fontSize: 16,
+      color: c.ink,
+    },
+    hint: {
+      ...f.body,
+      fontSize: 12,
+      lineHeight: 19,
+      color: c.muted,
+      marginTop: 15,
+    },
+    error: { ...f.body, fontSize: 13, color: c.error, paddingVertical: 12 },
+    primary: {
+      backgroundColor: c.accent,
+      padding: 18,
+      borderRadius: radius,
+      marginTop: 24,
+      alignItems: "center",
+    },
+    primaryText: { ...(room ? {} : f.bold), color: c.onAccent, fontSize: 15 },
+    link: {
+      ...f.body,
+      color: c.accent,
+      textAlign: "center",
+      padding: 20,
+      fontSize: 13,
+    },
+  });
+}
