@@ -23,8 +23,8 @@ import {
   formatTime,
   listeningLength,
   ReaderAccount,
-} from "@pagechime/core";
-import { type ReaderNote } from "@pagechime/core";
+} from "@audio-book-library/core";
+import { type ReaderNote } from "@audio-book-library/core";
 import { ReadingNavigation } from "../../lib/playback";
 import { AudioBars } from "../player/player";
 import { IconButton } from "../../components/icon-button";

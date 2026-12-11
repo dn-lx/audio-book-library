@@ -34,7 +34,7 @@ import {
   ReaderSync,
   type ReaderSession,
   type CloudItem,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 import { StatusBar } from "expo-status-bar";
 import { isDark, lookColors, type Colors, type LookId } from "./look";
 import { lookType, useLook } from "./theme";

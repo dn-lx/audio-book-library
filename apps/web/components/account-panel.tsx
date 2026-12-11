@@ -4,7 +4,7 @@
  * administrators can also invite readers, grant audio credit and pause accounts.
  */
 import { useEffect, useState } from "react";
-import { formatUsd, readerClient, syncConflictMessage } from "@pagechime/core";
+import { formatUsd, readerClient, syncConflictMessage } from "@audio-book-library/core";
 import { useAccount } from "../lib/account";
 import SyncChoice from "./sync-choice";
 const api = readerClient("/api/reader");

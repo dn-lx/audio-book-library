@@ -266,7 +266,7 @@ def process_claimed_job(
         report("packaging", 95, "Packaging bundle")
         zip_path = job_dir / f"{job_id}.zip"
         voice_label = _humanize_preset(preset, voice_sample is not None)
-        cn.build_pagechime_bundle(source, audios, zip_path, voice_label)
+        cn.build_audio_book_bundle(source, audios, zip_path, voice_label)
         upload_file(upload_url, zip_path)
         stop.set()
         try:

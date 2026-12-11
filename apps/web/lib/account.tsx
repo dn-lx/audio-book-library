@@ -4,7 +4,7 @@
  * account-gate.tsx fills it; components read it with useAccount().
  */
 import { createContext, useContext } from "react";
-import type { ReaderAccount } from "@pagechime/core";
+import type { ReaderAccount } from "@audio-book-library/core";
 import type { ReaderStorage } from "./storage";
 export const AccountContext = createContext<{
   account: ReaderAccount | null;

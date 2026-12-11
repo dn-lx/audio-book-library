@@ -5,7 +5,7 @@ import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import * as Picker from "expo-document-picker";
 import * as FS from "expo-file-system/legacy";
-import { type Book, validateTimedBook } from "@pagechime/core";
+import { type Book, validateTimedBook } from "@audio-book-library/core";
 import NativePdf from "../../native-pdf";
 import type { makeStyles } from "../../styles";
 import type { Entry } from "../../types";

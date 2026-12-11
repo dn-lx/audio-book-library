@@ -19,7 +19,7 @@ import {
   clamp,
   segmentAt,
   adjacentListeningChapter,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 import { catalog } from "../../assets/catalog.generated";
 import type { Entry } from "../../types";
 import type { Dispatch, SetStateAction, RefObject } from "react";

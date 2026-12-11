@@ -16,9 +16,9 @@ import {
   type Bookmark,
   type ReadingAnchor,
   type ReadingSelection,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 import ThemePicker from "../../theme-picker";
-import type { ReaderNote, ReaderSession } from "@pagechime/core";
+import type { ReaderNote, ReaderSession } from "@audio-book-library/core";
 import type { Entry } from "../../types";
 import { Button } from "../../components/button";
 import { ImportBook } from "../import/import-book";

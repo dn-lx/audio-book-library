@@ -1,5 +1,5 @@
 ---
-name: pagechime
+name: audio-book-library
 description: Project-specific durable guidance for Pagechime · Read & Listen.
 ---
 

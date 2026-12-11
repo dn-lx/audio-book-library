@@ -178,7 +178,7 @@ flowchart TD
   entry["index.ts"] --> app["App.tsx"]
   app --> look["LookProvider<br/>theme.tsx"]
   look --> gate["ReaderAccountGate<br/>reader-account.tsx"]
-  gate --> main["PagechimeApp<br/>shelf, reader, player"]
+  gate --> main["AudioBookLibraryApp<br/>shelf, reader, player"]
   main --> head["app-header.tsx<br/>top bar"]
   main --> shelf["shelf-screen.tsx<br/>bookshelf"]
   main --> open["reader-screen.tsx<br/>the open book"]

@@ -5,7 +5,7 @@ import {
   segmentAt,
   type Book,
   type Progress,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 
 /** Shelf percentage for a saved place, measured the same way as the reader's footer. */
 export function savedPlacePercent(book: Book, progress: Progress, following: boolean) {

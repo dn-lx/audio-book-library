@@ -9,7 +9,7 @@
 
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { Check, List } from "@phosphor-icons/react";
-import { validateBook, humanizeVoiceLabel } from "@pagechime/core";
+import { validateBook, humanizeVoiceLabel } from "@audio-book-library/core";
 import SyncChoice from "../../components/sync-choice";
 import { CreateAudioDialog } from "../../components/voice-picker";
 import AccountPanel from "../../components/account-panel";

@@ -1,6 +1,6 @@
 // Adding a bookmark, and the keyboard shortcuts of this screen.
 import { useCallback, useEffect } from "react";
-import { type Book, type Bookmark, segmentAt } from "@pagechime/core";
+import { type Book, type Bookmark, segmentAt } from "@audio-book-library/core";
 import { ReadingNavigation } from "../../lib/playback";
 import type { Dispatch, SetStateAction } from "react";
 

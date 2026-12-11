@@ -1,6 +1,6 @@
 // Loads the shelf: books on this device, the built-in library and shared books.
 import { useCallback } from "react";
-import { type Book, validateBook } from "@pagechime/core";
+import { type Book, validateBook } from "@audio-book-library/core";
 import { materialize, type StoredBook } from "../../lib/storage";
 import { sharedCatalog } from "../../lib/shared-library";
 import type { Dispatch, SetStateAction, RefObject } from "react";

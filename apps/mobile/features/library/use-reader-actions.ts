@@ -11,8 +11,8 @@ import {
   adjacentListeningChapter,
   firstListeningChapter,
   skipListeningPosition,
-} from "@pagechime/core";
-import type { Chapter, Segment } from "@pagechime/core";
+} from "@audio-book-library/core";
+import type { Chapter, Segment } from "@audio-book-library/core";
 import type { Entry } from "../../types";
 import type { RefObject, Dispatch, SetStateAction } from "react";
 

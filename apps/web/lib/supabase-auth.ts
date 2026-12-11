@@ -3,7 +3,7 @@
  * is exchanged with our reader API for a normal reader session.
  */
 // Email and Google sign-in through Neon Auth. (The file keeps its old name so the move stays small.)
-import { readerClient, type ReaderSession } from "@pagechime/core";
+import { readerClient, type ReaderSession } from "@audio-book-library/core";
 const reader = readerClient("/api/reader");
 const pending = "pagechime.auth.oauth";
 

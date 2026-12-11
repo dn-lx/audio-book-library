@@ -10,7 +10,7 @@ import {
   type ReadingPage,
   type ReadingAppearance,
   type ReaderNote,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 const escape = (text: string) =>
   text.replace(
     /[&<>"']/g,

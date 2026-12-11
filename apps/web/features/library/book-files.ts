@@ -1,6 +1,6 @@
 // Small helpers about a book's files, editions and web address.
 
-import { type Book } from "@pagechime/core";
+import { type Book } from "@audio-book-library/core";
 
 /** Object URLs created for a materialized local book. */
 export const blobUrls = (book: Book) =>

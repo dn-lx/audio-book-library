@@ -13,7 +13,7 @@ import {
   User,
   Palette,
 } from "@phosphor-icons/react";
-import { type Book, ReaderAccount } from "@pagechime/core";
+import { type Book, ReaderAccount } from "@audio-book-library/core";
 import { ReadingNavigation } from "../../lib/playback";
 import { IconButton } from "../../components/icon-button";
 import type { Dispatch, SetStateAction, RefObject } from "react";

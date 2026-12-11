@@ -3,7 +3,7 @@
 // The cover of a book.
 
 import { useState } from "react";
-import { type Book } from "@pagechime/core";
+import { type Book } from "@audio-book-library/core";
 
 /** Cover image URL for a book, or undefined after it fails; resets when the book or URL changes. */
 export function useCoverImage(book: Book) {

@@ -1,6 +1,6 @@
 // Opening and leaving a book, kept in step with the browser address and Back button.
 import { useEffect, useState } from "react";
-import { type Book } from "@pagechime/core";
+import { type Book } from "@audio-book-library/core";
 import { addressedBook } from "./book-files";
 import type { Dispatch, SetStateAction, RefObject } from "react";
 import type { ReadingNavigation } from "../../lib/playback";

@@ -12,7 +12,7 @@ import {
   ReaderAccount,
   NarrationJob,
   BookEdition,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 import { savedPlacePercent } from "../../lib/saved-percent";
 import { activeJob } from "../narration/job-status";
 import { IconButton } from "../../components/icon-button";

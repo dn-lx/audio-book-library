@@ -2,8 +2,8 @@
 
 // The page shown while a book is open: chapter list and reader.
 import { motion } from "motion/react";
-import { type Book, type Bookmark } from "@pagechime/core";
-import { type ReaderNote } from "@pagechime/core";
+import { type Book, type Bookmark } from "@audio-book-library/core";
+import { type ReaderNote } from "@audio-book-library/core";
 import { ReadingNavigation } from "../../lib/playback";
 import Reader, {
   type AnnotationDraft,

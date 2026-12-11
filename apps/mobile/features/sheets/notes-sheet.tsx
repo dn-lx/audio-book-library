@@ -11,8 +11,8 @@ import {
   BoxShadowValue,
 } from "react-native";
 import { AudioPlayer } from "expo-audio";
-import { type ReadingAnchor, type ReadingSelection } from "@pagechime/core";
-import type { ReaderNote } from "@pagechime/core";
+import { type ReadingAnchor, type ReadingSelection } from "@audio-book-library/core";
+import type { ReaderNote } from "@audio-book-library/core";
 import type { Entry } from "../../types";
 import type { Dispatch, SetStateAction, RefObject } from "react";
 import type { Colors } from "../../look";

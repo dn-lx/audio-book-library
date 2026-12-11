@@ -1,8 +1,8 @@
 "use client";
 
 // The reader's notes: write, edit, delete and jump back to the passage.
-import { type Book } from "@pagechime/core";
-import { type ReaderNote } from "@pagechime/core";
+import { type Book } from "@audio-book-library/core";
+import { type ReaderNote } from "@audio-book-library/core";
 import Modal from "../../components/modal";
 import { ReadingNavigation } from "../../lib/playback";
 import { type AnnotationDraft } from "../reader/book-reader";

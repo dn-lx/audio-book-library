@@ -23,7 +23,7 @@ import {
   type ReadingAnchor,
   type ReadingAppearance,
   type ReadingSelection,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 import { useReaderAccount } from "./reader-account";
 import { lookType, useLook, usePageFonts } from "./theme";
 import { readerColors } from "./look";

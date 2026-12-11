@@ -1,5 +1,5 @@
 // Saving a book for offline use and removing an imported book.
-import { type Book } from "@pagechime/core";
+import { type Book } from "@audio-book-library/core";
 import { ReadingNavigation } from "../../lib/playback";
 import type { Dispatch, SetStateAction } from "react";
 

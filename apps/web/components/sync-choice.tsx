@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { syncConflictMessage } from "@pagechime/core";
+import { syncConflictMessage } from "@audio-book-library/core";
 import { useAccount } from "../lib/account";
 
 /** The two ways out of a note or bookmark that changed on two devices. */

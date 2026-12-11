@@ -9,7 +9,7 @@ import {
   BoxShadowValue,
 } from "react-native";
 import { AudioStatus } from "expo-audio";
-import { type ReadingAnchor } from "@pagechime/core";
+import { type ReadingAnchor } from "@audio-book-library/core";
 import { Colors } from "../../look";
 import type { Entry } from "../../types";
 import type { RefObject, Dispatch, SetStateAction } from "react";

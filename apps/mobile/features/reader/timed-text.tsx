@@ -4,9 +4,9 @@ import {
   type Progress,
   type ReadingAnchor,
   type ReadingSelection,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 import BookText from "../../book-text";
-import type { ReaderNote } from "@pagechime/core";
+import type { ReaderNote } from "@audio-book-library/core";
 import type { Entry } from "../../types";
 import type { Dispatch, SetStateAction, RefObject } from "react";
 

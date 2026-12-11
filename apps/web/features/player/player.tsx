@@ -15,7 +15,7 @@ import {
   ArrowClockwise,
   DotsThree,
 } from "@phosphor-icons/react";
-import { clamp, formatTime } from "@pagechime/core";
+import { clamp, formatTime } from "@audio-book-library/core";
 import { type Playback } from "../../lib/playback";
 import { useCoverImage } from "../library/book-cover";
 import { IconButton } from "../../components/icon-button";

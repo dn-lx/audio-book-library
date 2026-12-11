@@ -15,9 +15,9 @@ import {
   type Progress,
   type ReadingAnchor,
   type ReadingSelection,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 import NativePdf from "../../native-pdf";
-import type { Chapter, ReaderNote } from "@pagechime/core";
+import type { Chapter, ReaderNote } from "@audio-book-library/core";
 import type { Entry } from "../../types";
 import { Button } from "../../components/button";
 import { ChapterRail } from "./chapter-rail";

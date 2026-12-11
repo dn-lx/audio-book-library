@@ -12,8 +12,8 @@ import {
 import Feather from "@expo/vector-icons/Feather";
 import { AudioPlayer } from "expo-audio";
 import * as FS from "expo-file-system/legacy";
-import { type Progress, clamp, listeningLength } from "@pagechime/core";
-import type { Book } from "@pagechime/core";
+import { type Progress, clamp, listeningLength } from "@audio-book-library/core";
+import type { Book } from "@audio-book-library/core";
 import type { Entry } from "../../types";
 import { Button } from "../../components/button";
 import type { Colors } from "../../look";

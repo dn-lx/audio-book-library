@@ -6,13 +6,13 @@ import {
   narrationParts,
   type ReaderNote,
   type ReadingFragment,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 
 /** Wraps words and saved highlights in tags so they can be coloured. */
 export function markedText(
   fragment: ReadingFragment,
   notes: ReaderNote[],
-  segment: import("@pagechime/core").Segment,
+  segment: import("@audio-book-library/core").Segment,
   current: number | undefined,
 ) {
   return narrationParts(

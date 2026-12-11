@@ -18,7 +18,7 @@ import {
   ReadingAnchor,
   Chapter,
   Book,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 import Modal from "../../components/modal";
 import { AppearanceDialog } from "./appearance-dialog";
 import type { Dispatch, SetStateAction, ReactNode, RefObject } from "react";

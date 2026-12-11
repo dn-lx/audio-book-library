@@ -8,7 +8,7 @@ import {
   ReadingPage,
   ReadingAnchor,
   Book,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 import type { Dispatch, SetStateAction } from "react";
 import { ReadingNavigation } from "../../lib/playback";
 

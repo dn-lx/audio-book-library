@@ -3,7 +3,7 @@
  * small settings, places, bookmarks and notes (localStorage), kept apart per account.
  * Created by account-gate.tsx, used all over the app.
  */
-import type { Book, EditionRecord, NormalizedBookSource } from "@pagechime/core";
+import type { Book, EditionRecord, NormalizedBookSource } from "@audio-book-library/core";
 // Legacy names are a persistence contract; retain account data across brand updates.
 /** `book`, `audio` and the optional audio editions come from EditionRecord. */
 export type StoredBook = EditionRecord & {

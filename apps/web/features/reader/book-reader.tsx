@@ -20,7 +20,7 @@ import {
   segmentAt,
   adjacentListeningChapter,
   type Progress,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 import { useAccount } from "../../lib/account";
 import { PdfPage } from "../../components/pdf-page";
 import type { Props } from "./types";

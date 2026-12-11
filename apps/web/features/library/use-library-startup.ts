@@ -1,6 +1,6 @@
 // First load: books, theme, saved bookmarks, install prompt and offline copies.
 import { useEffect } from "react";
-import { type Book, type Bookmark } from "@pagechime/core";
+import { type Book, type Bookmark } from "@audio-book-library/core";
 import { sharedCatalog } from "../../lib/shared-library";
 import type { Dispatch, SetStateAction, RefObject } from "react";
 

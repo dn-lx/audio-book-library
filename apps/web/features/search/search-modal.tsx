@@ -4,7 +4,7 @@
 
 import { useMemo, useState } from "react";
 import { Headphones, MagnifyingGlass } from "@phosphor-icons/react";
-import { type Book } from "@pagechime/core";
+import { type Book } from "@audio-book-library/core";
 import Modal from "../../components/modal";
 
 /** The search dialog. */

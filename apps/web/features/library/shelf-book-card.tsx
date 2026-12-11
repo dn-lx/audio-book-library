@@ -10,7 +10,7 @@ import {
   humanizeVoiceLabel,
   NarrationJob,
   BookEdition,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 import { jobStatus } from "../narration/job-status";
 import { IconButton, spring } from "../../components/icon-button";
 import { Cover } from "./book-cover";

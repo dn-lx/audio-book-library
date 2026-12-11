@@ -1,6 +1,6 @@
 // Safe, one-at-a-time edits of the books stored on this device.
 import { useRef } from "react";
-import { type Book, type Progress, switchProgress } from "@pagechime/core";
+import { type Book, type Progress, switchProgress } from "@audio-book-library/core";
 import { materialize, type StoredBook } from "../../lib/storage";
 import { ReadingNavigation } from "../../lib/playback";
 import { blobUrls } from "./book-files";

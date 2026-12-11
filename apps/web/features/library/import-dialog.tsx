@@ -1,7 +1,7 @@
 "use client";
 
 // Adding your own book, then showing or opening it.
-import { type Book } from "@pagechime/core";
+import { type Book } from "@audio-book-library/core";
 import AddBookWizard from "../../components/add-book-wizard";
 import type { Dispatch, SetStateAction, RefObject } from "react";
 

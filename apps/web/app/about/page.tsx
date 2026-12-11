@@ -18,7 +18,7 @@ const architecture = [
 const technologies = [
   { title: "Web App", icon: Browser, detail: "Next.js 16 static export, React 19, TypeScript, Motion, Phosphor Icons and self-hosted variable fonts. PDF.js renders original pages, and the PWA service worker supports offline reading." },
   { title: "Mobile App", icon: DeviceMobile, detail: "Expo 58 and React Native 0.88, with expo-audio for playback, expo-secure-store for session credentials, and AsyncStorage for preferences and reading state." },
-  { title: "Shared Core", icon: Stack, detail: "@pagechime/core handles book validation, reading positions, word timing and voice labels across web and mobile." },
+  { title: "Shared Core", icon: Stack, detail: "@audio-book-library/core handles book validation, reading positions, word timing and voice labels across web and mobile." },
   { title: "Hosting & Edge", icon: Cloud, detail: "Netlify serves the web app. Its Functions and Edge backend for the frontend connect to Supabase Edge Functions running on Deno." },
   { title: "Audio & Alignment", icon: Headphones, detail: "On request, PageChime sends book text to Alibaba Cloud DashScope for Qwen-Audio 3.1 Plus narration, with automatic fallback to Modal serverless GPU narration. FFmpeg masters audio to −18 LUFS. faster-whisper and stable-ts align the recording to the text." },
 ];

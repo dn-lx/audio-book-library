@@ -5,7 +5,7 @@ import {
   type NarrationJob,
   type NormalizedBookSource,
   ReaderAccount,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 import { type StoredBook } from "../../lib/storage";
 import { type VoicePick } from "../../components/voice-picker";
 import { api, progressUnavailable, activeJob } from "../narration/job-status";

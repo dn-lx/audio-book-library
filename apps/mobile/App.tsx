@@ -23,12 +23,12 @@ import {
   type Progress,
   type ReadingAnchor,
   type ReadingSelection,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 import { catalog } from "./assets/catalog.generated";
 import ReaderAccountGate, { useReaderAccount } from "./reader-account";
 import { LookProvider, lookType, useLook } from "./theme";
 import { isDark, lookColors, looks } from "./look";
-import type { ReaderNote } from "@pagechime/core";
+import type { ReaderNote } from "@audio-book-library/core";
 import type { Entry } from "./types";
 import { makeStyles } from "./styles";
 import { AppSheet } from "./features/sheets/app-sheet";
@@ -45,7 +45,7 @@ export default function App() {
     <SafeAreaProvider>
       <LookProvider>
         <ReaderAccountGate>
-          <PagechimeApp />
+          <AudioBookLibraryApp />
         </ReaderAccountGate>
       </LookProvider>
     </SafeAreaProvider>
@@ -53,7 +53,7 @@ export default function App() {
 }
 
 /** Holds the state and logic of the whole app after sign-in. */
-function PagechimeApp() {
+function AudioBookLibraryApp() {
   const {
     session,
     isGuest,

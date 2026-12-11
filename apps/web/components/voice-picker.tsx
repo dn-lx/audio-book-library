@@ -4,7 +4,7 @@
  * Used by add-book-wizard.tsx (new book) and reader-app.tsx (add audio later).
  */
 import { useCallback, useEffect, useId, useState } from "react";
-import { AUDIO_WORD_LIMIT, VOICE_DESCRIPTIONS, sourceWords, formatUsd, quoteUsd, readerClient, ReaderApiError, sourceChars, type NarrationCatalog, type NormalizedBookSource } from "@pagechime/core";
+import { AUDIO_WORD_LIMIT, VOICE_DESCRIPTIONS, sourceWords, formatUsd, quoteUsd, readerClient, ReaderApiError, sourceChars, type NarrationCatalog, type NormalizedBookSource } from "@audio-book-library/core";
 import Modal from "./modal";
 
 const api = readerClient("/api/reader");

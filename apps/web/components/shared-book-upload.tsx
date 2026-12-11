@@ -5,8 +5,8 @@
  * so publishing does not currently work with a Neon sign-in.
  */
 import { useEffect, useState } from "react";
-import type { Book, SharedBookPackage, SharedAsset } from "@pagechime/core";
-import { SHARED_FILE_LIMIT, sharedDescription } from "@pagechime/core";
+import type { Book, SharedBookPackage, SharedAsset } from "@audio-book-library/core";
+import { SHARED_FILE_LIMIT, sharedDescription } from "@audio-book-library/core";
 import {
   ArrowUp,
   ArrowDown,

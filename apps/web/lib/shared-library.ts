@@ -10,7 +10,7 @@ import {
   sharedTypes,
   SHARED_FILE_LIMIT,
   sharedPackage,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 import { pdfLibrary } from "./pdf";
 export async function libraryRequest(path: string, body?: unknown) {
   const r = await fetch("/api/library/" + path, {

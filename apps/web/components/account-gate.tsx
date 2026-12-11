@@ -22,7 +22,7 @@ import {
   ReaderApiError,
   type ReaderSession,
   type CloudItem,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 import {
   createGuestStorage,
   createReaderStorage,

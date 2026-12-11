@@ -46,7 +46,7 @@
 
 The owner currently requires direct work/deployments on develop only, with explicit later approval before main promotion. Runtime identity and rollback are recorded in Operations and Current Handoff. Me+ standalone account tables and a dedicated Edge Function verify custom opaque sessions, independently of Supabase Auth. Netlify BFF uses HttpOnly cookies; native uses SecureStore. Guests read/listen to the shared packaged catalog using an exact-path server-generated media allowlist; all personal features/imports/downloads require an account. Guest state is memory-only and never synced. Public registration accepts usernames or email identifiers and always grants reader role; admin access requires invitation. Web/native password fields offer show/hide. Other media is gated at Netlify edge requests. No privileged client credential. See docs/READER-ACCOUNTS.md. Imported data stays on-device; deleting browser/app storage removes it. Failed offline downloads and failed native imports clean up their partial files. No payments, telemetry or microphone access.
 
-Source/tests/runtime evidence override stale documentation. See docs/CONTENT-AND-VOICES.md, docs/NATIVE-DELIVERY.md and docs/PAGECHIME-VERIFICATION.md.
+Source/tests/runtime evidence override stale documentation. See docs/CONTENT-AND-VOICES.md, docs/NATIVE-DELIVERY.md and docs/AUDIO-BOOK-LIBRARY-VERIFICATION.md.
 
 ## Branding compatibility
 

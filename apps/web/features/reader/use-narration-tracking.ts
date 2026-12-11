@@ -9,7 +9,7 @@ import {
   ReadingPage,
   Chapter,
   Book,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 import type { ReadingNavigation } from "../../lib/playback";
 import type { Dispatch, SetStateAction } from "react";
 import type { ReadingLocation } from "./types";

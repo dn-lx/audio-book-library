@@ -88,7 +88,7 @@ Run `node scripts/validate-docs.mjs` to check documentation structure/references
 - `docs/HOW-IT-WORKS.md` — beginner guide to the code, with diagrams.
 - `docs/CONTENT-AND-VOICES.md` — private content, timing format and optional Google setup.
 - `docs/NATIVE-DELIVERY.md` — Expo exports, native signing and device verification.
-- `docs/PAGECHIME-VERIFICATION.md` — application verification evidence and limits.
+- `docs/AUDIO-BOOK-LIBRARY-VERIFICATION.md` — application verification evidence and limits.
 - `docs/SECURITY-REVIEW.md` — reviewed runtime boundaries and the tracked Expo tooling advisory.
 - `docs/E2E-TEST-REPORT.md` — dated 2026-12-02 end-to-end results and then-open browser/GPU issues.
 

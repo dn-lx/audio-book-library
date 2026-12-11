@@ -72,9 +72,9 @@
         "npm",
         "audit",
         "--workspace",
-        "@pagechime/web",
+        "@audio-book-library/web",
         "--workspace",
-        "@pagechime/core",
+        "@audio-book-library/core",
         "--omit=dev",
         "--audit-level=high"
       ],

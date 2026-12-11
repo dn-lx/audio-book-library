@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { AudioStatus } from "expo-audio";
-import { listeningLength } from "@pagechime/core";
+import { listeningLength } from "@audio-book-library/core";
 import type { Entry } from "../../types";
 import type { Dispatch, SetStateAction } from "react";
 import type { Colors } from "../../look";

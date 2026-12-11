@@ -9,7 +9,7 @@ import {
   CursorValue,
   BoxShadowValue,
 } from "react-native";
-import { type Bookmark, type ReadingAnchor, formatTime } from "@pagechime/core";
+import { type Bookmark, type ReadingAnchor, formatTime } from "@audio-book-library/core";
 import { Colors } from "../../look";
 import type { Entry } from "../../types";
 import { Button } from "../../components/button";

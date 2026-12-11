@@ -1,5 +1,5 @@
 {
-  "name": "@pagechime/mobile",
+  "name": "@audio-book-library/mobile",
   "version": "0.3.0",
   "private": true,
   "main": "index.ts",
@@ -16,7 +16,7 @@
     "@expo-google-fonts/inter": "^0.4.2",
     "@expo-google-fonts/space-grotesk": "^0.4.1",
     "@expo/vector-icons": "^15.0.2",
-    "@pagechime/core": "*",
+    "@audio-book-library/core": "*",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/slider": "5.2.1",
     "expo": "~58.1.1",

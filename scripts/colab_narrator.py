@@ -128,7 +128,7 @@ def align_audio_to_text(audio_path, chapter_text, model_size='base.en') -> list[
         ]
 
 
-def build_pagechime_bundle(source: dict, chapter_audios: list[dict], output_zip: Path, voice_label: str) -> dict:
+def build_audio_book_bundle(source: dict, chapter_audios: list[dict], output_zip: Path, voice_label: str) -> dict:
     if len(source['chapters']) != len(chapter_audios) or not chapter_audios:
         raise ValueError('Each source chapter requires an audio track')
     chapters = []
@@ -250,7 +250,7 @@ def main(argv=None):
         length = duration(mp3)
         words = align_audio_to_text(mp3, chapter['text'])
         audios.append({'path': mp3, 'duration': length, 'aligned_words': words})
-    build_pagechime_bundle(source, audios, args.output_zip, args.engine + ' / ' + ('author sample' if args.voice_sample else args.voice_preset))
+    build_audio_book_bundle(source, audios, args.output_zip, args.engine + ' / ' + ('author sample' if args.voice_sample else args.voice_preset))
     print('Saved', args.output_zip)
 
 

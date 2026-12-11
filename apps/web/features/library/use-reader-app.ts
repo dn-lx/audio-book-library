@@ -1,8 +1,8 @@
 // All the state and actions of the main screen; reader-app.tsx only draws it.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type Book, type Bookmark } from "@pagechime/core";
+import { type Book, type Bookmark } from "@audio-book-library/core";
 import { useAccount } from "../../lib/account";
-import { type ReaderNote } from "@pagechime/core";
+import { type ReaderNote } from "@audio-book-library/core";
 import { looks, useLook } from "../../lib/look";
 import { usePlayback } from "../../lib/playback";
 import { useReaderFullscreen } from "../../lib/reader-fullscreen";

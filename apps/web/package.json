@@ -1,5 +1,5 @@
 {
-  "name": "@pagechime/web",
+  "name": "@audio-book-library/web",
   "version": "0.3.0",
   "private": true,
   "scripts": {
@@ -16,7 +16,7 @@
     "@fontsource-variable/newsreader": "^5.2.8",
     "@fontsource-variable/space-grotesk": "^5.3.0",
     "@neondatabase/neon-js": "^0.9.0-beta",
-    "@pagechime/core": "*",
+    "@audio-book-library/core": "*",
     "@phosphor-icons/react": "^2.1.10",
     "better-call": "1.4.9",
     "motion": "^12.23.24",

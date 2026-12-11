@@ -3,7 +3,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
-from scripts.colab_narrator import chunk_text_for_tts, map_aligned_tokens_to_segments, build_pagechime_bundle
+from scripts.colab_narrator import chunk_text_for_tts, map_aligned_tokens_to_segments, build_audio_book_bundle
 
 
 class NarratorTests(unittest.TestCase):
@@ -37,7 +37,7 @@ class NarratorTests(unittest.TestCase):
             audio = Path(folder) / 'track.mp3'
             audio.write_bytes(b'fake mp3 for packaging')
             output = Path(folder) / 'book.zip'
-            book = build_pagechime_bundle(source, [{'path': audio, 'duration': 1, 'aligned_words': [{'word': 'Good', 'start': 0, 'end': .4}, {'word': 'morning', 'start': .4, 'end': .9}]}], output, 'Test')
+            book = build_audio_book_bundle(source, [{'path': audio, 'duration': 1, 'aligned_words': [{'word': 'Good', 'start': 0, 'end': .4}, {'word': 'morning', 'start': .4, 'end': .9}]}], output, 'Test')
             with zipfile.ZipFile(output) as archive:
                 self.assertEqual(set(archive.namelist()), {'book.json', 'audio/01.mp3'})
                 self.assertEqual(json.loads(archive.read('book.json')), book)

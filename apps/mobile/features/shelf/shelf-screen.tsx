@@ -12,7 +12,7 @@ import {
 import { EdgeInsets } from "react-native-safe-area-context";
 import Feather from "@expo/vector-icons/Feather";
 import { AudioPlayer } from "expo-audio";
-import { type Progress, globalPosition } from "@pagechime/core";
+import { type Progress, globalPosition } from "@audio-book-library/core";
 import { coverColors } from "../../look";
 import type { Entry } from "../../types";
 import { BookCard } from "./book-card";

@@ -36,7 +36,7 @@ Load this file only when the correct specialist path is not already obvious. Do 
 | Dead/unused code | `code-hygiene` |
 | Dependency upgrades/advisories | `dependency-maintenance` |
 | Measured optional compression | `headroom-pilot` |
-| Project-specific durable guidance | `pagechime` |
+| Project-specific durable guidance | `audio-book-library` |
 
 | Smallest complete implementation / avoid over-building | `ponytail` |
 

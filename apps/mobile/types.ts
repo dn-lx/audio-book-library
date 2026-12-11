@@ -2,7 +2,7 @@
 
 import React from "react";
 import Feather from "@expo/vector-icons/Feather";
-import { type Book } from "@pagechime/core";
+import { type Book } from "@audio-book-library/core";
 
 export type Entry = {
   book: Book;

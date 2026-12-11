@@ -1,6 +1,6 @@
 // Texts and checks for audio jobs, and the client that asks the server about them.
 
-import { narrationFailureMessage, readerClient, ReaderApiError, type NarrationJob } from "@pagechime/core";
+import { narrationFailureMessage, readerClient, ReaderApiError, type NarrationJob } from "@audio-book-library/core";
 
 export const api = readerClient("/api/reader");
 export const activeJob = (job: NarrationJob) => ["queued", "synthesizing", "aligning", "packaging"].includes(job.status);

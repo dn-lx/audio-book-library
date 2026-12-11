@@ -9,7 +9,7 @@ import {
   BoxShadowValue,
 } from "react-native";
 import { Colors } from "../../look";
-import type { ReaderSession } from "@pagechime/core";
+import type { ReaderSession } from "@audio-book-library/core";
 import type { Dispatch, SetStateAction } from "react";
 import type { Styles } from "../../styles";
 

@@ -11,7 +11,7 @@ import {
   AUDIO_WORD_LIMIT, narrationFailureMessage, parseMarkdownToSource, readerClient,
   ReaderApiError, sourceChars, sourceWords, validateBook, type Book,
   type NarrationCapacity, type NarrationJob, type NormalizedBookSource, type Segment,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 import { useAccount } from "../lib/account";
 import { pdfLibrary } from "../lib/pdf";
 import { materialize, type StoredBook } from "../lib/storage";

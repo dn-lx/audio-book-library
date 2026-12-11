@@ -11,7 +11,7 @@ import {
   ReadingPage,
   Chapter,
   Book,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 import type { Dispatch, SetStateAction, RefObject } from "react";
 import type { AnnotationDraft } from "./types";
 import { ReadingNavigation } from "../../lib/playback";

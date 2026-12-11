@@ -8,7 +8,7 @@ No application secrets are committed or embedded in clients. The initial release
 
 Update 2026-12-04 (Expo SDK 58.1 upgrade): `apps/mobile` moved to expo ~58.1.1 and react-native 0.88.1, with the matching expo module and safe-area-context bumps that `expo install --check` expects. `@expo/cli` is now 58.1.23 and no longer installs zod, so [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) is gone from the lockfile. The patched node-forge 1.4.4 (originally tracked [GHSA-86w9-cpqp-85rv](https://github.com/advisories/GHSA-86w9-cpqp-85rv)), cross-spawn 7.1.2 and ws 8.23.1 / 7.5.14 remain. No audit suppression or override was introduced.
 
-Both audits exit 0: the full-monorepo `npm audit --omit=dev --audit-level=high` and the **blocking web release audit** `npm audit --workspace @pagechime/web --workspace @pagechime/core --omit=dev --audit-level=high` (zero vulnerabilities).
+Both audits exit 0: the full-monorepo `npm audit --omit=dev --audit-level=high` and the **blocking web release audit** `npm audit --workspace @audio-book-library/web --workspace @audio-book-library/core --omit=dev --audit-level=high` (zero vulnerabilities).
 
 The repository is not audit-clean below the high threshold. The full audit still lists three moderate nodes from one package: minimatch ([GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249), [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4)), reached through `@expo/fingerprint` and therefore `expo`. npm's only offered fix is a forced downgrade to expo 52, which was not applied. These two advisories have not had a reachability review.
 

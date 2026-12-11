@@ -9,7 +9,7 @@ import {
   knowsEdition,
   editionLabel,
   ReaderAccount,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 import { unpackZip } from "../../lib/zip";
 import { api, attachFailed } from "../narration/job-status";
 import type { RefObject, Dispatch, SetStateAction } from "react";

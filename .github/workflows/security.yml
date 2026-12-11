@@ -58,7 +58,7 @@ jobs:
               echo "::error::package.json has no committed npm lockfile. Commit a lockfile or adapt this audit job to the project's package manager."
               exit 1
             fi
-            npm audit --workspace @pagechime/web --workspace @pagechime/core --omit=dev --audit-level=high
+            npm audit --workspace @audio-book-library/web --workspace @audio-book-library/core --omit=dev --audit-level=high
           else
             echo "No package.json; skipping npm audit."
           fi

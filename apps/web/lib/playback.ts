@@ -15,7 +15,7 @@ import {
   segmentAt,
   narrationOffset,
   type ReadingAnchor,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 import type { ReaderStorage } from "./storage";
 export type ReadingNavigation = {
   anchor: ReadingAnchor;

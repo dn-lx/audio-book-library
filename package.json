@@ -1,5 +1,5 @@
 {
-  "name": "pagechime",
+  "name": "audio-book-library",
   "version": "0.3.0",
   "private": true,
   "workspaces": [
@@ -10,10 +10,10 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "dev": "npm run dev -w @pagechime/web",
-    "dev:mobile": "npm run start -w @pagechime/mobile",
-    "build": "npm run build -w @pagechime/web",
-    "build:mobile": "npm run export -w @pagechime/mobile",
+    "dev": "npm run dev -w @audio-book-library/web",
+    "dev:mobile": "npm run start -w @audio-book-library/mobile",
+    "build": "npm run build -w @audio-book-library/web",
+    "build:mobile": "npm run export -w @audio-book-library/mobile",
     "prepare:assets": "node scripts/prepare-assets.mjs",
     "test": "node --import tsx --test tests/*.test.ts",
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tsconfig.server.json",

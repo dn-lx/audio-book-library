@@ -5,7 +5,7 @@ import {
   type Bookmark,
   type ReaderNote,
   type ReadingAnchor,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 import type { Playback } from "../../lib/playback";
 import type { useReaderFullscreen } from "../../lib/reader-fullscreen";
 

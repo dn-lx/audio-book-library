@@ -5,7 +5,7 @@ import {
   readingAppearance,
   type ReadingAnchor,
   Book,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 import { useAccount } from "../../lib/account";
 import type { AnnotationDraft } from "./types";
 import type { ReadingNavigation } from "../../lib/playback";

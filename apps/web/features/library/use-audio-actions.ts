@@ -7,7 +7,7 @@ import {
   removeEdition,
   humanizeVoiceLabel,
   NarrationJob,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 import {
   withVoice,
   type VoicePick,

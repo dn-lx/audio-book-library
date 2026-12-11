@@ -12,7 +12,7 @@ import {
   ReaderNote,
   Chapter,
   Book,
-} from "@pagechime/core";
+} from "@audio-book-library/core";
 import { markedText } from "./marked-text";
 import type { RefObject, Dispatch, SetStateAction } from "react";
 import { ReadingNavigation } from "../../lib/playback";

@@ -223,7 +223,7 @@ class ColabWorkerTests(unittest.TestCase):
             _write_wav(Path(target), 0.2)
 
         env = {"DASHSCOPE_API_KEY": "sk-fake", "ALIBABA_TTS_BASE_URL": "https://fake.ap-southeast-1.maas.aliyuncs.com"}
-        with self._env(**env), mock.patch.object(cw.at, "synthesize", side_effect=fake_ali), mock.patch.object(cw.cn, "build_pagechime_bundle", wraps=cw.cn.build_pagechime_bundle) as bundle:
+        with self._env(**env), mock.patch.object(cw.at, "synthesize", side_effect=fake_ali), mock.patch.object(cw.cn, "build_audio_book_bundle", wraps=cw.cn.build_audio_book_bundle) as bundle:
             uploads, synth, error = self._run(lambda a, s, j, **f: patches.append(f), engine="qwen-audio-plus")
         self.assertIsNone(error)
         self.assertEqual(synth, [])

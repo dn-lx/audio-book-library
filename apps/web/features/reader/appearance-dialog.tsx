@@ -1,7 +1,7 @@
 "use client";
 
 // Text size, line spacing, width and paper colour.
-import { ReadingAppearance } from "@pagechime/core";
+import { ReadingAppearance } from "@audio-book-library/core";
 import Modal from "../../components/modal";
 import type { Dispatch, SetStateAction } from "react";
 
