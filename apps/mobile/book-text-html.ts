@@ -1,3 +1,7 @@
+/**
+ * Builds the HTML for one reading page on the phone. Used by BookText.tsx.
+ * All book text is escaped, so a book cannot inject code into the page.
+ */
 import {
   narrationParts,
   readingParagraphs,

@@ -1,4 +1,8 @@
 "use client";
+/**
+ * The account dialog. Everyone sees who is signed in and any sync problem;
+ * administrators can also invite readers, grant audio credit and pause accounts.
+ */
 import { useEffect, useState } from "react";
 import { formatUsd, readerClient, syncConflictMessage } from "@pagechime/core";
 import { useAccount } from "../lib/account";

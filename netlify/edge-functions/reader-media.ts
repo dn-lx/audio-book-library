@@ -1,3 +1,7 @@
+/**
+ * Runs before any book file is sent. Shared books are redirected to the library;
+ * other private files are only sent to signed-in readers.
+ */
 import guestPaths from "../../.generated/guest-media.json" with { type: "json" };
 import { authorizeMedia, privateHeaders } from "../../server/web-boundary.ts";
 export default async (

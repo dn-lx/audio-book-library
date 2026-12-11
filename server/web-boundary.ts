@@ -1,3 +1,8 @@
+/**
+ * The security gate between the browser and the reader API. It allows only known
+ * routes, checks where requests come from, and keeps the session token in a cookie
+ * that page scripts cannot read. Used by the Netlify functions.
+ */
 export const READER_API =
   "https://wbqnctrvxohxwiaignhg.supabase.co/functions/v1/book-reader-api";
 export const COOKIE = "__Host-reader_session";
@@ -16,6 +21,7 @@ export const privateHeaders = {
   "Netlify-CDN-Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
 };
+/** A new API route must also be added to the allowed list in here, or the web app cannot reach it. */
 export async function proxyReader(
   request: Request,
   ip: string,
@@ -99,6 +105,7 @@ export async function proxyReader(
     );
   }
 }
+/** May this visitor have this book file? Guest files are free; everything else needs a valid session. */
 export async function authorizeMedia(
   request: Request,
   send: typeof fetch = fetch,

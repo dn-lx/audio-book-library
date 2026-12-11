@@ -84,6 +84,7 @@ Run `node scripts/validate-docs.mjs` to check documentation structure/references
 
 ## Pagechime application
 
+- `docs/HOW-IT-WORKS.md` — beginner guide to the code, with diagrams.
 - `docs/CONTENT-AND-VOICES.md` — private content, timing format and optional Google setup.
 - `docs/NATIVE-DELIVERY.md` — Expo exports, native signing and device verification.
 - `docs/PAGECHIME-VERIFICATION.md` — application verification evidence and limits.

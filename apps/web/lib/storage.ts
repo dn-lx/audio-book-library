@@ -1,3 +1,8 @@
+/**
+ * Everything the web app saves on this device: imported books (IndexedDB) and
+ * small settings, places, bookmarks and notes (localStorage), kept apart per account.
+ * Created by AccountGate.tsx, used all over the app.
+ */
 import type { Book, EditionRecord, NormalizedBookSource } from "@pagechime/core";
 // Legacy names are a persistence contract; retain account data across brand updates.
 /** `book`, `audio` and the optional audio editions come from EditionRecord. */
@@ -37,6 +42,7 @@ async function run<T>(
     };
   });
 }
+/** `onSave` is how a local change reaches cloud sync. `silent` writes skip it, for data that just came from the cloud. */
 export function createReaderStorage(
   account: string,
   onSave: (key: string, value: unknown, previous: unknown) => void = () => {},
@@ -93,6 +99,7 @@ export function createGuestStorage(): ReaderStorage {
   };
 }
 export type ReaderStorage = ReturnType<typeof createReaderStorage>;
+/** Turns the files stored on the device into temporary addresses the browser can play and display. */
 export function materialize(record: StoredBook): Book {
   return {
     ...record.book,

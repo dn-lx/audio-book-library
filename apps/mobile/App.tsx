@@ -1,3 +1,8 @@
+/**
+ * The phone app's main screen: bookshelf, reader, audio player and book import.
+ * Started by index.ts. Sign-in lives in ReaderAccount.tsx, the text page in BookText.tsx.
+ * Its styles are in makeStyles() at the bottom.
+ */
 import React, {
   useCallback,
   useEffect,
@@ -124,6 +129,7 @@ export default function App() {
     </SafeAreaProvider>
   );
 }
+/** Holds the state and logic of the whole app after sign-in. */
 function PagechimeApp() {
   const {
     session,
@@ -299,6 +305,7 @@ function PagechimeApp() {
     });
     return () => sub.remove();
   }, [save]);
+  /** Switching chapter creates a fresh audio player; the wanted position is applied once it has loaded. */
   const load = useCallback(
     (i: number, t = 0, play = false, e?: Entry, preserveReading = false) => {
       const next = e || current.current.entry;
@@ -1645,6 +1652,7 @@ function PagechimeApp() {
     </View>
   );
 }
+/** An audio file's length is only known after loading it. */
 async function duration(uri: string) {
   const p = createAudioPlayer({ uri }, { updateInterval: 100 });
   try {
@@ -1665,6 +1673,7 @@ async function duration(uri: string) {
     p.remove();
   }
 }
+/** The form for adding your own PDF, audio and timing files. */
 function ImportBook({
   accountId,
   styles: s,

@@ -1,3 +1,7 @@
+/**
+ * Answers /api/reader/* by connecting server/reader-api.ts to the database.
+ * No audio worker or file storage is configured here, so those features are off.
+ */
 // The reader API runs here, on Neon. DATABASE_URL is a Netlify secret.
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { AUTH_URL } from "../lib/neon";

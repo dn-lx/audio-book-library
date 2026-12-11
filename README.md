@@ -1,5 +1,7 @@
 # Pagechime · Read & Listen
 
+**New here? Read [How PageChime works](docs/HOW-IT-WORKS.md): plain English, with diagrams.**
+
 A quiet reading room for web and mobile. Import a PDF and audio to read and listen. The former book-specific setup is preserved on legacy/manifestation.
 
 

@@ -1,4 +1,8 @@
 "use client";
+/**
+ * The shared pop-up dialog used by almost every dialog in the web app.
+ * It uses the browser's own dialog element and returns keyboard focus on close.
+ */
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "@phosphor-icons/react";
 
@@ -36,6 +40,7 @@ export default function Modal({
         opener.focus({ preventScroll: true });
     };
   }, []);
+  /** True only for the dimmed area around the dialog, not for its own content. */
   function outside(event: React.PointerEvent | React.MouseEvent) {
     if (event.target !== event.currentTarget) return false;
     const bounds = event.currentTarget.getBoundingClientRect();

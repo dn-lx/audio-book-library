@@ -1,3 +1,6 @@
+/**
+ * Used by apps/web/lib/supabase-auth.ts for everything under /neon-auth/*.
+ */
 // Same-site path to Neon Auth. A plain Netlify proxy redirect does not work:
 // Neon Auth rejects requests that carry X-Forwarded-Host.
 import { AUTH_URL } from "../lib/neon";

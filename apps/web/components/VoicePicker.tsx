@@ -1,4 +1,8 @@
 "use client";
+/**
+ * Choosing a narrator voice and showing what the audio will cost.
+ * Used by AddBookWizard.tsx (new book) and ReaderApp.tsx (add audio later).
+ */
 import { useCallback, useEffect, useId, useState } from "react";
 import { AUDIO_WORD_LIMIT, VOICE_DESCRIPTIONS, sourceWords, formatUsd, quoteUsd, readerClient, ReaderApiError, sourceChars, type NarrationCatalog, type NormalizedBookSource } from "@pagechime/core";
 import Modal from "./Modal";
@@ -19,6 +23,7 @@ function resolve(catalog: NarrationCatalog | null, pick: VoicePick, chars: numbe
   return { engine, voice, price, affordable, request };
 }
 
+/** Loads the available voices and the reader's credit from the server. */
 export function useVoiceChoice(enabled: boolean, chars: number, initial: VoicePick = {}) {
   const [catalog, setCatalog] = useState<NarrationCatalog | null>(null);
   const [loading, setLoading] = useState(enabled), [failed, setFailed] = useState(false);

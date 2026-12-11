@@ -1,3 +1,8 @@
+/**
+ * The shared heart of PageChime, used by web, mobile and server.
+ * Defines what a book is (chapters, passages, word timings), the helpers for
+ * moving around in audio, and the checks every book must pass before it is opened.
+ */
 export type WordCue = { start: number; end: number; from: number; to: number };
 /** Deletion-only reading repairs retain original text, cues and saved offsets. */
 export type ReadingEdit = { from: number; to: number; text: string };
@@ -94,6 +99,7 @@ export function listeningLength(seconds: number) {
     m = Math.round((seconds % 3600) / 60);
   return h ? `${h}h ${m}m` : `${m} min`;
 }
+/** Which passage is being spoken at this moment (-1 before the first one). */
 export function segmentAt(segments: Segment[], time: number) {
   if (!segments?.length || time < segments[0].start) return -1;
   let lo = 0,
@@ -141,6 +147,7 @@ export function adjacentListeningChapter(
 export function firstListeningChapter(chapters: Chapter[]) {
   return adjacentListeningChapter(chapters, -1, 1) ?? 0;
 }
+/** Skipping forward or back can cross into another chapter. */
 export function skipListeningPosition(
   chapters: Chapter[],
   chapter: number,
@@ -167,6 +174,7 @@ export function skipListeningPosition(
   }
   return { chapter: index, time: remaining };
 }
+/** Rejects bad timing data early, because wrong numbers would break highlighting later. */
 export function validateTimedBook(
   data: unknown,
   audioNames: string[],
@@ -298,6 +306,7 @@ export function validateTimedBook(
     };
   });
 }
+/** Never trust a book file: it may come from an upload or the network. File addresses are restricted on purpose. */
 export function validateBook(value: unknown): Book {
   const b = value as Book;
   if (

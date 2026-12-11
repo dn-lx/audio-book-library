@@ -1,4 +1,9 @@
 "use client";
+/**
+ * The step-by-step "Add book" dialog: take a GitHub link, text or PDF,
+ * choose title, cover and voice, save the book on this device and optionally
+ * ask the server for audio. Opened by ReaderApp.tsx.
+ */
 
 import { useEffect, useRef, useState } from "react";
 import { Check, FilePdf, FileText, ImageSquare, LinkSimple } from "@phosphor-icons/react";
@@ -40,6 +45,7 @@ function githubParts(value: string) {
   return url.protocol === "https:" && url.hostname === "github.com" && parts.length >= 2 ? parts : null;
 }
 
+/** Fetches a Markdown or text file from GitHub; for a folder it looks for index.md or README.md. */
 async function githubText(value: string) {
   const parts = githubParts(value);
   if (!parts) throw Error(GITHUB_HINT);
@@ -59,6 +65,7 @@ async function githubText(value: string) {
   throw Error("Could not find index.md or README.md in that repository.");
 }
 
+/** Pulls the text out of a PDF inside the browser. A large vertical gap is treated as a new paragraph. */
 async function preparePdf(pdf: File, id: string) {
   const title = pdf.name.replace(/\.pdf$/i, "").replace(/[_-]/g, " ").trim() || "Untitled";
   const lib = await pdfLibrary();
@@ -200,6 +207,7 @@ export default function AddBookWizard({ onClose, onImported }: {
     return () => { cancelled = true; clearInterval(timer); };
   }, [savedId, step, getLocalBooks]);
 
+  /** Step 1 to 2: turn whatever was chosen into a book. */
   async function prepare() {
     setError("");
     if (record) {
@@ -247,6 +255,7 @@ export default function AddBookWizard({ onClose, onImported }: {
     }
   }
 
+  /** Saves the book first, so it is not lost if the audio request fails. */
   async function save(request?: VoiceRequest) {
     const bookTitle = title.trim(), bookAuthor = author.trim();
     if (!record || !bookTitle) { setError("Enter a title."); return; }

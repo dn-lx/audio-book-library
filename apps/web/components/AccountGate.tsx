@@ -1,4 +1,9 @@
 "use client";
+/**
+ * The sign-in screen, and the keeper of the session. Used by app/page.tsx.
+ * Once someone is signed in (or chooses guest) it creates their device storage,
+ * starts cloud sync and hands both to the rest of the app through useAccount().
+ */
 import Link from "next/link";
 import { useEffect, useState, useRef, type ReactNode } from "react";
 import {
@@ -43,6 +48,7 @@ function wasGuest() {
     return false;
   }
 }
+/** Tells the service worker whose offline books it may serve, so one account never sees another's. */
 async function workerScope(
   account: string | null,
   expiresAt?: string,
@@ -122,6 +128,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
   }
+  /** Opens the app for a session: sets up that account's storage and connects it to cloud sync. */
   async function enter(s: ReaderSession, offline = false) {
     const attempt = ++generation.current;
     markGuest(false);
@@ -339,6 +346,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
   const [formVersion, setFormVersion] = useState(0);
   // True once the server has confirmed there is no session to revoke.
   const noSession = useRef(false);
+  /** Ends the session on the server. A 401 means it is already gone, which counts as success. */
   async function revoke() {
     try {
       await api("/logout", "POST", {});
@@ -350,6 +358,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
     }
     noSession.current = true;
   }
+  /** `generation` counts sign-ins and sign-outs, so a slow request from an earlier one cannot act on the current one. */
   async function logout(expected = generation.current) {
     if (expected !== generation.current) return;
     generation.current++;
@@ -388,6 +397,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
     setRegister(false);
     setLoading(false);
   }
+  /** Guest mode: sign out first, then use storage that lives in memory only. */
   async function enterGuest() {
     const attempt = ++generation.current;
     setBusy(true);

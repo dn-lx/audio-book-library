@@ -1,4 +1,9 @@
 "use client";
+/**
+ * The open book: the text split into screen-sized pages, or the original PDF.
+ * Highlights the word being spoken, turns pages, and handles notes and
+ * appearance settings. Used by ReaderApp.tsx.
+ */
 import {
   useEffect,
   useLayoutEffect,
@@ -88,6 +93,7 @@ type Props = {
   offlineLabel: string;
   isOffline: boolean;
 };
+/** Wraps words and saved highlights in tags so they can be coloured. */
 function markedText(
   fragment: ReadingFragment,
   notes: ReaderNote[],
@@ -119,6 +125,7 @@ function markedText(
   });
 }
 
+/** Two positions are tracked: where the narrator is and what you are looking at. "Follow audio" keeps them together. */
 export default function BookReader({
   p,
   onReadingPosition,
@@ -395,6 +402,7 @@ export default function BookReader({
     pageIndex,
     readingChapter,
   ]);
+  /** Saves the place you are looking at, even when no audio is playing. */
   function remember(next: ReadingAnchor) {
     setAnchor(next);
     const old = readSaved<Progress | null>("progress." + book.id, null);
@@ -407,6 +415,7 @@ export default function BookReader({
       updated: Date.now(),
     });
   }
+  /** Turning a page by hand switches "Follow audio" off, so the narrator does not pull you back. */
   function turn(direction: number) {
     setFollow(false);
     setSelection(null);
@@ -473,6 +482,7 @@ export default function BookReader({
     setAppearance((a) => ({ ...a, surface }));
     onTheme(surface === "night" ? "night" : "paper");
   }
+  /** Converts the text you selected into positions in the original book, so a highlight survives a change of font size. */
   function captureSelection() {
     const s = window.getSelection();
     if (!s || s.isCollapsed || !s.rangeCount || !prose.current) {

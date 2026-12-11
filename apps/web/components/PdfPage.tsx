@@ -1,4 +1,7 @@
 "use client";
+/**
+ * Draws one page of an original PDF onto the screen. Used by BookReader.tsx.
+ */
 import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { pdfLibrary } from "../lib/pdf";

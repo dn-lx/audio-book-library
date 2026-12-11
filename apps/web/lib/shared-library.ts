@@ -1,3 +1,7 @@
+/**
+ * Browser side of the shared bookshelf: list published books, and (for admins)
+ * check and upload new ones. Used by ReaderApp.tsx and SharedBookUpload.tsx.
+ */
 import {
   validateBook,
   type Book,
@@ -77,6 +81,7 @@ export async function mediaDuration(file: File) {
     URL.revokeObjectURL(src);
   }
 }
+/** Checks the chosen files and works out the details (length, pages, fingerprint) the server will verify. */
 export async function describeSharedFiles(
   pdfs: File[],
   audio: File[],

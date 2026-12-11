@@ -1,3 +1,8 @@
+/**
+ * Passes /api/library requests from the website on to the shared-library service
+ * (still on Supabase), adding the secret key that the browser must never see.
+ * Used by netlify/functions/library.ts.
+ */
 import { cookieToken, privateHeaders } from "./web-boundary.ts";
 export const SHARED_API =
   "https://wbqnctrvxohxwiaignhg.supabase.co/functions/v1/pagechime-shared-library";

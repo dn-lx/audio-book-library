@@ -1,4 +1,9 @@
 "use client";
+/**
+ * The audio player logic: load a chapter, play, pause, seek, speed, sleep timer,
+ * lock-screen controls, and saving your place while you listen.
+ * ReaderApp.tsx creates it once; BookReader.tsx and the play bar use it.
+ */
 import { useEffect, useRef, useState, useCallback } from "react";
 import {
   type Book,
@@ -17,6 +22,7 @@ export type ReadingNavigation = {
   follow: boolean;
   preserve?: boolean;
 };
+/** A single audio element is reused for every book, so two recordings can never play at once. */
 export function usePlayback(
   notify: (s: string) => void,
   storage: ReaderStorage,

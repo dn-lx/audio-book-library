@@ -1,3 +1,8 @@
+/**
+ * Translates the `Database` calls of reader-api.ts into SQL.
+ * Used by netlify/functions/reader.ts. Table and column names are checked and
+ * values are sent separately, so user input can never become SQL.
+ */
 /** The reader API's database, on Neon Postgres. Server only. */
 import { neon } from "@neondatabase/serverless";
 import { DatabaseFailure, type Database } from "./reader-api.ts";

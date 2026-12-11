@@ -1,3 +1,7 @@
+/**
+ * Shows the original PDF on the phone, using an offline viewer inside a web view.
+ * Used by App.tsx.
+ */
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";

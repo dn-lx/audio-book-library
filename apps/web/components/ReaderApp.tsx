@@ -1,4 +1,9 @@
 "use client";
+/**
+ * The main screen: sidebar, bookshelf, dialogs, and the bottom play bar.
+ * Shown by app/page.tsx inside AccountGate. The open book itself is drawn by
+ * BookReader.tsx; audio playback lives in lib/playback.ts.
+ */
 import Link from "next/link";
 import {
   useCallback,
@@ -213,6 +218,7 @@ function isPiperEdition(edition: Book, source: Book) {
   );
 }
 /** The book named in the page address, if any. */
+/** Reading it from the address lets a reload or the Back button reopen the same book. */
 function addressedBook() {
   if (!location.hash.startsWith("#read=")) return "";
   try {
@@ -221,6 +227,7 @@ function addressedBook() {
     return "";
   }
 }
+/** Holds most of the app's state: the list of books, which one is open and which dialog is showing. */
 export default function ReaderApp() {
   const { account, isGuest, requestAccount, storage, logout, syncMessage, cloudVersion } =
     useAccount();
@@ -434,6 +441,7 @@ export default function ReaderApp() {
     recordQueue.current = run.catch(() => {});
     return run;
   }
+  /** The only safe way to edit a stored book. The owner check stops a late edit landing in another account. */
   function changeRecord(bookId: string, change: (record: StoredBook) => StoredBook) {
     const owner = accountId.current;
     return inOrder(async () => {
@@ -469,6 +477,7 @@ export default function ReaderApp() {
     const cancelled = () => accountId.current !== owner;
     const newest = new Map<string, NarrationJob>();
     for (const job of jobs) if (!newest.has(job.bookId) || newest.get(job.bookId)!.createdAt < job.createdAt) newest.set(job.bookId, job);
+    /** A finished audio job arrives as a ZIP: download it, check it, and add it to the book as a new audio version. */
     async function attach(job: NarrationJob) {
       try {
         const record = (await getLocalBooks()).find(r => r.book.id === job.bookId);
@@ -745,6 +754,7 @@ export default function ReaderApp() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [reading, p.book, p.toggle, p.skip, addMark]);
+  /** Saves every file of a book in the browser cache (or removes it) so it can be read without internet. */
   async function offline(b: Book) {
     if (isGuest) {
       openModal("join");
@@ -1683,6 +1693,7 @@ export default function ReaderApp() {
     </MotionConfig>
   );
 }
+/** The play bar at the bottom of the screen. */
 function Player({
   p,
   reading,
@@ -1855,6 +1866,7 @@ function Player({
     </section>
   );
 }
+/** The search dialog. */
 function SearchModal({
   books,
   onClose,

@@ -1,3 +1,8 @@
+/**
+ * Splits a chapter into screen-sized pages and remembers your place by position
+ * in the text, not by page number, because page numbers change with font size.
+ * Used by both apps' reading screens.
+ */
 import type { Chapter, Segment, ReadingEdit } from "./index";
 
 /** Offsets refer to original passage text, independently of layout page numbers. */
@@ -42,6 +47,7 @@ export function readingAppearance(
       v.surface === "night" || v.surface === "sepia" ? v.surface : "paper",
   };
 }
+/** Estimates how many words fit on this screen with this font. */
 export function readingWordBudget(
   width: number,
   height: number,

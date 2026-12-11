@@ -1,3 +1,8 @@
+/**
+ * The reading page on the phone: pages of text, word highlighting and appearance
+ * settings. The page itself is a small web view built by book-text-html.ts.
+ * Used by App.tsx.
+ */
 import React, { useEffect, useMemo, useState, useRef } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
@@ -209,6 +214,7 @@ export default function BookText({
   );
   const cue =
     active >= 0 ? activeWord(audioChapter.segments[active], time) : null;
+  /** Only the highlighted word is sent while audio plays, so the page is not rebuilt each time. */
   const sendNarration = () =>
     web.current?.postMessage(
       JSON.stringify({

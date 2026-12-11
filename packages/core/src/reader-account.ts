@@ -1,3 +1,7 @@
+/**
+ * How the apps talk to the reader API, and how bookmarks, notes and reading
+ * places stay in step between devices. Used by web and mobile.
+ */
 export type NarrationJob = {
   id: string; bookId: string; title: string; author: string;
   engine: string; voicePreset?: string;
@@ -36,6 +40,7 @@ export const AUDIO_WORD_LIMIT = 5000;
 export const sourceWords = (source: { chapters: { text: string }[] }) =>
   source.chapters.reduce((n, c) => n + c.text.split(/\s+/).filter(Boolean).length, 0);
 /** Price rounded up to 0.0001 USD; the epsilon absorbs float noise in chars * rate. */
+/** Must give the same result as the price calculation in the database. */
 export const quoteUsd = (chars: number, usdPer10kChars: number) =>
   Math.max(0, Math.ceil(chars * usdPer10kChars - 1e-9)) / 10000;
 export type ReaderAccount = {
@@ -75,6 +80,7 @@ export class ReaderApiError extends Error {
   }
 }
 export class ReaderNetworkError extends Error {}
+/** Makes the function used for every API request. Web relies on a cookie; mobile passes a token. */
 export function readerClient(
   base: string,
   getToken: () => string | null = () => null,
@@ -175,6 +181,7 @@ export class ReaderSync {
     await apply(items.filter((i) => !(i.key in this.snapshot.pending)));
     await this.flush();
   }
+  /** Records a change to send later. It is kept even if the app is offline. */
   change(key: string, value: Record<string, unknown> | null) {
     if (this.closed) return;
     if (this.running) this.queued = true;
@@ -248,6 +255,7 @@ export class ReaderSync {
     this.snapshot.revisions[key] = other.revision;
     this.persist(this.snapshot);
   }
+  /** Sends everything waiting. A 409 means another device saved first. */
   flush(): Promise<void> {
     if (this.closed) return Promise.resolve();
     if (this.running) {

@@ -1,3 +1,7 @@
+/**
+ * The shared bookshelf service: list published books, give temporary download
+ * links, and let admins upload and publish. Runs as a Supabase function.
+ */
 import { json, restDatabase, type Database } from "./reader-api.ts";
 import {
   sharedPackage,
@@ -196,6 +200,7 @@ export function createSharedLibraryApi(
     }
   };
 }
+/** Looks at the first bytes of an upload to confirm it really is the kind of file it claims to be. */
 export function storageSignature(bytes: Uint8Array, type: string) {
   const s = new TextDecoder("latin1").decode(bytes.subarray(0, 16));
   if (type === "application/pdf") return s.startsWith("%PDF-");

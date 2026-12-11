@@ -1,4 +1,9 @@
 "use client";
+/**
+ * Administrator dialog for publishing a book (PDFs and audio) to the shared shelf.
+ * Opened by ReaderApp.tsx. It talks to /api/library, which still runs on Supabase,
+ * so publishing does not currently work with a Neon sign-in.
+ */
 import { useEffect, useState } from "react";
 import type { Book, SharedBookPackage, SharedAsset } from "@pagechime/core";
 import { SHARED_FILE_LIMIT, sharedDescription } from "@pagechime/core";
@@ -118,6 +123,7 @@ export default function SharedBookUpload({
       setBusy("");
     }
   }
+  /** Uploads file by file and has the server verify each, so an interrupted upload can be resumed. */
   async function publish() {
     if (!prepared) return;
     setError("");

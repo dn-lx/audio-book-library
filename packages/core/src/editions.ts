@@ -1,3 +1,7 @@
+/**
+ * Lets one imported book hold several audio versions (for example different voices)
+ * and switch between them without losing your place. Used by the web app.
+ */
 import { clamp, segmentAt, type Book, type Progress } from "./index";
 import { narrationPosition } from "./narration-position";
 import type { ReadingAnchor } from "./reading";

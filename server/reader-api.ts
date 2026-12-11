@@ -1,3 +1,8 @@
+/**
+ * The server's brain: accounts, sign-in, sessions, sync, audio jobs and admin tools.
+ * It does not know which database it uses; a `Database` object is passed in.
+ * Used by netlify/functions/reader.ts (web, Neon) and supabase/functions (mobile).
+ */
 import { validateNormalizedSource } from "../packages/core/src/source-package.ts";
 import {
   normalizeReaderUsername,
@@ -39,6 +44,7 @@ const bytes = (s: string) =>
 export const token = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 export const digest = async (s: string) =>
   hex(await crypto.subtle.digest("SHA-256", encoder.encode(s)));
+/** Passwords are never stored, only a deliberately slow one-way scramble of them. */
 export async function passwordHash(password: string, salt = token()) {
   const key = await crypto.subtle.importKey(
     "raw",
@@ -71,6 +77,7 @@ export async function passwordMatches(password: string, encoded: string) {
   return diff === 0;
 }
 /** One client per IPv4 address or IPv6 /64, the block a single connection usually holds. */
+/** One home connection owns many IPv6 addresses, so limits count the shared first half. */
 export function addressKey(address: string) {
   if (!address.includes(":") || address.includes(".")) return address;
   const [head, tail] = address.toLowerCase().split("::");
@@ -125,6 +132,7 @@ export const json = (data: unknown, status = 200) =>
       "X-Content-Type-Options": "nosniff",
     },
   });
+/** The Supabase version of `Database`. The web app uses neon-database.ts instead. */
 export function restDatabase(url: string, secret: string): Database {
   async function call(path: string, method = "GET", body?: unknown, representation = false) {
     const response = await fetch(`${url}/rest/v1/${path}`, {
@@ -224,8 +232,10 @@ const refusals: Record<string, [number, string]> = {
   insufficient_credit: [402, "You do not have enough audio credit for this book. Your book is saved."],
 };
 const refuse = (code: string, extra: Record<string, unknown> = {}) => json({ error: refusals[code][1], code, ...extra }, refusals[code][0]);
+/** Returns one function that takes a web request and returns the answer. All routes are inside. */
 export function createReaderApi(db: Database, pepper: string, config: ReaderAuthConfig = {}) {
   const capacity = (account: string) => db.rpc<{ limit: number; free: number }>("book_narration_capacity", { p_account: account });
+  /** Wakes the audio worker. Does nothing when no worker address is configured. */
   function dispatch(jobId: string) {
     if (!config.modalWebhookUrl) return;
     try {
@@ -275,6 +285,7 @@ export function createReaderApi(db: Database, pepper: string, config: ReaderAuth
       if (!(await allow(scope, limit)))
         fail(429, "Please wait a little before trying again.");
   }
+  /** Every private route starts here. Only a fingerprint of the token is stored, so a leaked database cannot be used to sign in. */
   async function authenticate(req: Request) {
     const bearer = req.headers
       .get("authorization")
@@ -295,6 +306,7 @@ export function createReaderApi(db: Database, pepper: string, config: ReaderAuth
       return fail(401, "Please sign in again.");
     return { account: a, hash, expiresAt: s.expires_at };
   }
+  /** Creates a new 7 day sign-in. */
   async function session(a: Account) {
     const secret = token(),
       expiresAt = new Date(Date.now() + 7 * 86400000).toISOString();

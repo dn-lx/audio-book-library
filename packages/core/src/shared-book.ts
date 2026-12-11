@@ -1,3 +1,7 @@
+/**
+ * The format and limits of a book published to the shared shelf.
+ * Used by both the web upload dialog and the server, so both check the same rules.
+ */
 /** Portable PageChime book format. References are original filenames, never URLs. */
 export type SharedBookPackage = {
   schemaVersion: 1;
@@ -147,6 +151,7 @@ export function sharedPackage(
     files,
   };
 }
+/** Turns a published package into the normal Book shape the reader understands. */
 export function sharedReaderBook(
   id: string,
   b: SharedBookPackage,

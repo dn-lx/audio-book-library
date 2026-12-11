@@ -1,4 +1,8 @@
-﻿/** Read ordinary single-disk ZIP bundles without extracting paths to the filesystem. */
+﻿/**
+ * Used by ReaderApp.tsx to open the ZIP of a finished audiobook. The file comes
+ * from outside, so it is checked carefully before anything in it is used.
+ */
+/** Read ordinary single-disk ZIP bundles without extracting paths to the filesystem. */
 export async function unpackZip(input: Blob | ArrayBuffer): Promise<{ bookJson: unknown; files: Map<string, Blob> }> {
   const bytes = new Uint8Array(input instanceof Blob ? await input.arrayBuffer() : input);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

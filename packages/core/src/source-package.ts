@@ -1,10 +1,15 @@
-﻿export type SourceKind = "github" | "pdf" | "photos" | "epub" | "url" | "text";
+﻿/**
+ * The text of a book before it has audio: title, chapters and paragraphs.
+ * The web import dialog creates it; the server checks it before making audio.
+ */
+export type SourceKind = "github" | "pdf" | "photos" | "epub" | "url" | "text";
 export type VoicePreference = { engine: "chatterbox" | "qwen" | "kokoro"; presetId?: string; sampleFile?: string; label?: string };
 export type NormalizedChapter = { id: string; title: string; text: string; paragraphs: string[] };
 export type NormalizedBookSource = { schemaVersion: 1; id: string; title: string; author: string; sourceType: SourceKind; voicePreference?: VoicePreference; chapters: NormalizedChapter[]; cover?: string };
 
 const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "book";
 const clean = (s: string) => s.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[*_`]/g, "").trim();
+/** The first "#" heading is the title ("Title by Author"); each "##" heading starts a chapter. */
 export function parseMarkdownToSource(markdown: string, options: { title?: string; author?: string; sourceType?: SourceKind; slug?: string } = {}): NormalizedBookSource {
   const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
   const header = lines.findIndex((line) => /^#\s+\S/.test(line));

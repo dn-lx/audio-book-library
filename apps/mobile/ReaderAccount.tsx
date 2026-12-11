@@ -1,3 +1,8 @@
+/**
+ * Sign-in and sync for the phone app, like AccountGate.tsx on the web.
+ * It still uses the Supabase server, not Neon. The session token is kept in the
+ * phone's secure storage. App.tsx reads it with useReaderAccount().
+ */
 import React, {
   createContext,
   useContext,
@@ -37,6 +42,7 @@ const BASE =
   "https://wbqnctrvxohxwiaignhg.supabase.co/functions/v1/book-reader-api";
 const SESSION = "reader.session.v1";
 const PENDING_LOGOUT = "reader.pending-logout.v1";
+/** Finishes a sign-out that happened while offline. */
 async function revokePending() {
   const token = await SecureStore.getItemAsync(PENDING_LOGOUT);
   if (!token) return;
@@ -91,6 +97,7 @@ export default function ReaderAccountGate({
   const generation = useRef(0);
   const engine = useRef<ReaderSync | null>(null),
     timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Opens the app for a session and starts syncing bookmarks, notes and reading places. */
   async function enter(s: ReaderSession & { token: string }, offline = false) {
     const attempt = ++generation.current;
     engine.current?.close();

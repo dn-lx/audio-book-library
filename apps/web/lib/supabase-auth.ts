@@ -1,3 +1,7 @@
+/**
+ * Used by AccountGate.tsx. Every path ends the same way: the Neon proof of sign-in
+ * is exchanged with our reader API for a normal reader session.
+ */
 // Email and Google sign-in through Neon Auth. (The file keeps its old name so the move stays small.)
 import { readerClient, type ReaderSession } from "@pagechime/core";
 const reader = readerClient("/api/reader");
@@ -39,6 +43,7 @@ export async function startGoogleSignIn() {
     throw failed(error);
   }
 }
+/** Runs on page load to finish a Google sign-in after Google sends the browser back. */
 export async function completeOAuthCallback(): Promise<ReaderSession | null> {
   if (!sessionStorage.getItem(pending)) return null;
   const client = await auth();

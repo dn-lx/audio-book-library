@@ -1,4 +1,8 @@
 "use client";
+/**
+ * Fullscreen reading. Desktop browsers use real fullscreen; phones use a
+ * full-window layout instead. Used by ReaderApp.tsx and BookReader.tsx.
+ */
 import { useEffect, useRef, useState } from "react";
 
 const phoneReaderQuery =

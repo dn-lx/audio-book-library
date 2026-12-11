@@ -1,3 +1,8 @@
+/**
+ * Finds the same sentence in another version of a book, for example another voice
+ * whose chapters are cut differently. It matches the text itself.
+ * Used by editions.ts when you switch voices.
+ */
 import { segmentAt, type Book } from "./index";
 import { readingDisplay, type ReadingAnchor } from "./reading";
 import { narrationOffset } from "./word-following";

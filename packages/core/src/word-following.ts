@@ -1,3 +1,7 @@
+/**
+ * Works out which word is being spoken, so it can be highlighted.
+ * Used by the reading screens of both apps.
+ */
 import type { Segment, WordCue, ReadingEdit } from "./index";
 import {
   readingHighlights,
@@ -24,6 +28,7 @@ export function activeWord(segment: Segment | undefined, time: number) {
   const cue = segment.words[wordCueIndex(segment.words, time)];
   return cue && time < cue.end ? cue : null;
 }
+/** How far into a passage the narrator is. Without word timings it is estimated from the elapsed share of time. */
 export function narrationOffset(segment: Segment | undefined, time: number) {
   if (!segment) return 0;
   if (segment.words?.length)
