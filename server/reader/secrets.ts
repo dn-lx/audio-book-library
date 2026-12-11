@@ -49,4 +49,5 @@ export async function passwordMatches(password: string, encoded: string) {
   return diff === 0;
 }
 
-export const dummy = "pbkdf2-sha256$600000$" + "0".repeat(64) + "$" + "0".repeat(64);
+export const dummy =
+  "pbkdf2-sha256$600000$" + "0".repeat(64) + "$" + "0".repeat(64);

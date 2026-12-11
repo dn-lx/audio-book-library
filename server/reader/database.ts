@@ -42,7 +42,12 @@ export class DatabaseFailure extends Error {
 
 /** The Supabase version of `Database`. The web app uses neon-database.ts instead. */
 export function restDatabase(url: string, secret: string): Database {
-  async function call(path: string, method = "GET", body?: unknown, representation = false) {
+  async function call(
+    path: string,
+    method = "GET",
+    body?: unknown,
+    representation = false,
+  ) {
     const response = await fetch(`${url}/rest/v1/${path}`, {
       method,
       headers: {
@@ -81,8 +86,11 @@ export function restDatabase(url: string, secret: string): Database {
           ? "key"
           : table === "book_reader_accounts"
             ? "id"
-            : table === "book_narration_jobs" ? "created_at"
-              : table === "narration_engines" ? "id" : "token_hash",
+            : table === "book_narration_jobs"
+              ? "created_at"
+              : table === "narration_engines"
+                ? "id"
+                : "token_hash",
       );
       for (;;) {
         q.set("offset", String(rows.length));

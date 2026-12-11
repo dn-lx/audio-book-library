@@ -7,7 +7,8 @@ export function addressKey(address: string) {
   const [head, tail] = address.toLowerCase().split("::");
   const left = head ? head.split(":") : [];
   const right = tail ? tail.split(":") : [];
-  const gap = tail === undefined ? 0 : Math.max(0, 8 - left.length - right.length);
+  const gap =
+    tail === undefined ? 0 : Math.max(0, 8 - left.length - right.length);
   return [...left, ...Array<string>(gap).fill("0"), ...right]
     .slice(0, 4)
     .map((part) => part.replace(/^0+(?=.)/, ""))

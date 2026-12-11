@@ -4,13 +4,15 @@
  * Used by netlify/functions/reader.ts (web, Neon) and supabase/functions (mobile).
  * Helpers live in server/reader/.
  */
-import { validateNormalizedSource } from "../packages/core/src/source-package.ts";
-import { normalizeReaderUsername, readerDetailsError } from "../packages/core/src/account-details.ts";
-import { AUDIO_WORD_LIMIT, sourceChars, sourceWords } from "../packages/core/src/reader-account.ts";
-import { type Database, type Account, clean, DatabaseFailure } from "./reader/database.ts";
-import { encoder, hex, digest, token, passwordHash, passwordMatches, dummy } from "./reader/secrets.ts";
-import { addressKey, fail, json, forwarded, uuid, text, Failure } from "./reader/http.ts";
-import { type JobRow, presentJob, workerEngines, statuses, refuse, jobFields, type EngineRow } from "./reader/narration-jobs.ts";
+import type { SupabaseUser, ReaderAuthConfig } from "./reader/auth-config.ts";
+import { type Database } from "./reader/database.ts";
+import { json, Failure } from "./reader/http.ts";
+import { handleAdminRoutes } from "./reader/admin-routes.ts";
+import { handleAccountRoutes } from "./reader/account-routes.ts";
+import { handleJobRoutes } from "./reader/job-routes.ts";
+import { handleWorkerRoutes } from "./reader/worker-routes.ts";
+import { handleSignInRoutes } from "./reader/sign-in-routes.ts";
+import { createRequestGuards } from "./reader/request-guards.ts";
 
 export { type Database } from "./reader/database.ts";
 export { type Account } from "./reader/database.ts";
@@ -23,492 +25,69 @@ export { DatabaseFailure } from "./reader/database.ts";
 export { json } from "./reader/http.ts";
 export { restDatabase } from "./reader/database.ts";
 
-export type SupabaseUser = { id: string; email?: string; user_metadata?: { full_name?: string; name?: string } };
-export type ReaderAuthConfig = { supabaseUrl?: string; supabaseAnonKey?: string; serviceRoleKey?: string; verifySupabaseUser?: (token: string) => Promise<SupabaseUser | null>; workerSecret?: string; modalWebhookUrl?: string; storageSignUpload?: (path: string) => Promise<string>; storageSignDownload?: (path: string) => Promise<string> };
+export type { SupabaseUser, ReaderAuthConfig };
 
 /** Returns one function that takes a web request and returns the answer. All routes are inside. */
-export function createReaderApi(db: Database, pepper: string, config: ReaderAuthConfig = {}) {
-  const capacity = (account: string) => db.rpc<{ limit: number; free: number }>("book_narration_capacity", { p_account: account });
-  /** Wakes the audio worker. Does nothing when no worker address is configured. */
-  function dispatch(jobId: string) {
-    if (!config.modalWebhookUrl) return;
-    try {
-      const sent = fetch(config.modalWebhookUrl, { method: "POST", headers: { "Content-Type": "application/json", "X-Worker-Secret": config.workerSecret || "" }, body: JSON.stringify({ jobId }), signal: AbortSignal.timeout(10000) }).catch(() => {});
-      const runtime = (globalThis as any).EdgeRuntime;
-      if (runtime?.waitUntil) runtime.waitUntil(sent); // Keeps the Edge Function alive after the response.
-    } catch { /* Queueing succeeds even if notification fails. */ }
-  }
-  async function allow(scope: string, limit: number) {
-    const key = await crypto.subtle.importKey(
-      "raw",
-      encoder.encode(pepper),
-      { name: "HMAC", hash: "SHA-256" },
-      false,
-      ["sign"],
-    );
-    const hashed = hex(
-      await crypto.subtle.sign("HMAC", key, encoder.encode(scope)),
-    );
-    return db.rpc<boolean>("book_reader_consume_attempt", {
-      p_key: hashed,
-      p_limit: limit,
-    });
-  }
-  /**
-   * Sign-in limits, narrowest first. A refused request stops at the first full
-   * bucket, so it cannot use up the buckets that other visitors share.
-   * `peer` is the address that connected to the API and cannot be chosen by the
-   * caller. `claimed` is the visitor address forwarded by the web proxy; anyone
-   * calling the API directly can invent it, so it is only counted under the peer
-   * that sent it and the peer keeps its own ceiling.
-   */
-  async function rate(peer: string, claimed: string | null, username: string, registration = false) {
-    const from = addressKey(peer);
-    const visitor = claimed ? `${from}|${addressKey(claimed)}` : from;
-    const scopes: Array<readonly [string, number]> = [[`ip:${visitor}`, 60]];
-    if (registration) scopes.push([`register:ip:${visitor}`, 5]);
-    scopes.push([`user:${username}|${visitor}`, 10]);
-    if (claimed) {
-      scopes.push([`peer:${from}`, 600]);
-      if (registration) scopes.push([`register:peer:${from}`, 50]);
-    }
-    scopes.push([`user:${username}`, 50]);
-    if (registration) scopes.push(["register:global", 100]);
-    scopes.push(["global", 1000]);
-    for (const [scope, limit] of scopes)
-      if (!(await allow(scope, limit)))
-        fail(429, "Please wait a little before trying again.");
-  }
-  /** Every private route starts here. Only a fingerprint of the token is stored, so a leaked database cannot be used to sign in. */
-  async function authenticate(req: Request) {
-    const bearer = req.headers
-      .get("authorization")
-      ?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
-    if (!bearer) return fail(401, "Please sign in.");
-    const hash = await digest(bearer);
-    const [s] = await db.read<{
-      account_id: string;
-      expires_at: string;
-      session_version: number;
-    }>("book_reader_sessions", { token_hash: hash });
-    if (!s || Date.parse(s.expires_at) <= Date.now())
-      return fail(401, "Please sign in again.");
-    const [a] = await db.read<Account>("book_reader_accounts", {
-      id: s.account_id,
-    });
-    if (!a?.active || a.session_version !== s.session_version)
-      return fail(401, "Please sign in again.");
-    return { account: a, hash, expiresAt: s.expires_at };
-  }
-  /** Creates a new 7 day sign-in. */
-  async function session(a: Account) {
-    const secret = token(),
-      expiresAt = new Date(Date.now() + 7 * 86400000).toISOString();
-    if (
-      !(await db.rpc<boolean>("book_reader_issue_session", {
-        p_hash: await digest(secret),
-        p_account: a.id,
-        p_expires: expiresAt,
-        p_version: a.session_version,
-      }))
-    )
-      return fail(401, "Please sign in again.");
-    return json({ account: clean(a), token: secret, expiresAt });
-  }
+export function createReaderApi(
+  db: Database,
+  pepper: string,
+  config: ReaderAuthConfig = {},
+) {
+  const { rate, session, authenticate, capacity, dispatch, allow } =
+    createRequestGuards({ db, config, pepper });
   return async (req: Request, ip = "unknown") => {
     try {
       const path =
         new URL(req.url).pathname
           .replace(/^.*\/book-reader-api/, "")
           .replace(/^\/api\/reader/, "") || "/me";
-      if (req.method === "OPTIONS") return new Response(null, { status: 405 }); // Native has no CORS; web uses its same-origin BFF.
-      if (path === "/auth/config" && req.method === "GET")
-        return json({ supabaseUrl: config.supabaseUrl || "", supabaseAnonKey: config.supabaseAnonKey || "", googleEnabled: Boolean(config.supabaseUrl && config.supabaseAnonKey) });
-      if (path === "/auth/supabase" && req.method === "POST") {
-        const raw = await req.text();
-        if (raw.length > 16384) return fail(413, "Request is too large.");
-        const body = JSON.parse(raw);
-        if (!body || typeof body.accessToken !== "string" || !body.accessToken || body.accessToken.length > 12000) return fail(400, "Invalid request.");
-        await rate(ip, forwarded(req), await digest(body.accessToken));
-        let user: SupabaseUser | null = null;
-        if (config.verifySupabaseUser) user = await config.verifySupabaseUser(body.accessToken);
-        else if (config.supabaseUrl && (config.serviceRoleKey || config.supabaseAnonKey)) {
-          const response = await fetch(`${config.supabaseUrl}/auth/v1/user`, { headers: { Authorization: `Bearer ${body.accessToken}`, apikey: (config.serviceRoleKey || config.supabaseAnonKey)! }, signal: AbortSignal.timeout(12000) });
-          if (response.ok) user = await response.json();
-        }
-        if (!user || typeof user.id !== "string" || !uuid(user.id)) return fail(401, "Please sign in again.");
-        let [account] = await db.read<Account>("book_reader_accounts", { supabase_user_id: user.id });
-        if (!account) {
-          const displayName = [user.user_metadata?.full_name, user.user_metadata?.name, user.email, "Reader"].find(x => typeof x === "string" && x.trim())!.trim().slice(0, 80);
-          const base = (user.email?.split("@")[0] || displayName).toLowerCase().replace(/[^a-z0-9_.-]/g, "").replace(/^[^a-z0-9]+/, "").slice(0, 24) || "reader";
-          for (let attempt = 0; attempt < 5 && !account; attempt++) {
-            const username = `${base.padEnd(3, "0")}-${token().slice(0, 10)}`;
-            const candidate: Account & { supabase_user_id: string; email: string | null } = { id: crypto.randomUUID(), username, display_name: displayName, role: "reader", active: true, session_version: 0, password_hash: null, supabase_user_id: user.id, email: typeof user.email === "string" ? user.email.slice(0, 254) : null };
-            try { await db.insert("book_reader_accounts", candidate); account = candidate; }
-            catch (e) {
-              if (!(e instanceof DatabaseFailure) || e.code !== "23505") throw e;
-              [account] = await db.read<Account>("book_reader_accounts", { supabase_user_id: user.id });
-            }
-          }
-        }
-        if (!account?.active) return fail(401, "Please sign in again.");
-        return session(account);
-      }
-      if (
-        (path === "/login" || path === "/activate" || path === "/register") &&
-        req.method === "POST"
-      ) {
-        const raw = await req.text();
-        if (raw.length > 4096) return fail(413, "Request is too large.");
-        const b = JSON.parse(raw);
-        if (!b || typeof b !== "object" || Array.isArray(b))
-          return fail(400, "Invalid request.");
-        const username = normalizeReaderUsername(text(b.username, 254)),
-          password = text(b.password, 256);
-        await rate(ip, forwarded(req), username, path === "/register");
-        const name =
-          path === "/login" ? undefined : text(b.displayName, 80).trim();
-        const detailsError = readerDetailsError(username, password, name);
-        if (detailsError) return fail(400, detailsError);
-        if (path === "/register") {
-          const a: Account = {
-            id: crypto.randomUUID(),
-            username,
-            display_name: name!,
-            role: "reader",
-            active: true,
-            session_version: 0,
-            password_hash: await passwordHash(password),
-          };
-          try {
-            await db.insert("book_reader_accounts", a);
-          } catch (error) {
-            if (error instanceof DatabaseFailure && error.code === "23505")
-              return fail(
-                409,
-                "This username or email is already in use. Try signing in, or choose another.",
-              );
-            throw error;
-          }
-          return session(a);
-        }
-        if (path === "/activate") {
-          const invite = text(b.invite, 64),
-            name = text(b.displayName, 80).trim();
-          if (!/^[a-f0-9]{64}$/.test(invite) || !name)
-            return fail(400, "Check your invitation and account details.");
-          let id: string | null;
-          try {
-            id = await db.rpc<string | null>("book_reader_claim_invite", {
-              p_hash: await digest(invite),
-              p_username: username,
-              p_name: name,
-              p_password: await passwordHash(password),
-            });
-          } catch {
-            return fail(
-              400,
-              "This invitation or username could not be accepted.",
-            );
-          }
-          if (!id)
-            return fail(
-              400,
-              "This invitation or username could not be accepted.",
-            );
-          const [a] = await db.read<Account>("book_reader_accounts", { id });
-          return session(a);
-        }
-        const [a] = await db.read<Account>("book_reader_accounts", {
-          username,
-        });
-        const matches = await passwordMatches(
-          password,
-          a?.password_hash || dummy,
-        );
-        if (!a?.active || !matches)
-          return fail(401, "The username or password could not be accepted.");
-        return session(a);
-      }
-      if (path.startsWith("/worker/")) {
-        const supplied = req.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1];
-        if (!config.workerSecret || !supplied) return fail(401, "Worker authentication required.");
-        const expectedHash = await digest(config.workerSecret), suppliedHash = await digest(supplied);
-        let diff = 0;
-        for (let i = 0; i < expectedHash.length; i++) diff |= expectedHash.charCodeAt(i) ^ suppliedHash.charCodeAt(i);
-        if (diff) return fail(401, "Worker authentication required.");
-        if (path === "/worker/claim" && req.method === "POST") {
-          const b = await req.json();
-          if (!b || typeof b !== "object" || Array.isArray(b) || (b.workerKind !== undefined && (typeof b.workerKind !== "string" || b.workerKind.length > 100))) return fail(400, "Invalid request.");
-          const rows = await db.read<JobRow>("book_narration_jobs", { status: "queued" });
-          rows.sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
-          const row = rows[0];
-          if (!row) return json({ job: null });
-          if (!config.storageSignUpload) return fail(503, "Storage is unavailable.");
-          const resultZipPath = `${row.id}.zip`;
-          const uploadUrl = await config.storageSignUpload(resultZipPath);
-          const updated = { status: "synthesizing", worker_kind: b.workerKind || "colab", updated_at: new Date().toISOString() };
-          if (!(await db.update("book_narration_jobs", { id: row.id, status: "queued" }, updated))) return json({ job: null });
-          return json({ job: presentJob({ ...row, ...updated }), source: row.source_json, resultZipPath, uploadUrl });
-        }
-        const match = path.match(/^\/worker\/jobs\/([a-f0-9-]+)$/);
-        if (match && uuid(match[1]) && req.method === "PATCH") {
-          const b = await req.json();
-          if (!b || typeof b !== "object" || Array.isArray(b) || !Object.keys(b).length || Object.keys(b).some(k => !["status", "progressPct", "currentChapter", "resultZipPath", "error", "engineUsed", "computeSeconds"].includes(k)) || (b.engineUsed !== undefined && !workerEngines.includes(b.engineUsed)) || (b.computeSeconds !== undefined && (typeof b.computeSeconds !== "number" || !Number.isFinite(b.computeSeconds) || b.computeSeconds < 0 || b.computeSeconds > 1000000)) || (b.status !== undefined && !statuses.includes(b.status)) || (b.progressPct !== undefined && (!Number.isInteger(b.progressPct) || b.progressPct < 0 || b.progressPct > 100)) || (b.currentChapter !== undefined && (typeof b.currentChapter !== "string" || b.currentChapter.length > 500)) || (b.error !== undefined && (typeof b.error !== "string" || b.error.length > 2000)) || (b.resultZipPath !== undefined && b.resultZipPath !== `${match[1]}.zip`)) return fail(400, "Invalid job update.");
-          const changes: Record<string, unknown> = { updated_at: new Date().toISOString() };
-          for (const [key, column] of Object.entries({ status: "status", progressPct: "progress_pct", currentChapter: "current_chapter", resultZipPath: "result_zip_path", error: "error", engineUsed: "engine_used", computeSeconds: "compute_seconds" })) if (b[key] !== undefined) changes[column] = b[key];
-          const [current] = await db.read<JobRow>("book_narration_jobs", { id: match[1] }, "id,status");
-          if (!current) return fail(404, "Job not found.");
-          if (current.status === "ready" || current.status === "failed" || !(await db.update("book_narration_jobs", { id: match[1], status: current.status }, changes))) return fail(409, "This job is no longer active.");
-          return json({ ok: true });
-        }
-        return json({ error: "This address was not found." }, 404);
-      }
+      // Native has no CORS; web uses its same-origin BFF.
+      if (req.method === "OPTIONS") return new Response(null, { status: 405 });
+      const handleSignInRoutesReply = await handleSignInRoutes({
+        path,
+        req,
+        config,
+        rate,
+        ip,
+        db,
+        session,
+      });
+      if (handleSignInRoutesReply) return handleSignInRoutesReply;
+      const handleWorkerRoutesReply = await handleWorkerRoutes({
+        path,
+        req,
+        config,
+        db,
+      });
+      if (handleWorkerRoutesReply) return handleWorkerRoutesReply;
       const { account: a, hash, expiresAt } = await authenticate(req);
-      if (path === "/jobs" && req.method === "POST") {
-        const raw = await req.text();
-        if (encoder.encode(raw).length > 512000) return fail(413, "Request is too large.");
-        const b = JSON.parse(raw);
-        if (!b || typeof b !== "object" || Array.isArray(b) || typeof b.bookId !== "string" || !b.bookId.trim() || b.bookId.length > 160 || typeof b.engine !== "string" || !b.engine || b.engine.length > 100 || (b.voicePreset !== undefined && (typeof b.voicePreset !== "string" || b.voicePreset.length > 200)) || (b.acceptedUsd !== undefined && (typeof b.acceptedUsd !== "number" || !Number.isFinite(b.acceptedUsd) || b.acceptedUsd < 0 || b.acceptedUsd > 100000))) return fail(400, "Invalid job.");
-        let source;
-        try { source = validateNormalizedSource(b.source); } catch { return fail(400, "Invalid book source."); }
-        // The worker speaks each chapter's text; validation guarantees text === paragraphs.join("\n\n").
-        const words = sourceWords(source);
-        if (words > AUDIO_WORD_LIMIT) return refuse("too_long");
-        const now = new Date().toISOString();
-        // The price is computed in SQL from this server-side count and the catalog rate; the browser only accepts it.
-        const row: JobRow = { id: crypto.randomUUID(), account_id: a.id, book_id: b.bookId, title: source.title, author: source.author, engine: b.engine, voice_preset: b.voicePreset ?? null, source_json: source, status: "queued", progress_pct: 0, current_chapter: "", result_zip_path: null, worker_kind: null, error: null, char_count: sourceChars(source), quoted_usd: 0, charged_usd: 0, engine_used: null, created_at: now, updated_at: now };
-        const result = await db.rpc<string>("book_narration_admit_job", { p_job: { ...row, accepted_usd: b.acceptedUsd ?? null } });
-        if (result === "inactive") return fail(401, "Please sign in again.");
-        if (result === "busy") return refuse(result, { capacity: await capacity(a.id) });
-        if (["unverified", "active_limit", "duplicate_job", "daily_limit", "bad_engine", "price_changed", "insufficient_credit"].includes(result)) return refuse(result);
-        if (result !== "created") return fail(503, "The reader service is temporarily unavailable.");
-        dispatch(row.id);
-        const [created] = await db.read<JobRow>("book_narration_jobs", { id: row.id }, jobFields);
-        return json({ job: presentJob(created ?? row) });
-      }
-      if (path === "/narration/engines" && req.method === "GET") {
-        const rows = await db.read<EngineRow>("narration_engines", { enabled: "true" }, "id,label,voices,usd_per_10k_chars,text_destination");
-        const preferred = (id: string) => Number(id === "qwen-audio-plus");
-        rows.sort((a, b) => preferred(b.id) - preferred(a.id) || a.id.localeCompare(b.id));
-        return json({
-          engines: rows.map(e => ({ id: e.id, label: e.label, voices: (Array.isArray(e.voices) ? e.voices : []).map(v => ({ id: v.id, label: v.label })), usdPer10kChars: Number(e.usd_per_10k_chars), textDestination: e.text_destination })),
-          creditUsd: Number(await db.rpc("book_credit_balance", { p_account: a.id })),
-          free: a.role === "admin",
-        });
-      }
-      if (path === "/jobs" && req.method === "GET") {
-        await db.rpc("book_narration_sweep", {});
-        const rows = await db.read<JobRow>("book_narration_jobs", { account_id: a.id }, jobFields);
-        const stale = Date.now() - 120000;
-        for (const r of rows) {
-          if (r.status !== "queued" || Date.parse(r.updated_at) >= stale) continue;
-          const updatedAt = new Date().toISOString();
-          if (!(await db.update("book_narration_jobs", { id: r.id, status: "queued", updated_at: r.updated_at }, { updated_at: updatedAt }))) continue;
-          r.updated_at = updatedAt;
-          dispatch(r.id); // Recover from a lost or failed dispatch.
-        }
-        rows.sort((x, y) => y.created_at.localeCompare(x.created_at));
-        return json({ jobs: rows.map(presentJob), capacity: await capacity(a.id) });
-      }
-      const bundle = path.match(/^\/jobs\/([a-f0-9-]+)\/bundle$/);
-      if (bundle && uuid(bundle[1]) && req.method === "GET") {
-        const [row] = await db.read<JobRow>("book_narration_jobs", { id: bundle[1], account_id: a.id }, jobFields);
-        if (!row || row.status !== "ready" || !row.result_zip_path) return fail(404, "Bundle not found.");
-        if (!config.storageSignDownload) return fail(503, "Storage is unavailable.");
-        return json({ url: await config.storageSignDownload(row.result_zip_path) });
-      }
-
-      if (path === "/me" && req.method === "GET")
-        return json({ account: clean(a), expiresAt });
-      if (path === "/logout" && req.method === "POST") {
-        await db.remove("book_reader_sessions", { token_hash: hash });
-        return json({ ok: true });
-      }
-      if (path === "/state" && req.headers.get("x-reader-account") !== a.id)
-        return fail(403, "The reader account changed. Please reload.");
-      if (path === "/state" && req.method === "GET")
-        return json({
-          items: await db.read(
-            "book_reader_state",
-            { account_id: a.id },
-            "key,value,revision",
-          ),
-        });
-      if (path === "/state" && req.method === "PUT") {
-        const raw = await req.text();
-        if (raw.length > 24000) return fail(413, "This note is too long.");
-        const b = JSON.parse(raw);
-        if (!b || typeof b !== "object" || Array.isArray(b))
-          return fail(400, "Invalid request.");
-        const key = text(b.key, 180);
-        if (
-          !/^(bookmark|note|progress)\.[A-Za-z0-9_.-]{1,160}$/.test(key) ||
-          !Number.isInteger(b.revision) ||
-          b.revision < 0 ||
-          b.revision > 2147483646 ||
-          b.value === undefined
-        )
-          return fail(400, "Invalid reading data.");
-        if (b.value !== null) {
-          const v = b.value;
-          if (typeof v !== "object" || Array.isArray(v))
-            return fail(400, "Invalid reading data.");
-          if (
-            key.startsWith("note.") &&
-            (typeof v.body !== "string" || v.body.length > 10000)
-          )
-            return fail(400, "A note needs text (up to 10,000 characters).");
-          if (
-            typeof v.bookId !== "string" ||
-            v.bookId.length > 160 ||
-            !Number.isInteger(v.page) ||
-            v.page < 1 ||
-            !Number.isInteger(v.chapter) ||
-            v.chapter < 0 ||
-            typeof v.time !== "number" ||
-            !Number.isFinite(v.time) ||
-            v.time < 0
-          )
-            return fail(400, "Invalid reading position.");
-          const integer = (n: unknown) =>
-            Number.isSafeInteger(n) && Number(n) >= 0;
-          if (
-            v.quote !== undefined &&
-            (typeof v.quote !== "string" || v.quote.length > 2000)
-          )
-            return fail(
-              400,
-              "A quotation must be text up to 2,000 characters.",
-            );
-          if (v.kind !== undefined && !["note", "highlight"].includes(v.kind))
-            return fail(400, "Invalid note type.");
-          for (const field of ["segment", "offset", "endSegment", "endOffset"])
-            if (v[field] !== undefined && !integer(v[field]))
-              return fail(400, "Invalid text selection.");
-          if (
-            v.endSegment !== undefined &&
-            v.segment !== undefined &&
-            (v.endSegment < v.segment ||
-              (v.endSegment === v.segment &&
-                (v.endOffset ?? 0) < (v.offset ?? 0)))
-          )
-            return fail(400, "Invalid text selection.");
-          if (
-            ["segment", "offset", "endSegment", "endOffset"].some(
-              (k) => v[k] !== undefined,
-            ) &&
-            !["segment", "offset", "endSegment", "endOffset"].every((k) =>
-              integer(v[k]),
-            )
-          )
-            return fail(400, "Incomplete text selection.");
-          if (v.reading !== undefined) {
-            const a = v.reading;
-            if (
-              !a ||
-              typeof a !== "object" ||
-              Array.isArray(a) ||
-              !integer(a.chapter) ||
-              !integer(a.segment) ||
-              !integer(a.offset)
-            )
-              return fail(400, "Invalid reading anchor.");
-          }
-        }
-        if (!(await allow(`write:${a.id}`, 1200)))
-          return fail(429, "Syncing is paused for a few minutes. Your changes are kept on this device.");
-        let revision: number | null;
-        try {
-          revision = await db.rpc<number | null>("book_reader_write_state", {
-            p_account: a.id,
-            p_key: key,
-            p_value: b.value,
-            p_revision: b.revision,
-          });
-        } catch (error) {
-          if (error instanceof DatabaseFailure && error.code === "BR001")
-            return fail(
-              413,
-              "Your account's saved notes and bookmarks are full. Delete some to sync new ones.",
-            );
-          throw error;
-        }
-        if (!revision)
-          return fail(
-            409,
-            "This item changed on another device. Your local copy has been kept.",
-          );
-        return json({ revision });
-      }
-      if (path.startsWith("/admin/")) {
-        if (a.role !== "admin")
-          return fail(403, "Administrator access is required.");
-        if (path === "/admin/accounts" && req.method === "GET") {
-          const accounts = await db.read<{ id: string }>(
-            "book_reader_accounts",
-            {},
-            "id,username,display_name,role,active,created_at",
-          );
-          return json({
-            accounts: await Promise.all(
-              accounts.map(async (x) => ({
-                ...x,
-                creditUsd: Number(await db.rpc("book_credit_balance", { p_account: x.id })),
-              })),
-            ),
-          });
-        }
-        const credit = path.match(/^\/admin\/accounts\/([a-f0-9-]+)\/credit$/);
-        if (credit && uuid(credit[1]) && req.method === "POST") {
-          const b = await req.json();
-          const amount = b?.amountUsd;
-          if (
-            typeof amount !== "number" ||
-            !Number.isFinite(amount) ||
-            amount === 0 ||
-            Math.abs(amount) > 1000 ||
-            Math.round(amount * 1e4) / 1e4 !== amount
-          )
-            return fail(400, "Enter a non-zero amount up to 1,000 USD with at most 4 decimals.");
-          const [target] = await db.read("book_reader_accounts", { id: credit[1] }, "id");
-          if (!target) return fail(404, "Account not found.");
-          const balance = await db.rpc<number | string | null>("book_credit_adjust", { p_account: credit[1], p_amount: amount });
-          if (balance == null) return fail(400, "Audio credit cannot go below zero.");
-          return json({ creditUsd: Number(balance) });
-        }
-        if (path === "/admin/invites" && req.method === "POST") {
-          const secret = token();
-          await db.insert("book_reader_invites", {
-            token_hash: await digest(secret),
-            role: "reader",
-            created_by: a.id,
-            expires_at: new Date(Date.now() + 48 * 3600000).toISOString(),
-          });
-          return json({ invite: secret });
-        }
-        const id = path.slice("/admin/accounts/".length);
-        if (
-          path.startsWith("/admin/accounts/") &&
-          req.method === "PATCH" &&
-          uuid(id)
-        ) {
-          const b = await req.json();
-          if (
-            !b ||
-            typeof b !== "object" ||
-            Array.isArray(b) ||
-            typeof b.active !== "boolean" ||
-            id === a.id
-          )
-            return fail(400, "You cannot change your own access here.");
-          await db.rpc("book_reader_set_access", {
-            p_account: id,
-            p_active: b.active,
-          });
-          return json({ ok: true });
-        }
-      }
+      const handleJobRoutesReply = await handleJobRoutes({
+        path,
+        req,
+        a,
+        db,
+        capacity,
+        dispatch,
+        config,
+      });
+      if (handleJobRoutesReply) return handleJobRoutesReply;
+      const handleAccountRoutesReply = await handleAccountRoutes({
+        path,
+        req,
+        a,
+        expiresAt,
+        db,
+        hash,
+        allow,
+      });
+      if (handleAccountRoutesReply) return handleAccountRoutesReply;
+      const handleAdminRoutesReply = await handleAdminRoutes({
+        path,
+        a,
+        req,
+        db,
+      });
+      if (handleAdminRoutesReply) return handleAdminRoutesReply;
       return json({ error: "This address was not found." }, 404);
     } catch (e) {
       if (e instanceof Failure) return json({ error: e.message }, e.status);
