@@ -4,7 +4,7 @@
 
 - **Project name:** Pagechime · Read & Listen
 - **Purpose:** Read book pages while listening to synchronized narration.
-- **Repository / owner:** dn-lx/pagechime / dn-lx.
+- **Repository / owner:** dn-lx/audio-book-library / dn-lx.
 - **Foundation:** dn-lx/agent-project-starter; preserve canonical branch and continuity policy.
 
 ## Architecture

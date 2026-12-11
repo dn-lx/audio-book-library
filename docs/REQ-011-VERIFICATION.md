@@ -1,6 +1,6 @@
 # Guest reading and account creation verification
 
-2026-10-24; dn-lx/pagechime, direct develop implementation based on 70ed06788626fd248dfb7cf5fd82c506d3b1b1e0. Main is not a delivery target. Plan: docs/plans/REQ-011-guest-accounts.md.
+2026-10-24; dn-lx/audio-book-library, direct develop implementation based on 70ed06788626fd248dfb7cf5fd82c506d3b1b1e0. Main is not a delivery target. Plan: docs/plans/REQ-011-guest-accounts.md.
 
 ## Deterministic evidence
 

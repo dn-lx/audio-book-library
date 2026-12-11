@@ -44,7 +44,7 @@ The build validates catalog references and generates an ignored server-side exac
 
 ## Deploy the development version
 
-The existing Netlify project pagechime (73688a4b-90ab-4eac-be6d-ef305f33ebc3), team don-alex-perera, is now Git-linked to dn-lx/pagechime. The production branch is reserved as main; develop is the sole enabled branch-deploy branch. Work and deploy development only on develop until the owner explicitly asks to promote main.
+The existing Netlify project pagechime (73688a4b-90ab-4eac-be6d-ef305f33ebc3), team don-alex-perera, is now Git-linked to dn-lx/audio-book-library. The production branch is reserved as main; develop is the sole enabled branch-deploy branch. Work and deploy development only on develop until the owner explicitly asks to promote main.
 
 The initial develop-source deployment is ready with the reader function and media edge guard. The dedicated branch URL is https://develop--pagechime.netlify.app. Exact deploy IDs, context, source revisions and remaining live-browser checks are recorded in docs/CURRENT-HANDOFF.md. Team-login protection stays enabled on development deployments; this task does not alter access settings.
 
@@ -59,7 +59,7 @@ Authenticated Netlify dashboard and existing GitHub authorization worked in this
 - 22 desktop/mobile browser cases cover reading/PDF/audio/imports and account login, notes CRUD/fresh-browser sync, user switching, offline reload/reconnect, worker termination, two-tab logout, expiry, storage failure and revocation retry. Screenshots inspected; axe passes the sign-in and existing reader/library states.
 - All TypeScript checks, Next export, Expo Android/iOS Hermes exports, performance budget and 93 starter checks pass locally. Native device/signing/store verification remains pending.
 - Both reader migrations applied to Me+. Rolled-back live SQL checks verify invite reuse denial, CAS, session generation invalidation, anon SELECT denial, authenticated RPC denial and 10,000-character Unicode notes. No fixture accounts remain. Security advisor INFO for RLS without policies is intentional deny-by-default; unused-index INFO is expected for new tables. No unrelated Me+ advisor changes were made.
-- [Hosted backend contract run](https://github.com/dn-lx/pagechime/actions/runs/40007820279) passed actual `/me` 401, `/state` 401, malformed login 400, and unknown-user login 401, exercising the live function/database without credentials or private reads.
+- [Hosted backend contract run](https://github.com/dn-lx/audio-book-library/actions/runs/40007820279) passed actual `/me` 401, `/state` 401, malformed login 400, and unknown-user login 401, exercising the live function/database without credentials or private reads.
 
 Still required: successful real-account HTTP login/state flows, actual Netlify edge routing and file access (including anonymous GET/HEAD/Range and encoded-path cases inside the outer team gate), the final deploy URL/revision, and native device checks. Never treat the outer Netlify login page as proof that the reader guard works. See `docs/SECURITY-REVIEW.md` for the separate Expo tooling advisory.
 

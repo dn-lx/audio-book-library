@@ -144,7 +144,7 @@ REQ-006/007 implementation is in PR #3. Custom Me+ schema/API are live and teste
 ## [x] REQ-008 — Pagechime identity and one development environment
 - Use Pagechime in website/mobile wordmarks, titles, install metadata, workspace packages and maintained project documentation.
 - Rename the existing Netlify project in place to pagechime; retain dev as the single integration branch and keep production paused.
-- Rename the existing GitHub repository to dn-lx/pagechime without creating another repository; verify its canonical name before changing source-control bindings.
+- Rename the existing GitHub repository to dn-lx/audio-book-library without creating another repository; verify its canonical name before changing source-control bindings.
 - Preserve existing accounts, notes/bookmarks, pending logout and account-scoped offline data. Keep deployed API/database and native application identities stable.
 - Acceptance: web/native checks and exports, desktop/mobile visual verification, independent review and readback of external identities/privacy settings.
 - Plan: docs/plans/REQ-008-pagechime.md. Netlify and GitHub canonical names/unchanged IDs and privacy/PR continuity are verified. Types,14 unit tests,93 starter checks,22 browser checks, both full-content native exports and web budget pass; desktop/mobile branding was inspected, including320–1440px wordmark geometry. Independent review found no blocker. No duplicate development site was created.

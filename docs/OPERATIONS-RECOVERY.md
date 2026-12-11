@@ -97,7 +97,7 @@ For production projects, adapt `docs/templates/OPERATIONS-RUNBOOK-TEMPLATE.md` o
 ## Pagechime runtime identity and recovery
 
 - Development host: Netlify pagechime, ID73688a4b-90ab-4eac-be6d-ef305f33ebc3, teamdon-alex-perera. Project exists with team login; no successful upload yet. Follow [reader account/deployment setup](READER-ACCOUNTS.md).
-- Website source: dn-lx/pagechime, feature→dev→approved prod. User currently authorized development deployment; production PR#2 stays paused. Keep the actual source SHA and ready deploy URL in Current Handoff after uploading. A branch name or successful build does not prove a branch deploy exists.
+- Website source: dn-lx/audio-book-library, feature→dev→approved prod. User currently authorized development deployment; production PR#2 stays paused. Keep the actual source SHA and ready deploy URL in Current Handoff after uploading. A branch name or successful build does not prove a branch deploy exists.
 - Database/API: existing Me+ project wbqnctrvxohxwiaignhg, isolated book_reader_* tables and book-reader-api v1. Custom accounts do not require Supabase Auth. Both schema migrations are additive and applied; avoid dropping them on application rollback because they hold reader notes/progress. Keep service-role credentials server-side.
 - The unused ChatGPT Site appgprj_6adb96d58e38819192c282543ada4aed is not a deployed runtime. Do not publish it or use its URL as the Netlify result.
 - Smoke: authenticated full library, chapter1/play-pause, chapter19/PDF page237, reload progress, notes CRUD/account switching, disable/re-enable session revocation, and anonymous media GET/HEAD/Range/encoded-path denial while inside the outer Netlify gate. Then evaluate visibility for intended reader accounts.
