@@ -70,7 +70,7 @@ Words: use full words (`message`, not `msg`). Use the same word for the same thi
 Run the project's checks: format, lint, type check and tests. All must pass.
 
 All projects share one setup: `.editorconfig` (editor basics) and `.prettierrc.json` (code format).
-Format the files you touch with Prettier. Where a project has no Prettier or ESLint installed yet, the settings are ready for when it is added.
+Format the files you touch with Prettier, and run `npm run lint` where the project has it. A project on TypeScript 7 has no ESLint yet, because ESLint's TypeScript support does not work with it.
 
 ## 6. Changing structure safely
 
