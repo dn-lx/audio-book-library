@@ -1,0 +1,20 @@
+# Files the formatter must not touch: installed, generated or already-applied.
+node_modules
+package-lock.json
+dist
+out
+.next
+.expo
+.netlify
+build
+android
+ios
+archive
+legacy
+artifacts
+test-results
+graphify-out
+content
+public
+**/migrations
+*.md

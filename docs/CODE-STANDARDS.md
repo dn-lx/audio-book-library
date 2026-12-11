@@ -69,6 +69,9 @@ Words: use full words (`message`, not `msg`). Use the same word for the same thi
 
 Run the project's checks: format, lint, type check and tests. All must pass.
 
+All projects share one setup: `.editorconfig` (editor basics) and `.prettierrc.json` (code format).
+Format the files you touch with Prettier. Where a project has no Prettier or ESLint installed yet, the settings are ready for when it is added.
+
 ## 6. Changing structure safely
 
 - A restructure commit moves or splits code and changes no behaviour.

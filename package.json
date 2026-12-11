@@ -7,6 +7,8 @@
     "packages/*"
   ],
   "scripts": {
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "dev": "npm run dev -w @pagechime/web",
     "dev:mobile": "npm run start -w @pagechime/mobile",
     "build": "npm run build -w @pagechime/web",
