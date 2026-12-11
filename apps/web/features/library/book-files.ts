@@ -4,7 +4,9 @@ import { type Book } from "@pagechime/core";
 
 /** Object URLs created for a materialized local book. */
 export const blobUrls = (book: Book) =>
-  [book.pdf, book.cover, ...book.chapters.map((c) => c.audio)].filter((u): u is string => !!u?.startsWith("blob:"));
+  [book.pdf, book.cover, ...book.chapters.map((c) => c.audio)].filter(
+    (u): u is string => !!u?.startsWith("blob:"),
+  );
 
 function isPiperEdition(edition: Book, source: Book) {
   return (

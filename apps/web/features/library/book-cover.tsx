@@ -15,7 +15,13 @@ export function useCoverImage(book: Book) {
   };
 }
 
-export function Cover({ book, small = false }: { book: Book; small?: boolean }) {
+export function Cover({
+  book,
+  small = false,
+}: {
+  book: Book;
+  small?: boolean;
+}) {
   const image = useCoverImage(book);
   if (image.src)
     return (
@@ -28,7 +34,9 @@ export function Cover({ book, small = false }: { book: Book; small?: boolean }) 
         />
       </div>
     );
-  const tone = book.coverTone ?? ([...book.id].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 4);
+  const tone =
+    book.coverTone ??
+    [...book.id].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 4;
   return (
     <div
       className={`book-cover ${small ? "small" : ""}`}
@@ -37,9 +45,7 @@ export function Cover({ book, small = false }: { book: Book; small?: boolean }) 
     >
       <div className="cover-spine" />
       <span className="cover-eyebrow">{book.author.toUpperCase()}</span>
-      <div className="cover-name">
-        {book.title}
-      </div>
+      <div className="cover-name">{book.title}</div>
       <div className="cover-rule" />
       <span className="cover-subtitle">
         {book.subtitle || "A little time, a good book."}
