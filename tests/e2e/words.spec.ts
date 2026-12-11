@@ -179,9 +179,7 @@ test.describe("seeking while audio metadata loads", () => {
     });
     try {
       await page.goto("/");
-      await page
-        .getByRole("button", { name: "Read", exact: true })
-        .click();
+      await page.getByRole("button", { name: "Read", exact: true }).click();
       const position = page.getByLabel("Chapter playback position");
       await position.fill("4.2");
       await expect(position).toHaveValue("4.2");
@@ -199,6 +197,43 @@ test.describe("seeking while audio metadata loads", () => {
       await page
         .getByRole("button", { name: "Pause narration", exact: true })
         .click();
+    } finally {
+      releaseAudio();
+    }
+  });
+  test("skips from the requested position, not the unloaded audio's zero", async ({
+    page,
+  }) => {
+    let releaseAudio!: () => void;
+    const audioGate = new Promise<void>((resolve) => {
+      releaseAudio = resolve;
+    });
+    await page.route("**/books/demo/2.wav", async (route) => {
+      await audioGate;
+      await route.continue();
+    });
+    const u = await (await page.request.post("/__test/account")).json();
+    await page.request.post("/api/reader/login", {
+      headers: { Origin: "http://localhost:4174" },
+      data: { username: u.username, password: u.password },
+    });
+    try {
+      await page.goto("/");
+      await page.getByRole("button", { name: "Read", exact: true }).click();
+      const position = page.getByLabel("Chapter playback position");
+      await position.fill("3");
+      await page
+        .getByRole("button", { name: "Forward 10 seconds", exact: true })
+        .click();
+      await expect(page.locator(".player-book")).toContainText("The next page");
+      await expect(position).toHaveValue("5");
+      await page
+        .getByRole("button", { name: "Back 10 seconds", exact: true })
+        .click();
+      await expect(page.locator(".player-book")).toContainText(
+        "A quiet beginning",
+      );
+      await expect(position).toHaveValue("3");
     } finally {
       releaseAudio();
     }

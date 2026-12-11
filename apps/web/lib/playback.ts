@@ -47,7 +47,9 @@ export function usePlayback(
     time: number,
     navigation?: ReadingNavigation,
   ) => {
-    const segment = b.chapters[chapter].audio ? Math.max(0, segmentAt(b.chapters[chapter].segments, time)) : 0;
+    const segment = b.chapters[chapter].audio
+      ? Math.max(0, segmentAt(b.chapters[chapter].segments, time))
+      : 0;
     const requested = navigation ?? {
       anchor: {
         chapter,
@@ -56,18 +58,18 @@ export function usePlayback(
       },
       follow: !!b.chapters[chapter].audio,
     };
-    const next = b.timing === "audio-only"
-      ? { ...requested, follow: false }
-      : requested;
+    const next =
+      b.timing === "audio-only" ? { ...requested, follow: false } : requested;
     writeSaved("progress." + b.id, {
       ...readSaved<Progress | null>("progress." + b.id, null),
       chapter,
       time,
-      page: b.timing === "audio-only"
-        ? pageRef.current
-        : b.chapters[chapter].segments[segment]?.page ||
-          b.chapters[chapter].firstPage ||
-          1,
+      page:
+        b.timing === "audio-only"
+          ? pageRef.current
+          : b.chapters[chapter].segments[segment]?.page ||
+            b.chapters[chapter].firstPage ||
+            1,
       reading: next.anchor,
       updated: Date.now(),
     });
@@ -94,19 +96,25 @@ export function usePlayback(
         reading?: ReadingNavigation,
       ) => void
     >(() => {});
+  // Until its metadata arrives the audio element reports 0, not where we are going.
+  const clock = useCallback(() => {
+    const a = audio.current;
+    if (!a) return 0;
+    return a.readyState ? a.currentTime : requestedTime.current;
+  }, []);
   const save = useCallback(() => {
     const b = current.current,
       a = audio.current;
     if (!a || !b) return;
     const p: Progress = {
       chapter: ci.current,
-      time: a.currentTime || 0,
+      time: clock(),
       page: pageRef.current,
       updated: Date.now(),
       reading: readSaved<Progress | null>("progress." + b.id, null)?.reading,
     };
     writeSaved("progress." + b.id, p);
-  }, []);
+  }, [clock]);
   const load = useCallback(
     (
       index: number,
@@ -123,10 +131,11 @@ export function usePlayback(
         t = clamp(position, 0, Math.max(0, ch.duration - 0.01));
       save();
       a.pause();
-      const segment = ch.audio ? segmentAt(ch.segments, t) : (reading?.anchor.segment ?? 0);
+      const segment = ch.audio
+        ? segmentAt(ch.segments, t)
+        : (reading?.anchor.segment ?? 0);
       if (newBook || b.timing !== "audio-only")
-        pageRef.current =
-          ch.segments[segment]?.page || ch.firstPage || 1;
+        pageRef.current = ch.segments[segment]?.page || ch.firstPage || 1;
       setPageState(pageRef.current);
       if (newBook) {
         current.current = b;
@@ -182,7 +191,7 @@ export function usePlayback(
     audio.current = a;
     const events: { [name: string]: () => void } = {
       timeupdate: () => {
-        setTime(a.currentTime);
+        setTime(clock());
         if (Date.now() - saveAt.current > 1000) {
           saveAt.current = Date.now();
           save();
@@ -238,11 +247,14 @@ export function usePlayback(
       a.src = "";
       audio.current = null;
     };
-  }, [notify, save]);
+  }, [notify, save, clock]);
   const toggle = useCallback(() => {
     const a = audio.current;
     if (!a || !current.current) return;
-    if (!current.current.chapters[ci.current].audio) { notify("This book has no narration yet."); return; }
+    if (!current.current.chapters[ci.current].audio) {
+      notify("This book has no narration yet.");
+      return;
+    }
     if (a.paused) {
       if (a.error) a.load();
       a.play().catch(() =>
@@ -275,16 +287,11 @@ export function usePlayback(
       const b = current.current,
         a = audio.current;
       if (!b || !a) return;
-      const p = skipListeningPosition(
-        b.chapters,
-        ci.current,
-        a.currentTime,
-        seconds,
-      );
+      const p = skipListeningPosition(b.chapters, ci.current, clock(), seconds);
       if (p.chapter === ci.current) seek(p.time);
       else loadRef.current(p.chapter, p.time, !a.paused);
     },
-    [seek],
+    [seek, clock],
   );
   const open = useCallback((b: Book, autoplay = false) => {
     const p = readSaved<Progress | null>("progress." + b.id, null);
@@ -394,7 +401,6 @@ export function usePlayback(
     current.current = null;
     setBook(null);
   }, [save]);
-  const clock = useCallback(() => audio.current?.currentTime ?? 0, []);
   return {
     clock,
     readingRequest,
