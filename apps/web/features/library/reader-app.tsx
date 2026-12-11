@@ -1,59 +1,34 @@
 "use client";
+
 /**
  * The main screen: sidebar, bookshelf, dialogs, and the bottom play bar.
  * Shown by app/page.tsx inside AccountGate. The open book itself is drawn by
  * BookReader.tsx; audio playback lives in lib/playback.ts.
  */
+
 import Link from "next/link";
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-  Fragment,
-} from "react";
-import {
-  AnimatePresence,
-  motion,
-  MotionConfig,
-  useReducedMotion,
-} from "motion/react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
-  Bookmarks,
   BookmarkSimple,
   Check,
   CaretRight,
-  Clock,
-  DownloadSimple,
-  Headphones,
   Info,
   Leaf,
   List,
   MagnifyingGlass,
-  Minus,
   Moon,
   Notebook,
-  Pause,
   Play,
   Plus,
-  Question,
-  SkipBack,
-  SkipForward,
-  SpeakerHigh,
   Sun,
   UploadSimple,
   X,
-  ArrowsOut,
-  ArrowCounterClockwise,
   ArrowClockwise,
   DeviceMobile,
-  DotsThree,
   Trash,
   User,
   Palette,
@@ -62,15 +37,10 @@ import {
   type Book,
   type Bookmark,
   type Progress,
-  clamp,
   formatTime,
   listeningLength,
-  narrationFailureMessage,
   segmentAt,
-  narrationPosition,
   validateBook,
-  readerClient,
-  ReaderApiError,
   type NarrationCapacity,
   type NarrationJob,
   type NormalizedBookSource,
@@ -83,150 +53,30 @@ import {
   editionLabel,
   humanizeVoiceLabel,
 } from "@pagechime/core";
-import { materialize, type StoredBook } from "../lib/storage";
-import SyncChoice from "./sync-choice";
-import { CreateAudioDialog, withVoice, type VoicePick, type VoiceRequest } from "./voice-picker";
-import { unpackZip } from "../lib/zip";
-import { useAccount } from "../lib/account";
+import { materialize, type StoredBook } from "../../lib/storage";
+import SyncChoice from "../../components/sync-choice";
+import { CreateAudioDialog, withVoice, type VoicePick, type VoiceRequest } from "../../components/voice-picker";
+import { unpackZip } from "../../lib/zip";
+import { useAccount } from "../../lib/account";
 import { type ReaderNote } from "@pagechime/core";
-import AccountPanel from "./account-panel";
-import AddBookWizard from "./add-book-wizard";
-import Modal from "./modal";
-import { savedPlacePercent } from "../lib/saved-percent";
-import ThemePicker from "./theme-picker";
-import { looks, useLook } from "../lib/look";
-import SharedBookUpload from "./shared-book-upload";
-import { sharedCatalog } from "../lib/shared-library";
-import { usePlayback, type Playback } from "../lib/playback";
-import { useReaderFullscreen } from "../lib/reader-fullscreen";
-import Reader, {
-  type AnnotationDraft,
-  type ReadingLocation,
-} from "./book-reader";
-const api = readerClient("/api/reader");
-const activeJob = (job: NarrationJob) => ["queued", "synthesizing", "aligning", "packaging"].includes(job.status);
-function jobStatus(job: NarrationJob) {
-  const percent = Math.round(job.progressPct);
-  switch (job.status) {
-    case "queued": return "In queue — starting soon…";
-    case "synthesizing": return `Creating audio · ${percent}%`;
-    case "aligning": return `Syncing words · ${percent}%`;
-    case "packaging": return "Finishing up…";
-    case "ready": return "Attaching audio…";
-    case "failed": return narrationFailureMessage(job.error);
-  }
-}
-const progressUnavailable = "Audio progress unavailable.";
-const attachFailed = "Could not attach audio. Refresh the library to retry.";
-/** Server's message for a refused job (new backend sends a code); otherwise the generic text. */
-const jobErrorText = (e: unknown, fallback: string) =>
-  e instanceof ReaderApiError && e.code ? e.message : fallback;
-/** Object URLs created for a materialized local book. */
-const blobUrls = (book: Book) =>
-  [book.pdf, book.cover, ...book.chapters.map((c) => c.audio)].filter((u): u is string => !!u?.startsWith("blob:"));
-const spring = { type: "spring" as const, stiffness: 280, damping: 30 };
-function IconButton({
-  label,
-  onClick,
-  children,
-  active = false,
-  className = "",
-  disabled = false,
-}: {
-  label: string;
-  onClick: () => void;
-  children: ReactNode;
-  active?: boolean;
-  className?: string;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      className={`icon-button ${active ? "selected" : ""} ${className}`}
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      disabled={disabled}
-    >
-      {children}
-    </button>
-  );
-}
-/** Cover image URL for a book, or undefined after it fails; resets when the book or URL changes. */
-function useCoverImage(book: Book) {
-  const key = book.cover ? `${book.id}\n${book.cover}` : "";
-  const [failed, setFailed] = useState("");
-  return {
-    src: key && failed !== key ? book.cover : undefined,
-    onError: () => setFailed(key),
-  };
-}
-function Cover({ book, small = false }: { book: Book; small?: boolean }) {
-  const image = useCoverImage(book);
-  if (image.src)
-    return (
-      <div className={`book-cover has-image ${small ? "small" : ""}`}>
-        <img
-          className="cover-image"
-          src={image.src}
-          alt="Book cover"
-          onError={image.onError}
-        />
-      </div>
-    );
-  const tone = book.coverTone ?? ([...book.id].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 4);
-  return (
-    <div
-      className={`book-cover ${small ? "small" : ""}`}
-      data-tone={tone}
-      aria-label={`${book.title} cover`}
-    >
-      <div className="cover-spine" />
-      <span className="cover-eyebrow">{book.author.toUpperCase()}</span>
-      <div className="cover-name">
-        {book.title}
-      </div>
-      <div className="cover-rule" />
-      <span className="cover-subtitle">
-        {book.subtitle || "A little time, a good book."}
-      </span>
-      <span className="cover-edition">{book.author}</span>
-    </div>
-  );
-}
-function AudioBars({ playing }: { playing: boolean }) {
-  return (
-    <span
-      className={`audio-bars ${playing ? "playing" : ""}`}
-      aria-hidden="true"
-    >
-      <i />
-      <i />
-      <i />
-      <i />
-    </span>
-  );
-}
-function isPiperEdition(edition: Book, source: Book) {
-  return (
-    !source.local &&
-    !edition.local &&
-    source.narration === "kokoro" &&
-    edition.narration === "piper" &&
-    edition.sourceBookId === source.id &&
-    edition.id === `${source.id}-piper`
-  );
-}
-/** The book named in the page address, if any. */
-/** Reading it from the address lets a reload or the Back button reopen the same book. */
-function addressedBook() {
-  if (!location.hash.startsWith("#read=")) return "";
-  try {
-    return decodeURIComponent(location.hash.slice(6));
-  } catch {
-    return "";
-  }
-}
+import AccountPanel from "../../components/account-panel";
+import AddBookWizard from "../../components/add-book-wizard";
+import Modal from "../../components/modal";
+import { savedPlacePercent } from "../../lib/saved-percent";
+import ThemePicker from "../../components/theme-picker";
+import { looks, useLook } from "../../lib/look";
+import SharedBookUpload from "../../components/shared-book-upload";
+import { sharedCatalog } from "../../lib/shared-library";
+import { usePlayback } from "../../lib/playback";
+import { useReaderFullscreen } from "../../lib/reader-fullscreen";
+import Reader, { type AnnotationDraft, type ReadingLocation } from "../../components/book-reader";
+import { api, progressUnavailable, activeJob, attachFailed, jobErrorText, jobStatus } from "../narration/job-status";
+import { blobUrls, addressedBook } from "./book-files";
+import { AudioBars, Player } from "../player/player";
+import { IconButton, spring } from "../../components/icon-button";
+import { Cover } from "./book-cover";
+import { SearchModal } from "../search/search-modal";
+
 /** Holds most of the app's state: the list of books, which one is open and which dialog is showing. */
 export default function ReaderApp() {
   const { account, isGuest, requestAccount, storage, logout, syncMessage, cloudVersion } =
@@ -1691,250 +1541,5 @@ export default function ReaderApp() {
         )}
       </div>
     </MotionConfig>
-  );
-}
-/** The play bar at the bottom of the screen. */
-function Player({
-  p,
-  reading,
-  onOpen,
-}: {
-  p: Playback;
-  reading: boolean;
-  onOpen: () => void;
-}) {
-  const host = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    const element = host.current,
-      shell = element?.closest<HTMLElement>(".app-shell");
-    if (!element || !shell) return;
-    const measure = () =>
-      shell.style.setProperty(
-        "--player",
-        `${Math.ceil(element.getBoundingClientRect().height)}px`,
-      );
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    measure();
-    return () => {
-      observer.disconnect();
-      shell.style.removeProperty("--player");
-    };
-  }, []);
-  const b = p.book!,
-    ch = b.chapters[p.chapter];
-  const BookInfo = reading ? "div" : "button";
-  const cover = useCoverImage(b);
-  return (
-    <section ref={host} className="player" aria-label="Audiobook player">
-      <BookInfo
-        className="player-book"
-        onClick={reading ? undefined : onOpen}
-        aria-label={reading ? undefined : "Open current book"}
-      >
-        <div className="mini-cover">
-          {cover.src ? (
-            <img src={cover.src} alt="" onError={cover.onError} />
-          ) : (
-            <BookOpen size={24} />
-          )}
-        </div>
-        <div>
-          <strong>{b.title}</strong>
-          <span>{ch.title}</span>
-        </div>
-        <AudioBars playing={p.playing} />
-      </BookInfo>
-      <div className="player-center">
-        <div className="playback-buttons">
-          <IconButton
-            label="Previous audio chapter"
-            disabled={p.previousChapter === null}
-            onClick={() =>
-              p.previousChapter !== null &&
-              p.load(p.previousChapter, 0, p.playing)
-            }
-          >
-            <SkipBack size={18} weight="fill" />
-          </IconButton>
-          <button
-            className="skip-button"
-            aria-label="Back 10 seconds"
-            onClick={() => p.skip(-10)}
-          >
-            <ArrowCounterClockwise />
-            <span>10s</span>
-          </button>
-          <button
-            className={`play-button ${p.loading ? "is-loading" : ""}`}
-            aria-label={p.playing ? "Pause narration" : "Play narration"}
-            onClick={p.toggle}
-          >
-            {p.playing ? (
-              <Pause weight="fill" size={23} />
-            ) : (
-              <Play weight="fill" size={23} />
-            )}
-          </button>
-          <button
-            className="skip-button"
-            aria-label="Forward 10 seconds"
-            onClick={() => p.skip(10)}
-          >
-            <ArrowClockwise />
-            <span>10s</span>
-          </button>
-          <IconButton
-            label="Next audio chapter"
-            disabled={p.nextChapter === null}
-            onClick={() =>
-              p.nextChapter !== null && p.load(p.nextChapter, 0, p.playing)
-            }
-          >
-            <SkipForward size={18} weight="fill" />
-          </IconButton>
-        </div>
-        <div className="seek-row">
-          <time>{formatTime(p.time)}</time>
-          <input
-            aria-label="Chapter playback position"
-            type="range"
-            min="0"
-            max={ch.duration || 1}
-            step="0.1"
-            value={clamp(p.time, 0, ch.duration || 1)}
-            onChange={(e) => p.seek(Number(e.target.value))}
-            style={
-              {
-                "--filled": `${(p.time / (ch.duration || 1)) * 100}%`,
-              } as React.CSSProperties
-            }
-          />
-          <time>{formatTime(ch.duration)}</time>
-        </div>
-      </div>
-      <div className="player-options">
-        <label className="speed-control">
-          <span className="sr-only">Playback speed</span>
-          <select
-            aria-label="Playback speed"
-            value={p.rate}
-            onChange={(e) => p.setRate(Number(e.target.value))}
-          >
-            {[0.75, 0.85, 1, 1.15, 1.25, 1.5, 2].map((v) => (
-              <option key={v} value={v}>
-                {v}×
-              </option>
-            ))}
-          </select>
-        </label>
-        <details className="player-more"><summary aria-label="More playback options"><DotsThree size={20} weight="bold" /></summary><div><label className={`timer-control ${p.sleep ? "on" : ""}`}>
-          <Clock size={18} />
-          <select
-            aria-label="Sleep timer"
-            value={p.sleep ? "active" : "0"}
-            onChange={(e) => {
-              if (e.target.value !== "active")
-                p.setSleepTimer(Number(e.target.value));
-            }}
-          >
-            <option value="0">Sleep timer</option>
-            {p.sleep > 0 && (
-              <option value="active">{formatTime(p.sleep)} left</option>
-            )}
-            {[5, 15, 30, 60].map((m) => (
-              <option value={m} key={m}>
-                {m} minutes
-              </option>
-            ))}
-            {p.sleep > 0 && <option value="0">Cancel timer</option>}
-          </select>
-        </label>
-        <label className="volume-control">
-          <SpeakerHigh size={19} />
-          <input
-            aria-label="Volume"
-            type="range"
-            min="0"
-            max="1"
-            step="0.05"
-            defaultValue="1"
-            onChange={(e) => p.setVolume(Number(e.target.value))}
-          />
-        </label></div></details>
-      </div>
-    </section>
-  );
-}
-/** The search dialog. */
-function SearchModal({
-  books,
-  onClose,
-  onSelect,
-}: {
-  books: Book[];
-  onClose: () => void;
-  onSelect: (b: Book, i: number, t: number) => void;
-}) {
-  const [q, setQ] = useState("");
-  const results = useMemo(() => {
-    if (q.trim().length < 2) return [];
-    const found: {
-      book: Book;
-      chapter: number;
-      time: number;
-      text: string;
-      page: number;
-    }[] = [];
-    for (const b of books)
-      for (const [i, c] of b.chapters.entries())
-        for (const s of c.segments)
-          if (s.text.toLowerCase().includes(q.toLowerCase())) {
-            found.push({
-              book: b,
-              chapter: i,
-              time: s.start,
-              text: s.text,
-              page: s.page,
-            });
-            if (found.length >= 30) return found;
-          }
-    return found;
-  }, [q, books]);
-  return (
-    <Modal title="Find a passage" onClose={onClose} wide>
-      <div className="search-field">
-        <MagnifyingGlass />
-        <input
-          autoFocus
-          aria-label="Search book text"
-          placeholder="A word, a thought, a little inspiration…"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-      </div>
-      <div className="search-results">
-        {q.length < 2 ? (
-          <p className="quiet-note">
-            Search the narrated text in your library.
-          </p>
-        ) : results.length ? (
-          results.map((r, i) => (
-            <button key={i} onClick={() => onSelect(r.book, r.chapter, r.time)}>
-              <span>
-                {r.book.title} · Page {r.page}
-              </span>
-              <p>
-                {r.text.slice(0, 240)}
-                {r.text.length > 240 ? "…" : ""}
-              </p>
-              <Headphones size={17} />
-            </button>
-          ))
-        ) : (
-          <p className="quiet-note">No passages found. Try a different word.</p>
-        )}
-      </div>
-    </Modal>
   );
 }
