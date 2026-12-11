@@ -1,18 +1,12 @@
 "use client";
+
 /**
  * The open book: the text split into screen-sized pages, or the original PDF.
  * Highlights the word being spoken, turns pages, and handles notes and
  * appearance settings. Used by ReaderApp.tsx.
  */
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
+
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -20,14 +14,12 @@ import {
   ArrowsIn,
   BookmarkSimple,
   BookOpen,
-  Check,
   DownloadSimple,
   FilePdf,
   Headphones,
   Highlighter,
   Leaf,
   NotePencil,
-  Pause,
   Play,
   TextAa,
   Waveform,
@@ -43,87 +35,23 @@ import {
   readingProgress,
   readingParagraphs,
   readingDisplay,
-  narrationParts,
   narrationOffset,
   activeWord,
   segmentAt,
   adjacentListeningChapter,
   type Bookmark,
   type Progress,
-  type ReaderNote,
   type ReadingAnchor,
   type ReadingAppearance,
-  type ReadingFragment,
 } from "@pagechime/core";
-import { useAccount } from "../lib/account";
-import type { Playback } from "../lib/playback";
-import { PdfPage } from "./pdf-page";
-import type { useReaderFullscreen } from "../lib/reader-fullscreen";
-import Modal from "./modal";
+import { useAccount } from "../../lib/account";
+import { PdfPage } from "../../components/pdf-page";
+import Modal from "../../components/modal";
+import type { Props, AnnotationDraft } from "./types";
+import { markedText } from "./marked-text";
 
-export type AnnotationDraft = {
-  quote: string;
-  chapter: number;
-  page: number;
-  time: number;
-  segment: number;
-  offset: number;
-  endSegment: number;
-  endOffset: number;
-};
-export type ReadingLocation = {
-  bookId: string;
-  anchor: ReadingAnchor;
-  follow: boolean;
-  mode: "text" | "pdf";
-};
-type Props = {
-  onReadingPosition: (location: ReadingLocation) => void;
-  fullscreen: ReturnType<typeof useReaderFullscreen>;
-  libraryMenu: ReactNode;
-  voiceChoices: ReactNode;
-  onVoiceMenu: (open: boolean) => void;
-  p: Playback;
-  addMark: (location?: Partial<Bookmark>) => void;
-  notes: ReaderNote[];
-  onAnnotate: (draft: AnnotationDraft, kind: "note" | "highlight") => void;
-  theme: string;
-  onTheme: (theme: string) => void;
-  offline: () => void;
-  offlineLabel: string;
-  isOffline: boolean;
-};
-/** Wraps words and saved highlights in tags so they can be coloured. */
-function markedText(
-  fragment: ReadingFragment,
-  notes: ReaderNote[],
-  segment: import("@pagechime/core").Segment,
-  current: number | undefined,
-) {
-  return narrationParts(
-    fragment,
-    notes,
-    segment.words,
-    segment.readingEdits,
-  ).map((part, i) => {
-    const text =
-      part.wordFrom === undefined ? (
-        part.text
-      ) : (
-        <span
-          data-word-from={part.wordFrom}
-          className={part.wordFrom === current ? "spoken-word" : undefined}
-        >
-          {part.text}
-        </span>
-      );
-    return part.highlighted ? (
-      <mark key={i}>{text}</mark>
-    ) : (
-      <span key={i}>{text}</span>
-    );
-  });
-}
+export { type AnnotationDraft } from "./types";
+export { type ReadingLocation } from "./types";
 
 /** Two positions are tracked: where the narrator is and what you are looking at. "Follow audio" keeps them together. */
 export default function BookReader({

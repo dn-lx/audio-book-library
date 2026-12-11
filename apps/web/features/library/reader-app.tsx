@@ -69,7 +69,7 @@ import SharedBookUpload from "../../components/shared-book-upload";
 import { sharedCatalog } from "../../lib/shared-library";
 import { usePlayback } from "../../lib/playback";
 import { useReaderFullscreen } from "../../lib/reader-fullscreen";
-import Reader, { type AnnotationDraft, type ReadingLocation } from "../../components/book-reader";
+import Reader, { type AnnotationDraft, type ReadingLocation } from "../reader/book-reader";
 import { api, progressUnavailable, activeJob, attachFailed, jobErrorText, jobStatus } from "../narration/job-status";
 import { blobUrls, addressedBook } from "./book-files";
 import { AudioBars, Player } from "../player/player";
