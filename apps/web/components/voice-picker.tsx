@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useId, useState } from "react";
 import { AUDIO_WORD_LIMIT, VOICE_DESCRIPTIONS, sourceWords, formatUsd, quoteUsd, readerClient, ReaderApiError, sourceChars, type NarrationCatalog, type NormalizedBookSource } from "@pagechime/core";
-import Modal from "./Modal";
+import Modal from "./modal";
 
 const api = readerClient("/api/reader");
 export type VoicePick = { voice?: string };

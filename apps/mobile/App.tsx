@@ -61,10 +61,10 @@ import {
   skipListeningPosition,
 } from "@pagechime/core";
 import { catalog } from "./assets/catalog.generated";
-import NativePdf from "./NativePdf";
-import BookText from "./BookText";
-import ReaderAccountGate, { useReaderAccount } from "./ReaderAccount";
-import ThemePicker from "./ThemePicker";
+import NativePdf from "./native-pdf";
+import BookText from "./book-text";
+import ReaderAccountGate, { useReaderAccount } from "./reader-account";
+import ThemePicker from "./theme-picker";
 import { LookProvider, lookType, useLook, type Type } from "./theme";
 import {
   coverColors,

@@ -3,7 +3,7 @@ import "@fontsource-variable/newsreader";
 import "@fontsource-variable/dm-sans";
 import "./globals.css";
 import "./themes.css";
-import { LookSync } from "../components/ThemePicker";
+import { LookSync } from "../components/theme-picker";
 export const metadata: Metadata = {
   title: "Pagechime · Read & Listen",
   description:

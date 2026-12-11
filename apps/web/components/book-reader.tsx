@@ -57,9 +57,9 @@ import {
 } from "@pagechime/core";
 import { useAccount } from "../lib/account";
 import type { Playback } from "../lib/playback";
-import { PdfPage } from "./PdfPage";
+import { PdfPage } from "./pdf-page";
 import type { useReaderFullscreen } from "../lib/reader-fullscreen";
-import Modal from "./Modal";
+import Modal from "./modal";
 
 export type AnnotationDraft = {
   quote: string;

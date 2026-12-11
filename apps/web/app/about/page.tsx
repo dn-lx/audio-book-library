@@ -6,7 +6,7 @@ import {
   ArrowLeft, ArrowsLeftRight, Browser, Cloud, Database, DeviceMobile, Headphones,
   HardDrives, Laptop, Palette, ShieldCheck, Stack,
 } from "@phosphor-icons/react";
-import ThemePicker from "../../components/ThemePicker";
+import ThemePicker from "../../components/theme-picker";
 import { looks, useLook } from "../../lib/look";
 
 const architecture = [

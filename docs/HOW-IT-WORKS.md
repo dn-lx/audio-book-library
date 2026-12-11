@@ -156,7 +156,7 @@ flowchart TD
   reader --> publish["SharedBookUpload<br/>admin publishes a book"]
 ```
 
-Most dialogs are drawn inside one shared component, `Modal.tsx`.
+Most dialogs are drawn inside one shared component, `modal.tsx`.
 
 Some logic has no picture of its own. These are called **hooks**:
 
@@ -178,9 +178,9 @@ flowchart TD
   app --> look["LookProvider<br/>theme.tsx"]
   look --> gate["ReaderAccountGate<br/>ReaderAccount.tsx"]
   gate --> main["PagechimeApp<br/>shelf, reader, player"]
-  main --> text["BookText.tsx<br/>the reading page"]
-  main --> pdf["NativePdf.tsx<br/>the original PDF"]
-  main --> picker["ThemePicker.tsx"]
+  main --> text["book-text.tsx<br/>the reading page"]
+  main --> pdf["native-pdf.tsx<br/>the original PDF"]
+  main --> picker["theme-picker.tsx"]
   text --> html["book-text-html.ts<br/>builds the page"]
 ```
 
@@ -358,7 +358,7 @@ The cookie is **HttpOnly**. This means code on the page cannot read it, so it is
 
 Old accounts can also sign in with a username and password. That skips Neon Auth.
 
-Files: `AccountGate.tsx`, `lib/supabase-auth.ts` (the name is old, it talks to Neon), `netlify/functions/neon-auth.ts`, `server/web-boundary.ts`, `server/reader-api.ts`.
+Files: `account-gate.tsx`, `lib/supabase-auth.ts` (the name is old, it talks to Neon), `netlify/functions/neon-auth.ts`, `server/web-boundary.ts`, `server/reader-api.ts`.
 
 ### 7.2 Import a book
 
@@ -502,16 +502,16 @@ The server needs these **environment variables** (settings kept outside the code
 
 | I want to change... | Open |
 | --- | --- |
-| The bookshelf, sidebar or top bar | `apps/web/components/ReaderApp.tsx` |
-| The reading page, text size, page turning | `apps/web/components/BookReader.tsx` |
-| The play bar at the bottom | `Player` inside `apps/web/components/ReaderApp.tsx` |
+| The bookshelf, sidebar or top bar | `apps/web/components/reader-app.tsx` |
+| The reading page, text size, page turning | `apps/web/components/book-reader.tsx` |
+| The play bar at the bottom | `Player` inside `apps/web/components/reader-app.tsx` |
 | Play, pause, skip, speed, sleep timer | `apps/web/lib/playback.ts` |
-| The sign-in screen | `apps/web/components/AccountGate.tsx` |
+| The sign-in screen | `apps/web/components/account-gate.tsx` |
 | Email or Google sign-in | `apps/web/lib/supabase-auth.ts` |
-| The account panel or admin tools | `apps/web/components/AccountPanel.tsx` |
-| Importing a book | `apps/web/components/AddBookWizard.tsx` |
-| Voice choice and price display | `apps/web/components/VoicePicker.tsx` |
-| Publishing a shared book | `apps/web/components/SharedBookUpload.tsx` |
+| The account panel or admin tools | `apps/web/components/account-panel.tsx` |
+| Importing a book | `apps/web/components/add-book-wizard.tsx` |
+| Voice choice and price display | `apps/web/components/voice-picker.tsx` |
+| Publishing a shared book | `apps/web/components/shared-book-upload.tsx` |
 | Colors and layout | `apps/web/app/globals.css` and `apps/web/app/themes.css` |
 | The list of themes | `apps/web/lib/look.ts` and `apps/mobile/look.ts` (keep both the same) |
 | The about page | `apps/web/app/about/page.tsx` |
@@ -526,7 +526,7 @@ The server needs these **environment variables** (settings kept outside the code
 | Limits on audio jobs, credit rules | `neon/functions.sql` (ask first, it is the live database) |
 | What works offline | `scripts/service-worker.js` |
 | The phone app's screens | `apps/mobile/App.tsx` |
-| The phone app's sign-in | `apps/mobile/ReaderAccount.tsx` |
+| The phone app's sign-in | `apps/mobile/reader-account.tsx` |
 | How audio is generated | `workers/modal_narrator.py` and `scripts/colab_worker.py` |
 | Website hosting settings | `netlify.toml` |
 
@@ -598,7 +598,7 @@ Five examples you can copy:
 
 4. > Add a fourth theme called "Sepia Evening" to both web and mobile. Follow how the other three themes are defined. Run `npm test` so the theme parity test passes.
 
-5. > The file `ReaderApp.tsx` is very large. Move the bottom `Player` component into its own file. Do not change how anything behaves or looks. Run typecheck, the tests and the browser tests.
+5. > The file `reader-app.tsx` is very large. Move the bottom `Player` component into its own file. Do not change how anything behaves or looks. Run typecheck, the tests and the browser tests.
 
 Habits that help:
 

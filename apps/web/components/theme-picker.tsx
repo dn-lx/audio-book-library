@@ -1,7 +1,7 @@
 "use client";
 import { useEffect } from "react";
 import { applyLook, looks, setLook, useLook } from "../lib/look";
-import Modal from "./Modal";
+import Modal from "./modal";
 
 /** Applies the saved theme on every screen, including sign-in. */
 export function LookSync() {

@@ -84,25 +84,25 @@ import {
   humanizeVoiceLabel,
 } from "@pagechime/core";
 import { materialize, type StoredBook } from "../lib/storage";
-import SyncChoice from "./SyncChoice";
-import { CreateAudioDialog, withVoice, type VoicePick, type VoiceRequest } from "./VoicePicker";
+import SyncChoice from "./sync-choice";
+import { CreateAudioDialog, withVoice, type VoicePick, type VoiceRequest } from "./voice-picker";
 import { unpackZip } from "../lib/zip";
 import { useAccount } from "../lib/account";
 import { type ReaderNote } from "@pagechime/core";
-import AccountPanel from "./AccountPanel";
-import AddBookWizard from "./AddBookWizard";
-import Modal from "./Modal";
+import AccountPanel from "./account-panel";
+import AddBookWizard from "./add-book-wizard";
+import Modal from "./modal";
 import { savedPlacePercent } from "../lib/saved-percent";
-import ThemePicker from "./ThemePicker";
+import ThemePicker from "./theme-picker";
 import { looks, useLook } from "../lib/look";
-import SharedBookUpload from "./SharedBookUpload";
+import SharedBookUpload from "./shared-book-upload";
 import { sharedCatalog } from "../lib/shared-library";
 import { usePlayback, type Playback } from "../lib/playback";
 import { useReaderFullscreen } from "../lib/reader-fullscreen";
 import Reader, {
   type AnnotationDraft,
   type ReadingLocation,
-} from "./BookReader";
+} from "./book-reader";
 const api = readerClient("/api/reader");
 const activeJob = (job: NarrationJob) => ["queued", "synthesizing", "aligning", "packaging"].includes(job.status);
 function jobStatus(job: NarrationJob) {

@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { formatUsd, readerClient, syncConflictMessage } from "@pagechime/core";
 import { useAccount } from "../lib/account";
-import SyncChoice from "./SyncChoice";
+import SyncChoice from "./sync-choice";
 const api = readerClient("/api/reader");
 type AccountRow = {
   id: string;

@@ -15,9 +15,9 @@ import {
 import { useAccount } from "../lib/account";
 import { pdfLibrary } from "../lib/pdf";
 import { materialize, type StoredBook } from "../lib/storage";
-import FileDropzone from "./FileDropzone";
-import Modal from "./Modal";
-import VoicePicker, { audioLimitNote, useVoiceChoice, withVoice, type VoiceRequest } from "./VoicePicker";
+import FileDropzone from "./file-dropzone";
+import Modal from "./modal";
+import VoicePicker, { audioLimitNote, useVoiceChoice, withVoice, type VoiceRequest } from "./voice-picker";
 
 const api = readerClient("/api/reader");
 const GITHUB_HINT = "Enter a GitHub repository address, like https://github.com/owner/repository.";

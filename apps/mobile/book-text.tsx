@@ -24,7 +24,7 @@ import {
   type ReadingAppearance,
   type ReadingSelection,
 } from "@pagechime/core";
-import { useReaderAccount } from "./ReaderAccount";
+import { useReaderAccount } from "./reader-account";
 import { lookType, useLook, usePageFonts } from "./theme";
 import { readerColors } from "./look";
 type Props = {

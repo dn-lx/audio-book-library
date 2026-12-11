@@ -16,7 +16,7 @@ import {
   Headphones,
   UploadSimple,
 } from "@phosphor-icons/react";
-import Modal from "./Modal";
+import Modal from "./modal";
 import {
   describeSharedFiles,
   libraryRequest,
