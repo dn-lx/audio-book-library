@@ -116,7 +116,8 @@ flowchart LR
 | Folder | What is inside |
 | --- | --- |
 | `apps/web/app` | The web pages and the style sheets (CSS, which sets colors and layout). |
-| `apps/web/components` | Pieces of the screen: the bookshelf, the reader, dialogs. |
+| `apps/web/features` | One folder per thing you can do: `library` (bookshelf), `reader` (the open book), `player`, `search`, `narration` (audio jobs). |
+| `apps/web/components` | Pieces shared by those screens: dialogs, buttons, pickers. |
 | `apps/web/lib` | Helper logic for the web app: audio playback, saving, sign-in. |
 | `apps/mobile` | The phone app. `App.tsx` is its main screen. |
 | `packages/core/src` | Code with no screen: book format, page splitting, word highlighting, sync. |
@@ -502,9 +503,9 @@ The server needs these **environment variables** (settings kept outside the code
 
 | I want to change... | Open |
 | --- | --- |
-| The bookshelf, sidebar or top bar | `apps/web/components/reader-app.tsx` |
-| The reading page, text size, page turning | `apps/web/components/book-reader.tsx` |
-| The play bar at the bottom | `Player` inside `apps/web/components/reader-app.tsx` |
+| The bookshelf, sidebar or top bar | `apps/web/features/library/reader-app.tsx` |
+| The reading page, text size, page turning | `apps/web/features/reader/book-reader.tsx` |
+| The play bar at the bottom | `apps/web/features/player/player.tsx` |
 | Play, pause, skip, speed, sleep timer | `apps/web/lib/playback.ts` |
 | The sign-in screen | `apps/web/components/account-gate.tsx` |
 | Email or Google sign-in | `apps/web/lib/supabase-auth.ts` |
@@ -521,11 +522,14 @@ The server needs these **environment variables** (settings kept outside the code
 | Syncing between devices | `packages/core/src/reader-account.ts` |
 | Multiple audio versions of a book | `packages/core/src/editions.ts` |
 | Username and password rules | `packages/core/src/account-details.ts` and `server/reader-api.ts` |
+| Password hashing, request checks, database access | `server/reader/` (helpers of `reader-api.ts`) |
 | A server address (API route) | `server/reader-api.ts`, and allow it in `server/web-boundary.ts` |
 | The word limit for audio | `AUDIO_WORD_LIMIT` in `packages/core/src/reader-account.ts` |
 | Limits on audio jobs, credit rules | `neon/functions.sql` (ask first, it is the live database) |
 | What works offline | `scripts/service-worker.js` |
 | The phone app's screens | `apps/mobile/App.tsx` |
+| The phone app's colours and spacing | `apps/mobile/styles.ts` |
+| Adding your own book on the phone | `apps/mobile/features/import/import-book.tsx` |
 | The phone app's sign-in | `apps/mobile/reader-account.tsx` |
 | How audio is generated | `workers/modal_narrator.py` and `scripts/colab_worker.py` |
 | Website hosting settings | `netlify.toml` |
@@ -598,7 +602,7 @@ Five examples you can copy:
 
 4. > Add a fourth theme called "Sepia Evening" to both web and mobile. Follow how the other three themes are defined. Run `npm test` so the theme parity test passes.
 
-5. > The file `reader-app.tsx` is very large. Move the bottom `Player` component into its own file. Do not change how anything behaves or looks. Run typecheck, the tests and the browser tests.
+5. > The file `reader-app.tsx` is very large. Move its sidebar into its own file. Do not change how anything behaves or looks. Run typecheck, the tests and the browser tests.
 
 Habits that help:
 
