@@ -9,6 +9,20 @@ async function enter(page: import("@playwright/test").Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Read", exact: true }).click();
 }
+// axe measures the colours on screen, so text that is still fading in fails the
+// contrast check. Reduced motion does not help: the reader keeps its opacity fade.
+async function settle(page: import("@playwright/test").Page) {
+  await expect(page.locator(".reader-main")).toHaveCSS("opacity", "1");
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (animation) =>
+          animation.playState !== "running" ||
+          animation.effect?.getComputedTiming().iterations === Infinity,
+      ),
+  );
+}
 test("fullscreen survives phone suspension and follows browser state on desktop", async ({
   page,
 }, info) => {
@@ -108,7 +122,9 @@ test("fullscreen survives phone suspension and follows browser state on desktop"
   if (mobile) {
     await page.getByRole("button", { name: "Library", exact: true }).click();
     await page.getByRole("button", { name: "Continue", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Exit fullscreen" })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Exit fullscreen" }),
+    ).toBeVisible();
   }
   expect(errors).toEqual([]);
 });
@@ -124,7 +140,9 @@ test("the full-window reader exits with Escape and handles denied desktop fullsc
   await enter(page);
   if (info.project.name === "mobile") {
     await expect(page.locator(".app-shell")).toHaveClass(/focus-reading/);
-    await page.getByRole("button", { name: "Exit fullscreen", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Exit fullscreen", exact: true })
+      .click();
   }
   await page
     .getByRole("button", { name: "Enter fullscreen", exact: true })
@@ -171,6 +189,7 @@ test("10-second controls are readable and seek correctly across chapter boundari
       number = await button.locator("span").boundingBox();
     expect(number!.y).toBeGreaterThanOrEqual(icon!.y + icon!.height);
   }
+  await settle(page);
   await page.screenshot({
     path: info.outputPath("reader-controls-mobile-desktop.png"),
     fullPage: true,
@@ -183,6 +202,7 @@ test("10-second controls are readable and seek correctly across chapter boundari
     .getByRole("button", { name: "Use night theme", exact: true })
     .click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "night");
+  await settle(page);
   await page.screenshot({
     path: info.outputPath("reader-controls-night.png"),
     fullPage: true,
@@ -248,25 +268,40 @@ test("audio-only parts retain manual PDF pages across navigation, automatic adva
   ]);
   await enter(page);
   const pdfPage = page.getByLabel("PDF page number");
-  await expect(page.getByRole("button", { name: "Reading", exact: true })).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Reading", exact: true }),
+  ).toBeDisabled();
   await expect(page.locator("canvas")).toBeVisible();
   await pdfPage.fill("2");
-  await page.getByRole("button", { name: "Next audio chapter", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Next audio chapter", exact: true })
+    .click();
   await expect(page.locator(".player-book")).toContainText("The next page");
   await expect(pdfPage).toHaveValue("2");
-  await page.getByRole("button", { name: "Previous audio chapter", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Previous audio chapter", exact: true })
+    .click();
   await expect(page.locator(".player-book")).toContainText("A quiet beginning");
   await expect(pdfPage).toHaveValue("2");
   await page.getByLabel("Chapter playback position").fill("7.7");
-  await page.getByRole("button", { name: "Play narration", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Play narration", exact: true })
+    .click();
   await expect(page.locator(".player-book")).toContainText("The next page");
-  await page.getByRole("button", { name: "Pause narration", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Pause narration", exact: true })
+    .click();
   await expect(pdfPage).toHaveValue("2");
-  await expect(page.getByRole("button", { name: "Follow audio", exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Follow audio", exact: true }),
+  ).toHaveCount(0);
   await page.reload();
   await expect(pdfPage).toHaveValue("2");
   await expect(page.locator("canvas")).toBeVisible();
   await expect(page.locator(".pdf-loading")).toHaveCount(0);
-  await page.screenshot({ path: info.outputPath("audio-only-manual-pdf.png"), fullPage: true });
+  await page.screenshot({
+    path: info.outputPath("audio-only-manual-pdf.png"),
+    fullPage: true,
+  });
   expect(errors).toEqual([]);
 });
