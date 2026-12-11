@@ -119,7 +119,7 @@ flowchart LR
 | `apps/web/features` | One folder per thing you can do: `library` (bookshelf), `reader` (the open book), `player`, `search`, `narration` (audio jobs). |
 | `apps/web/components` | Pieces shared by those screens: dialogs, buttons, pickers. |
 | `apps/web/lib` | Helper logic for the web app: audio playback, saving, sign-in. |
-| `apps/mobile` | The phone app. `App.tsx` is its main screen. |
+| `apps/mobile` | The phone app. `App.tsx` is its main screen; its parts are in `apps/mobile/features`: `shelf`, `reader`, `player`, `sheets`, `library`, `import`. |
 | `packages/core/src` | Code with no screen: book format, page splitting, word highlighting, sync. |
 | `server` | Accounts, sessions, sync and audio jobs. |
 | `netlify/functions` | Small files that connect web addresses to the code in `server`. |
@@ -177,11 +177,16 @@ The **mobile app** is arranged in a similar way:
 flowchart TD
   entry["index.ts"] --> app["App.tsx"]
   app --> look["LookProvider<br/>theme.tsx"]
-  look --> gate["ReaderAccountGate<br/>ReaderAccount.tsx"]
+  look --> gate["ReaderAccountGate<br/>reader-account.tsx"]
   gate --> main["PagechimeApp<br/>shelf, reader, player"]
-  main --> text["book-text.tsx<br/>the reading page"]
-  main --> pdf["native-pdf.tsx<br/>the original PDF"]
-  main --> picker["theme-picker.tsx"]
+  main --> head["app-header.tsx<br/>top bar"]
+  main --> shelf["shelf-screen.tsx<br/>bookshelf"]
+  main --> open["reader-screen.tsx<br/>the open book"]
+  main --> bar["player-bar.tsx<br/>audio player"]
+  main --> sheets["app-sheet.tsx<br/>panels from the bottom"]
+  open --> text["book-text.tsx<br/>the reading page"]
+  open --> pdf["native-pdf.tsx<br/>the original PDF"]
+  sheets --> picker["theme-picker.tsx"]
   text --> html["book-text-html.ts<br/>builds the page"]
 ```
 
@@ -503,8 +508,15 @@ The server needs these **environment variables** (settings kept outside the code
 
 | I want to change... | Open |
 | --- | --- |
-| The bookshelf, sidebar or top bar | `apps/web/features/library/reader-app.tsx` |
-| The reading page, text size, page turning | `apps/web/features/reader/book-reader.tsx` |
+| The main screen as a whole | `apps/web/features/library/reader-app.tsx` (drawing) and `use-reader-app.ts` (logic) |
+| The bookshelf | `apps/web/features/library/shelf-view.tsx` and `shelf-book-card.tsx` |
+| The sidebar or top bar | `apps/web/features/library/library-sidebar.tsx` and `library-topbar.tsx` |
+| The notes, help or install dialog | `apps/web/features/library/notes-dialog.tsx`, `help-dialog.tsx`, `install-dialog.tsx` |
+| The reading page | `apps/web/features/reader/book-reader.tsx` and `reading-text.tsx` |
+| Text size, spacing and paper colour | `apps/web/features/reader/appearance-dialog.tsx` |
+| Page turning, keyboard keys, selected text | `apps/web/features/reader/use-reading-actions.ts` and `page-nav.tsx` |
+| The buttons above the page | `apps/web/features/reader/reader-tools.tsx` |
+| Following the spoken word | `apps/web/features/reader/use-narration-tracking.ts` |
 | The play bar at the bottom | `apps/web/features/player/player.tsx` |
 | Play, pause, skip, speed, sleep timer | `apps/web/lib/playback.ts` |
 | The sign-in screen | `apps/web/components/account-gate.tsx` |
@@ -523,11 +535,14 @@ The server needs these **environment variables** (settings kept outside the code
 | Multiple audio versions of a book | `packages/core/src/editions.ts` |
 | Username and password rules | `packages/core/src/account-details.ts` and `server/reader-api.ts` |
 | Password hashing, request checks, database access | `server/reader/` (helpers of `reader-api.ts`) |
-| A server address (API route) | `server/reader-api.ts`, and allow it in `server/web-boundary.ts` |
+| A server address (API route) | the matching `*-routes.ts` file in `server/reader/`, and allow it in `server/web-boundary.ts` |
 | The word limit for audio | `AUDIO_WORD_LIMIT` in `packages/core/src/reader-account.ts` |
 | Limits on audio jobs, credit rules | `neon/functions.sql` (ask first, it is the live database) |
 | What works offline | `scripts/service-worker.js` |
-| The phone app's screens | `apps/mobile/App.tsx` |
+| The phone app's bookshelf | `apps/mobile/features/shelf/` |
+| The phone app's reading screen | `apps/mobile/features/reader/` |
+| The phone app's audio player | `apps/mobile/features/player/` |
+| The phone app's pop-up panels (notes, bookmarks, account) | `apps/mobile/features/sheets/` |
 | The phone app's colours and spacing | `apps/mobile/styles.ts` |
 | Adding your own book on the phone | `apps/mobile/features/import/import-book.tsx` |
 | The phone app's sign-in | `apps/mobile/reader-account.tsx` |
@@ -602,7 +617,7 @@ Five examples you can copy:
 
 4. > Add a fourth theme called "Sepia Evening" to both web and mobile. Follow how the other three themes are defined. Run `npm test` so the theme parity test passes.
 
-5. > The file `reader-app.tsx` is very large. Move its sidebar into its own file. Do not change how anything behaves or looks. Run typecheck, the tests and the browser tests.
+5. > The file `globals.css` is very large. Move the sidebar styles into their own file. Do not change how anything behaves or looks. Run typecheck, the tests and the browser tests.
 
 Habits that help:
 

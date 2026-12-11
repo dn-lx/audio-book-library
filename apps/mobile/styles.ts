@@ -552,3 +552,6 @@ export function makeStyles(c: Colors, look: LookId) {
     }),
   };
 }
+
+/** The stylesheet the screens receive as `s`. */
+export type Styles = ReturnType<typeof makeStyles>;

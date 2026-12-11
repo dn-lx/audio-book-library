@@ -1,5 +1,5 @@
 /**
- * Sign-in and sync for the phone app, like AccountGate.tsx on the web.
+ * Sign-in and sync for the phone app, like account-gate.tsx on the web.
  * It still uses the Supabase server, not Neon. The session token is kept in the
  * phone's secure storage. App.tsx reads it with useReaderAccount().
  */
