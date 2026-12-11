@@ -2,236 +2,30 @@
  * The server's brain: accounts, sign-in, sessions, sync, audio jobs and admin tools.
  * It does not know which database it uses; a `Database` object is passed in.
  * Used by netlify/functions/reader.ts (web, Neon) and supabase/functions (mobile).
+ * Helpers live in server/reader/.
  */
 import { validateNormalizedSource } from "../packages/core/src/source-package.ts";
-import {
-  normalizeReaderUsername,
-  readerDetailsError,
-} from "../packages/core/src/account-details.ts";
-import { AUDIO_WORD_LIMIT, narrationFailureMessage, sourceChars, sourceWords } from "../packages/core/src/reader-account.ts";
-/** This module runs only on the server. */
-export interface Database {
-  read<T = Record<string, unknown>>(
-    table: string,
-    filters?: Record<string, string>,
-    select?: string,
-  ): Promise<T[]>;
-  insert(table: string, value: Record<string, unknown>): Promise<void>;
-  update(
-    table: string,
-    filters: Record<string, string>,
-    value: Record<string, unknown>,
-  ): Promise<boolean>;
-  remove(table: string, filters: Record<string, string>): Promise<void>;
-  rpc<T>(name: string, args: Record<string, unknown>): Promise<T>;
-}
-export type Account = {
-  id: string;
-  username: string;
-  display_name: string;
-  role: "admin" | "reader";
-  active: boolean;
-  password_hash: string | null;
-  session_version: number;
-};
-const encoder = new TextEncoder();
-const hex = (b: ArrayBuffer | Uint8Array) =>
-  Array.from(new Uint8Array(b))
-    .map((x) => x.toString(16).padStart(2, "0"))
-    .join("");
-const bytes = (s: string) =>
-  new Uint8Array(s.match(/../g)!.map((x) => parseInt(x, 16)));
-export const token = () => hex(crypto.getRandomValues(new Uint8Array(32)));
-export const digest = async (s: string) =>
-  hex(await crypto.subtle.digest("SHA-256", encoder.encode(s)));
-/** Passwords are never stored, only a deliberately slow one-way scramble of them. */
-export async function passwordHash(password: string, salt = token()) {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(password),
-    "PBKDF2",
-    false,
-    ["deriveBits"],
-  );
-  const bits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", hash: "SHA-256", iterations: 600000, salt: bytes(salt) },
-    key,
-    256,
-  );
-  return `pbkdf2-sha256$600000$${salt}$${hex(bits)}`;
-}
-export async function passwordMatches(password: string, encoded: string) {
-  const parts = encoded.split("$");
-  if (
-    parts.length !== 4 ||
-    parts[0] !== "pbkdf2-sha256" ||
-    parts[1] !== "600000" ||
-    !/^[0-9a-f]{64}$/.test(parts[2]) ||
-    !/^[0-9a-f]{64}$/.test(parts[3])
-  )
-    return false;
-  const result = await passwordHash(password, parts[2]);
-  let diff = 0;
-  for (let i = 0; i < result.length; i++)
-    diff |= result.charCodeAt(i) ^ encoded.charCodeAt(i);
-  return diff === 0;
-}
-/** One client per IPv4 address or IPv6 /64, the block a single connection usually holds. */
-/** One home connection owns many IPv6 addresses, so limits count the shared first half. */
-export function addressKey(address: string) {
-  if (!address.includes(":") || address.includes(".")) return address;
-  const [head, tail] = address.toLowerCase().split("::");
-  const left = head ? head.split(":") : [];
-  const right = tail ? tail.split(":") : [];
-  const gap = tail === undefined ? 0 : Math.max(0, 8 - left.length - right.length);
-  return [...left, ...Array<string>(gap).fill("0"), ...right]
-    .slice(0, 4)
-    .map((part) => part.replace(/^0+(?=.)/, ""))
-    .join(":");
-}
-/** The visitor address the web proxy forwards, if it looks like one. */
-const forwarded = (req: Request) => {
-  const value = req.headers.get("x-reader-client-ip");
-  return value && /^[0-9a-fA-F.:]{2,45}$/.test(value) ? value : null;
-};
-const dummy = "pbkdf2-sha256$600000$" + "0".repeat(64) + "$" + "0".repeat(64);
-const clean = (a: Account) => ({
-  id: a.id,
-  username: a.username,
-  displayName: a.display_name,
-  role: a.role,
-});
-export class DatabaseFailure extends Error {
-  constructor(public code: string) {
-    super("Database request failed");
-  }
-}
-class Failure extends Error {
-  constructor(
-    public status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-const fail = (status: number, message: string): never => {
-  throw new Failure(status, message);
-};
-const text = (x: unknown, max: number) =>
-  typeof x === "string" && x.length <= max
-    ? x
-    : fail(400, "Check the supplied details.");
-const uuid = (x: string) =>
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x);
-export const json = (data: unknown, status = 200) =>
-  new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      "Content-Type": "application/json",
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
-/** The Supabase version of `Database`. The web app uses neon-database.ts instead. */
-export function restDatabase(url: string, secret: string): Database {
-  async function call(path: string, method = "GET", body?: unknown, representation = false) {
-    const response = await fetch(`${url}/rest/v1/${path}`, {
-      method,
-      headers: {
-        apikey: secret,
-        Authorization: `Bearer ${secret}`,
-        "Content-Type": "application/json",
-        Prefer: representation ? "return=representation" : "return=minimal",
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(12000),
-    });
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({}));
-      throw new DatabaseFailure(
-        typeof error.code === "string" ? error.code : "unknown",
-      );
-    }
-    return response.status === 204 ||
-      response.headers.get("content-length") === "0"
-      ? null
-      : JSON.parse((await response.text()) || "null");
-  }
-  const query = (f: Record<string, string> = {}) =>
-    new URLSearchParams(
-      Object.fromEntries(Object.entries(f).map(([k, v]) => [k, `eq.${v}`])),
-    );
-  return {
-    read: async <T>(table: string, f = {}, select = "*") => {
-      const rows: T[] = [];
-      const q = query(f);
-      q.set("select", select);
-      q.set("limit", "500");
-      q.set(
-        "order",
-        table === "book_reader_state"
-          ? "key"
-          : table === "book_reader_accounts"
-            ? "id"
-            : table === "book_narration_jobs" ? "created_at"
-              : table === "narration_engines" ? "id" : "token_hash",
-      );
-      for (;;) {
-        q.set("offset", String(rows.length));
-        const response = await fetch(`${url}/rest/v1/${table}?${q}`, {
-          headers: {
-            apikey: secret,
-            Authorization: `Bearer ${secret}`,
-            Prefer: "count=exact",
-          },
-          signal: AbortSignal.timeout(12000),
-        });
-        if (!response.ok) throw new Error("Database request failed");
-        const total = Number(
-          response.headers.get("content-range")?.split("/")[1],
-        );
-        const page = (await response.json()) as T[];
-        if (!Number.isFinite(total) || !Array.isArray(page))
-          throw new Error("Incomplete database response");
-        rows.push(...page);
-        if (rows.length >= total) return rows;
-        if (!page.length) throw new Error("Incomplete database response");
-      }
-    },
-    insert: async (t, v) => {
-      await call(t, "POST", v);
-    },
-    update: async (t, f, v) => {
-      const rows = await call(`${t}?${query(f)}`, "PATCH", v, true);
-      return Array.isArray(rows) && rows.length > 0;
-    },
-    remove: async (t, f) => {
-      await call(`${t}?${query(f)}`, "DELETE");
-    },
-    rpc: async <T>(n: string, a: Record<string, unknown>) =>
-      (await call(`rpc/${n}`, "POST", a)) as T,
-  };
-}
+import { normalizeReaderUsername, readerDetailsError } from "../packages/core/src/account-details.ts";
+import { AUDIO_WORD_LIMIT, sourceChars, sourceWords } from "../packages/core/src/reader-account.ts";
+import { type Database, type Account, clean, DatabaseFailure } from "./reader/database.ts";
+import { encoder, hex, digest, token, passwordHash, passwordMatches, dummy } from "./reader/secrets.ts";
+import { addressKey, fail, json, forwarded, uuid, text, Failure } from "./reader/http.ts";
+import { type JobRow, presentJob, workerEngines, statuses, refuse, jobFields, type EngineRow } from "./reader/narration-jobs.ts";
+
+export { type Database } from "./reader/database.ts";
+export { type Account } from "./reader/database.ts";
+export { token } from "./reader/secrets.ts";
+export { digest } from "./reader/secrets.ts";
+export { passwordHash } from "./reader/secrets.ts";
+export { passwordMatches } from "./reader/secrets.ts";
+export { addressKey } from "./reader/http.ts";
+export { DatabaseFailure } from "./reader/database.ts";
+export { json } from "./reader/http.ts";
+export { restDatabase } from "./reader/database.ts";
+
 export type SupabaseUser = { id: string; email?: string; user_metadata?: { full_name?: string; name?: string } };
 export type ReaderAuthConfig = { supabaseUrl?: string; supabaseAnonKey?: string; serviceRoleKey?: string; verifySupabaseUser?: (token: string) => Promise<SupabaseUser | null>; workerSecret?: string; modalWebhookUrl?: string; storageSignUpload?: (path: string) => Promise<string>; storageSignDownload?: (path: string) => Promise<string> };
-type JobRow = { id: string; account_id: string; book_id: string; title: string; author: string; engine: string; voice_preset: string | null; source_json: unknown; status: string; progress_pct: number; current_chapter: string; worker_kind: string | null; error: string | null; result_zip_path: string | null; char_count: number; quoted_usd: number | string; charged_usd: number | string; engine_used: string | null; created_at: string; updated_at: string };
-const jobFields = "id,account_id,book_id,title,author,engine,voice_preset,status,progress_pct,current_chapter,worker_kind,error,result_zip_path,char_count,quoted_usd,charged_usd,engine_used,created_at,updated_at";
-const presentJob = (r: JobRow) => ({ id: r.id, bookId: r.book_id, title: r.title, author: r.author, engine: r.engine, ...(r.voice_preset != null ? { voicePreset: r.voice_preset } : {}), status: r.status, progressPct: r.progress_pct, currentChapter: r.current_chapter, ...(r.worker_kind != null ? { workerKind: r.worker_kind } : {}), ...(r.error != null ? { error: narrationFailureMessage(r.error) } : {}), charCount: r.char_count ?? 0, quotedUsd: Number(r.quoted_usd ?? 0), chargedUsd: Number(r.charged_usd ?? 0), ...(r.engine_used != null ? { engineUsed: r.engine_used } : {}), createdAt: r.created_at, updatedAt: r.updated_at });
-type EngineRow = { id: string; label: string; voices: { id: string; label: string }[]; usd_per_10k_chars: number | string; text_destination: string };
-const workerEngines = ["qwen", "qwen-audio-plus"];
-const statuses = ["queued", "synthesizing", "aligning", "packaging", "ready", "failed"];
-const refusals: Record<string, [number, string]> = {
-  busy: [429, "All resources are currently in use. Your book is saved — please try again later."],
-  active_limit: [429, "All resources are currently in use. Your book is saved — please try again later."],
-  duplicate_job: [409, "Audio for this book and voice is already being created."],
-  daily_limit: [429, "You have reached today's audio creation limit. Your book is saved — please try again tomorrow."],
-  unverified: [403, "Audio generation needs a verified email sign-in. Your book is saved."],
-  too_long: [400, "This book is longer than the 5,000 word limit for audio. Your book is saved and you can read it."],
-  bad_engine: [400, "This voice is not available. Choose another voice. Your book is saved."],
-  price_changed: [409, "The price for this book has changed. Check the new price and try again. Your book is saved."],
-  insufficient_credit: [402, "You do not have enough audio credit for this book. Your book is saved."],
-};
-const refuse = (code: string, extra: Record<string, unknown> = {}) => json({ error: refusals[code][1], code, ...extra }, refusals[code][0]);
+
 /** Returns one function that takes a web request and returns the answer. All routes are inside. */
 export function createReaderApi(db: Database, pepper: string, config: ReaderAuthConfig = {}) {
   const capacity = (account: string) => db.rpc<{ limit: number; free: number }>("book_narration_capacity", { p_account: account });
