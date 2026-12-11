@@ -2,7 +2,11 @@
 
 // Draws a paragraph with its highlights and the word being read.
 
-import { narrationParts, type ReaderNote, type ReadingFragment } from "@pagechime/core";
+import {
+  narrationParts,
+  type ReaderNote,
+  type ReadingFragment,
+} from "@pagechime/core";
 
 /** Wraps words and saved highlights in tags so they can be coloured. */
 export function markedText(

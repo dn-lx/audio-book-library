@@ -1,7 +1,7 @@
 "use client";
 /**
  * Choosing a narrator voice and showing what the audio will cost.
- * Used by AddBookWizard.tsx (new book) and ReaderApp.tsx (add audio later).
+ * Used by add-book-wizard.tsx (new book) and reader-app.tsx (add audio later).
  */
 import { useCallback, useEffect, useId, useState } from "react";
 import { AUDIO_WORD_LIMIT, VOICE_DESCRIPTIONS, sourceWords, formatUsd, quoteUsd, readerClient, ReaderApiError, sourceChars, type NarrationCatalog, type NormalizedBookSource } from "@pagechime/core";

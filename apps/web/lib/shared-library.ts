@@ -1,6 +1,6 @@
 /**
  * Browser side of the shared bookshelf: list published books, and (for admins)
- * check and upload new ones. Used by ReaderApp.tsx and SharedBookUpload.tsx.
+ * check and upload new ones. Used by reader-app.tsx and shared-book-upload.tsx.
  */
 import {
   validateBook,

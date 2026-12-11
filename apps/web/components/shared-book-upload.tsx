@@ -1,7 +1,7 @@
 "use client";
 /**
  * Administrator dialog for publishing a book (PDFs and audio) to the shared shelf.
- * Opened by ReaderApp.tsx. It talks to /api/library, which still runs on Supabase,
+ * Opened by reader-app.tsx. It talks to /api/library, which still runs on Supabase,
  * so publishing does not currently work with a Neon sign-in.
  */
 import { useEffect, useState } from "react";

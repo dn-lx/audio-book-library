@@ -2,7 +2,7 @@
 /**
  * The step-by-step "Add book" dialog: take a GitHub link, text or PDF,
  * choose title, cover and voice, save the book on this device and optionally
- * ask the server for audio. Opened by ReaderApp.tsx.
+ * ask the server for audio. Opened by reader-app.tsx.
  */
 
 import { useEffect, useRef, useState } from "react";

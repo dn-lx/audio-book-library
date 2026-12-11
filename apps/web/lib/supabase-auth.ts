@@ -1,5 +1,5 @@
 /**
- * Used by AccountGate.tsx. Every path ends the same way: the Neon proof of sign-in
+ * Used by account-gate.tsx. Every path ends the same way: the Neon proof of sign-in
  * is exchanged with our reader API for a normal reader session.
  */
 // Email and Google sign-in through Neon Auth. (The file keeps its old name so the move stays small.)

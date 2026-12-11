@@ -1,7 +1,11 @@
 // The shapes the open-book screen takes and gives back.
 
 import { type ReactNode } from "react";
-import { type Bookmark, type ReaderNote, type ReadingAnchor } from "@pagechime/core";
+import {
+  type Bookmark,
+  type ReaderNote,
+  type ReadingAnchor,
+} from "@pagechime/core";
 import type { Playback } from "../../lib/playback";
 import type { useReaderFullscreen } from "../../lib/reader-fullscreen";
 

@@ -1,7 +1,7 @@
 /**
  * Everything the web app saves on this device: imported books (IndexedDB) and
  * small settings, places, bookmarks and notes (localStorage), kept apart per account.
- * Created by AccountGate.tsx, used all over the app.
+ * Created by account-gate.tsx, used all over the app.
  */
 import type { Book, EditionRecord, NormalizedBookSource } from "@pagechime/core";
 // Legacy names are a persistence contract; retain account data across brand updates.

@@ -1,7 +1,7 @@
 "use client";
 /**
  * Fullscreen reading. Desktop browsers use real fullscreen; phones use a
- * full-window layout instead. Used by ReaderApp.tsx and BookReader.tsx.
+ * full-window layout instead. Used by reader-app.tsx and book-reader.tsx.
  */
 import { useEffect, useRef, useState } from "react";
 

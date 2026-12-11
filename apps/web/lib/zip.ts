@@ -1,5 +1,5 @@
 ﻿/**
- * Used by ReaderApp.tsx to open the ZIP of a finished audiobook. The file comes
+ * Used by reader-app.tsx to open the ZIP of a finished audiobook. The file comes
  * from outside, so it is checked carefully before anything in it is used.
  */
 /** Read ordinary single-disk ZIP bundles without extracting paths to the filesystem. */

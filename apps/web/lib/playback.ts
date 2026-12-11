@@ -2,7 +2,7 @@
 /**
  * The audio player logic: load a chapter, play, pause, seek, speed, sleep timer,
  * lock-screen controls, and saving your place while you listen.
- * ReaderApp.tsx creates it once; BookReader.tsx and the play bar use it.
+ * reader-app.tsx creates it once; book-reader.tsx and the play bar use it.
  */
 import { useEffect, useRef, useState, useCallback } from "react";
 import {

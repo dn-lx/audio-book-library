@@ -1,7 +1,7 @@
 "use client";
 /**
  * Shares "who is signed in, and their saved data" with every component.
- * AccountGate.tsx fills it; components read it with useAccount().
+ * account-gate.tsx fills it; components read it with useAccount().
  */
 import { createContext, useContext } from "react";
 import type { ReaderAccount } from "@pagechime/core";
