@@ -10,6 +10,7 @@ These are the only shared documents normally loaded at session start:
 
 | File | Purpose |
 | --- | --- |
+| `docs/CODE-STANDARDS.md` | Naming, folder structure and code rules for every change |
 | `AGENTS.md` | Canonical cross-agent working agreement |
 | `docs/PROJECT-MEMORY.md` | Compact durable project facts |
 | `docs/CURRENT-HANDOFF.md` | Current unfinished-task recovery state |
