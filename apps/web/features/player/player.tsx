@@ -169,40 +169,47 @@ export function Player({
             ))}
           </select>
         </label>
-        <details className="player-more"><summary aria-label="More playback options"><DotsThree size={20} weight="bold" /></summary><div><label className={`timer-control ${p.sleep ? "on" : ""}`}>
-          <Clock size={18} />
-          <select
-            aria-label="Sleep timer"
-            value={p.sleep ? "active" : "0"}
-            onChange={(e) => {
-              if (e.target.value !== "active")
-                p.setSleepTimer(Number(e.target.value));
-            }}
-          >
-            <option value="0">Sleep timer</option>
-            {p.sleep > 0 && (
-              <option value="active">{formatTime(p.sleep)} left</option>
-            )}
-            {[5, 15, 30, 60].map((m) => (
-              <option value={m} key={m}>
-                {m} minutes
-              </option>
-            ))}
-            {p.sleep > 0 && <option value="0">Cancel timer</option>}
-          </select>
-        </label>
-        <label className="volume-control">
-          <SpeakerHigh size={19} />
-          <input
-            aria-label="Volume"
-            type="range"
-            min="0"
-            max="1"
-            step="0.05"
-            defaultValue="1"
-            onChange={(e) => p.setVolume(Number(e.target.value))}
-          />
-        </label></div></details>
+        <details className="player-more">
+          <summary aria-label="More playback options">
+            <DotsThree size={20} weight="bold" />
+          </summary>
+          <div>
+            <label className={`timer-control ${p.sleep ? "on" : ""}`}>
+              <Clock size={18} />
+              <select
+                aria-label="Sleep timer"
+                value={p.sleep ? "active" : "0"}
+                onChange={(e) => {
+                  if (e.target.value !== "active")
+                    p.setSleepTimer(Number(e.target.value));
+                }}
+              >
+                <option value="0">Sleep timer</option>
+                {p.sleep > 0 && (
+                  <option value="active">{formatTime(p.sleep)} left</option>
+                )}
+                {[5, 15, 30, 60].map((m) => (
+                  <option value={m} key={m}>
+                    {m} minutes
+                  </option>
+                ))}
+                {p.sleep > 0 && <option value="0">Cancel timer</option>}
+              </select>
+            </label>
+            <label className="volume-control">
+              <SpeakerHigh size={19} />
+              <input
+                aria-label="Volume"
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                defaultValue="1"
+                onChange={(e) => p.setVolume(Number(e.target.value))}
+              />
+            </label>
+          </div>
+        </details>
       </div>
     </section>
   );

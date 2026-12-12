@@ -17,6 +17,8 @@ import {
   type ReadingAnchor,
 } from "@audio-book-library/core";
 import type { ReaderStorage } from "./storage";
+import { useSleepTimer } from "../features/player/use-sleep-timer";
+import { useMediaSession } from "../features/player/use-media-session";
 export type ReadingNavigation = {
   anchor: ReadingAnchor;
   follow: boolean;
@@ -325,76 +327,13 @@ export function usePlayback(
   useEffect(() => {
     setRate(readSaved("rate", 1));
   }, [setRate]);
-  const setSleepTimer = useCallback(
-    (minutes: number) => {
-      deadline.current = minutes ? Date.now() + minutes * 60000 : 0;
-      setSleep(minutes * 60);
-      if (minutes) notify(`Playback will pause in ${minutes} minutes.`);
-    },
-    [notify],
-  );
-  useEffect(() => {
-    const check = () => {
-      if (!deadline.current) return;
-      const left = Math.max(
-        0,
-        Math.ceil((deadline.current - Date.now()) / 1000),
-      );
-      setSleep(left);
-      if (!left) {
-        deadline.current = 0;
-        audio.current?.pause();
-        notify("Sleep timer finished. Your place is saved.");
-      }
-    };
-    const id = setInterval(check, 1000);
-    document.addEventListener("visibilitychange", check);
-    return () => {
-      clearInterval(id);
-      document.removeEventListener("visibilitychange", check);
-    };
-  }, [notify]);
-  useEffect(() => {
-    if (!("mediaSession" in navigator)) return;
-    const handlers: Partial<
-      Record<MediaSessionAction, MediaSessionActionHandler>
-    > = {
-      play: () => {
-        audio.current?.play().catch(() => {});
-      },
-      pause: () => audio.current?.pause(),
-      seekbackward: () => skip(-10),
-      seekforward: () => skip(10),
-      previoustrack: () => {
-        const b = current.current,
-          previous = b && adjacentListeningChapter(b.chapters, ci.current, -1);
-        if (previous !== null && previous !== undefined)
-          loadRef.current(previous, 0, true);
-      },
-      nexttrack: () => {
-        const b = current.current;
-        const next = b && adjacentListeningChapter(b.chapters, ci.current, 1);
-        if (next !== null && next !== undefined) loadRef.current(next, 0, true);
-      },
-      seekto: (d) => {
-        if (d.seekTime !== undefined) seek(d.seekTime);
-      },
-    };
-    Object.entries(handlers).forEach(([k, v]) => {
-      try {
-        navigator.mediaSession.setActionHandler(k as MediaSessionAction, v!);
-      } catch {}
-    });
-    return () =>
-      Object.keys(handlers).forEach((k) => {
-        try {
-          navigator.mediaSession.setActionHandler(
-            k as MediaSessionAction,
-            null,
-          );
-        } catch {}
-      });
-  }, [seek, skip]);
+  const { setSleepTimer } = useSleepTimer({
+    deadline,
+    setSleep,
+    notify,
+    audio,
+  });
+  useMediaSession({ audio, skip, current, ci, loadRef, seek });
   const close = useCallback(() => {
     save();
     audio.current?.pause();

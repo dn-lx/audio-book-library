@@ -5,17 +5,13 @@
  * so publishing does not currently work with a Neon sign-in.
  */
 import { useEffect, useState } from "react";
-import type { Book, SharedBookPackage, SharedAsset } from "@audio-book-library/core";
+import type {
+  Book,
+  SharedBookPackage,
+  SharedAsset,
+} from "@audio-book-library/core";
 import { SHARED_FILE_LIMIT, sharedDescription } from "@audio-book-library/core";
-import {
-  ArrowUp,
-  ArrowDown,
-  FilePdf,
-  FileText,
-  ImageSquare,
-  Headphones,
-  UploadSimple,
-} from "@phosphor-icons/react";
+import { UploadSimple } from "@phosphor-icons/react";
 import Modal from "./modal";
 import {
   describeSharedFiles,
@@ -23,11 +19,8 @@ import {
   uploadSharedFile,
 } from "../lib/shared-library";
 import { useAccount } from "../lib/account";
-const sortFiles = (files: FileList | null) =>
-  Array.from(files || []).sort((a, b) =>
-    a.name.localeCompare(b.name, undefined, { numeric: true }),
-  );
-type Draft = { id: string; package: SharedBookPackage };
+import { Draft } from "../features/shared-library/upload-drafts";
+import { UploadFilesForm } from "../features/shared-library/upload-files-form";
 export default function SharedBookUpload({
   onClose,
   onPublished,
@@ -211,192 +204,27 @@ export default function SharedBookUpload({
             </select>
           </label>
         )}
-        <fieldset disabled={!!busy || !!prepared} hidden={!!prepared}>
-          <div className="form-columns">
-            <label>
-              Book title
-              <input
-                required
-                aria-invalid={missing && !title.trim()}
-                maxLength={180}
-                value={title}
-                onChange={(e) => {
-                  setTitle(e.target.value);
-                  change();
-                }}
-              />
-            </label>
-            <label>
-              Author
-              <input
-                required
-                aria-invalid={missing && !author.trim()}
-                maxLength={180}
-                value={author}
-                onChange={(e) => {
-                  setAuthor(e.target.value);
-                  change();
-                }}
-              />
-            </label>
-          </div>
-          <label>
-            Narrator or voice
-            <input
-              maxLength={160}
-              placeholder="Optional"
-              value={voice}
-              onChange={(e) => {
-                setVoice(e.target.value);
-                change();
-              }}
-            />
-          </label>
-          <label className="file-picker">
-            <FilePdf size={24} />
-            <span>
-              PDF editions
-              <small>Choose 1–8 PDFs. The first is the default edition.</small>
-            </span>
-            <input
-              aria-label="PDF editions"
-              type="file"
-              accept=".pdf,application/pdf"
-              multiple
-              onChange={(e) => {
-                setPdfs(sortFiles(e.target.files));
-                change();
-              }}
-            />
-          </label>
-          {!!pdfs.length && (
-            <ol className="upload-file-list">
-              {pdfs.map((f, i) => (
-                <li key={f.name}>
-                  <span>
-                    {i === 0 ? "Default: " : ""}
-                    {f.name}
-                  </span>
-                  {i > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPdfs([f, ...pdfs.filter((x) => x !== f)]);
-                        setTemplate(undefined);
-                        change();
-                      }}
-                    >
-                      Make default
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ol>
-          )}
-          <label className="file-picker">
-            <Headphones size={24} />
-            <span>
-              Audio tracks
-              <small>
-                One audiobook or numbered parts, in listening order.
-              </small>
-            </span>
-            <input
-              aria-label="Audio tracks"
-              type="file"
-              accept=".mp3,.m4a,.wav,.ogg,audio/*"
-              multiple
-              onChange={(e) => {
-                setAudio(sortFiles(e.target.files));
-                change();
-              }}
-            />
-          </label>
-          {!!audio.length && (
-            <ol className="upload-file-list">
-              {audio.map((f, i) => (
-                <li key={f.name}>
-                  <span>{f.name}</span>
-                  <button
-                    type="button"
-                    aria-label={`Move ${f.name} earlier`}
-                    disabled={i === 0}
-                    onClick={() => {
-                      const a = [...audio];
-                      [a[i - 1], a[i]] = [a[i], a[i - 1]];
-                      setAudio(a);
-                      setTemplate(undefined);
-                      change();
-                    }}
-                  >
-                    <ArrowUp />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Move ${f.name} later`}
-                    disabled={i === audio.length - 1}
-                    onClick={() => {
-                      const a = [...audio];
-                      [a[i], a[i + 1]] = [a[i + 1], a[i]];
-                      setAudio(a);
-                      setTemplate(undefined);
-                      change();
-                    }}
-                  >
-                    <ArrowDown />
-                  </button>
-                </li>
-              ))}
-            </ol>
-          )}
-          <label className="file-picker">
-            <ImageSquare size={24} />
-            <span>
-              Cover image (optional)
-              <small>{cover ? cover.name : "PNG, JPEG or WebP."}</small>
-            </span>
-            <input
-              aria-label="Cover image"
-              type="file"
-              accept=".png,.jpg,.jpeg,.webp"
-              onChange={(e) => {
-                setCover(e.target.files?.[0] || null);
-                change();
-              }}
-            />
-          </label>
-          <details>
-            <summary>Use a prepared book description</summary>
-            <p className="muted">
-              Reuse pagechime-book.json to restore titles and track order.
-              Select its matching files above.
-            </p>
-            <label className="file-picker">
-              <FileText size={24} />
-              <span>
-                Book description
-                <small>Choose a pagechime-book.json file.</small>
-              </span>
-            <input
-              aria-label="Book description JSON"
-              type="file"
-              accept=".json,application/json"
-              onChange={async (e) => {
-                try {
-                  const f = e.target.files?.[0];
-                  if (f) {
-                    if (f.size > 100000)
-                      throw Error("Choose a smaller book description.");
-                    applyTemplate(JSON.parse(await f.text()));
-                  }
-                } catch (e) {
-                  setError((e as Error).message);
-                }
-              }}
-            />
-            </label>
-          </details>
-        </fieldset>
+        <UploadFilesForm
+          busy={busy}
+          prepared={prepared}
+          missing={missing}
+          title={title}
+          setTitle={setTitle}
+          change={change}
+          author={author}
+          setAuthor={setAuthor}
+          voice={voice}
+          setVoice={setVoice}
+          setPdfs={setPdfs}
+          pdfs={pdfs}
+          setTemplate={setTemplate}
+          setAudio={setAudio}
+          audio={audio}
+          cover={cover}
+          setCover={setCover}
+          applyTemplate={applyTemplate}
+          setError={setError}
+        />
         {!prepared && (
           <p className="quiet-note">
             PDF and audio files: up to {SHARED_FILE_LIMIT / 1024 / 1024} MiB

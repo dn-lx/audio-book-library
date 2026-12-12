@@ -1,17 +1,10 @@
 // Writing, opening, editing and deleting notes.
-import {
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-  FilterFunction,
-  DimensionValue,
-  CursorValue,
-  BoxShadowValue,
-} from "react-native";
+import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { AudioPlayer } from "expo-audio";
-import { type ReadingAnchor, type ReadingSelection } from "@audio-book-library/core";
+import {
+  type ReadingAnchor,
+  type ReadingSelection,
+} from "@audio-book-library/core";
 import type { ReaderNote } from "@audio-book-library/core";
 import type { Entry } from "../../types";
 import type { Dispatch, SetStateAction, RefObject } from "react";

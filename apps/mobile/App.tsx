@@ -25,7 +25,8 @@ import {
   type ReadingSelection,
 } from "@audio-book-library/core";
 import { catalog } from "./assets/catalog.generated";
-import ReaderAccountGate, { useReaderAccount } from "./reader-account";
+import ReaderAccountGate from "./reader-account";
+import { useReaderAccount } from "./features/account/account-context";
 import { LookProvider, lookType, useLook } from "./theme";
 import { isDark, lookColors, looks } from "./look";
 import type { ReaderNote } from "@audio-book-library/core";
@@ -61,7 +62,6 @@ function AudioBookLibraryApp() {
     requestAccount,
     read,
     store,
-    api,
     logout,
     syncMessage,
     keepLocalChanges,

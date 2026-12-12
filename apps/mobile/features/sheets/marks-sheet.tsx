@@ -1,16 +1,11 @@
 // The saved bookmarks of the open book.
+import { Pressable, ScrollView, Text, View } from "react-native";
 import {
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-  FilterFunction,
-  DimensionValue,
-  CursorValue,
-  BoxShadowValue,
-} from "react-native";
-import { type Bookmark, type ReadingAnchor, formatTime } from "@audio-book-library/core";
-import { Colors } from "../../look";
+  type Bookmark,
+  type ReadingAnchor,
+  formatTime,
+} from "@audio-book-library/core";
+
 import type { Entry } from "../../types";
 import { Button } from "../../components/button";
 import type { RefObject, Dispatch, SetStateAction } from "react";

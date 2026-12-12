@@ -1,13 +1,5 @@
 // The top bar with the logo and the main buttons.
-import {
-  Pressable,
-  Text,
-  View,
-  FilterFunction,
-  DimensionValue,
-  CursorValue,
-  BoxShadowValue,
-} from "react-native";
+import { Pressable, Text, View } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { Button } from "../../components/button";
 import type { Dispatch, SetStateAction } from "react";

@@ -1,14 +1,6 @@
 // The signed-in account: notes, voice, sync and sign out.
-import {
-  Pressable,
-  ScrollView,
-  Text,
-  FilterFunction,
-  DimensionValue,
-  CursorValue,
-  BoxShadowValue,
-} from "react-native";
-import { Colors } from "../../look";
+import { Pressable, ScrollView, Text } from "react-native";
+
 import type { ReaderSession } from "@audio-book-library/core";
 import type { Dispatch, SetStateAction } from "react";
 import type { Styles } from "../../styles";

@@ -1,0 +1,127 @@
+// Phone app styles: sheets, forms and file pickers.
+import { StyleSheet } from "react-native";
+import { type Type } from "../theme";
+import { type Colors } from "../look";
+
+export function sheetStyles({ c, f }: { c: Colors; f: Type }) {
+  return StyleSheet.create({
+    sheetBackdrop: {
+      flex: 1,
+      backgroundColor: "#18211680",
+      justifyContent: "flex-end",
+    },
+    sheet: {
+      borderTopLeftRadius: 22,
+      borderTopRightRadius: 22,
+      backgroundColor: c.paper,
+      paddingHorizontal: 23,
+      paddingTop: 10,
+      minHeight: 200,
+    },
+    sheetHandle: {
+      height: 4,
+      width: 34,
+      borderRadius: 3,
+      backgroundColor: c.line,
+      alignSelf: "center",
+      marginBottom: 12,
+    },
+    sheetHead: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginBottom: 17,
+    },
+    sheetTitle: {
+      ...f.display,
+      fontSize: 26,
+      color: c.ink,
+      flex: 1,
+    },
+    chapterRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 13,
+      padding: 14,
+      borderRadius: 7,
+      minHeight: 64,
+    },
+    chapterSelected: { backgroundColor: c.soft },
+    chapterNo: { ...f.body, fontSize: 10, color: c.muted, width: 20 },
+    chapterText: { ...f.body, fontSize: 13, lineHeight: 21, color: c.ink },
+    bookmarkRow: {
+      flexDirection: "row",
+      gap: 10,
+      paddingVertical: 15,
+      borderBottomWidth: 1,
+      borderColor: c.line,
+    },
+    markText: {
+      ...f.display,
+      fontSize: 18,
+      lineHeight: 27,
+      color: c.ink,
+      marginBottom: 7,
+    },
+    rates: { paddingBottom: 8 },
+    rail: {
+      width: 230,
+      flexGrow: 0,
+      paddingHorizontal: 8,
+      marginLeft: 12,
+    },
+    railTitle: {
+      ...f.display,
+      fontSize: 16,
+      color: c.ink,
+      paddingHorizontal: 12,
+      paddingBottom: 8,
+    },
+    railRow: {
+      minHeight: 44,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      borderRadius: 8,
+      justifyContent: "center",
+    },
+    railText: { ...f.body, fontSize: 13, color: c.ink },
+    railTextOn: { ...f.bold, color: c.accentDeep },
+    rateOption: {
+      padding: 16,
+      borderRadius: 6,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    fieldLabel: {
+      ...f.body,
+      fontSize: 11,
+      color: c.ink,
+      marginBottom: 7,
+      marginTop: 12,
+    },
+    input: {
+      ...f.body,
+      minHeight: 45,
+      borderRadius: 5,
+      borderWidth: 1,
+      borderColor: c.line,
+      backgroundColor: c.bg,
+      padding: 11,
+      fontSize: 13,
+      color: c.ink,
+    },
+    fileButton: {
+      marginTop: 17,
+      minHeight: 74,
+      borderRadius: 6,
+      borderWidth: 1,
+      borderStyle: "dashed",
+      borderColor: c.line,
+      padding: 14,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 13,
+    },
+  });
+}

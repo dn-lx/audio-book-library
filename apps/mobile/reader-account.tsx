@@ -3,76 +3,31 @@
  * It still uses the Supabase server, not Neon. The session token is kept in the
  * phone's secure storage. App.tsx reads it with useReaderAccount().
  */
-import React, {
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
-import {
-  ActivityIndicator,
-  AppState,
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AppState, Alert } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   readerClient,
-  readerDetailsError,
   ReaderApiError,
   ReaderNetworkError,
   ReaderSync,
   type ReaderSession,
   type CloudItem,
 } from "@audio-book-library/core";
-import { StatusBar } from "expo-status-bar";
-import { isDark, lookColors, type Colors, type LookId } from "./look";
-import { lookType, useLook } from "./theme";
-const BASE =
-  "https://wbqnctrvxohxwiaignhg.supabase.co/functions/v1/book-reader-api";
-const SESSION = "reader.session.v1";
-const PENDING_LOGOUT = "reader.pending-logout.v1";
-/** Finishes a sign-out that happened while offline. */
-async function revokePending() {
-  const token = await SecureStore.getItemAsync(PENDING_LOGOUT);
-  if (!token) return;
-  try {
-    await readerClient(BASE, () => token)("/logout", "POST", {});
-    await SecureStore.deleteItemAsync(PENDING_LOGOUT);
-  } catch (e) {
-    if (e instanceof ReaderApiError && e.status === 401)
-      await SecureStore.deleteItemAsync(PENDING_LOGOUT);
-    else throw e;
-  }
-}
-type Scope = {
-  session: ReaderSession | null;
-  isGuest: boolean;
-  storageId: string;
-  requestAccount: () => void;
-  api: ReturnType<typeof readerClient>;
-  read: <T>(key: string, fallback: T) => Promise<T>;
-  store: (key: string, value: unknown) => Promise<boolean>;
-  logout: () => Promise<void>;
-  syncMessage: string;
-  keepLocalChanges: () => Promise<void>;
-};
-const Context = createContext<Scope | null>(null);
-export function useReaderAccount() {
-  const value = useContext(Context);
-  if (!value) throw Error("Please sign in.");
-  return value;
-}
+import { lookColors } from "./look";
+import { useLook } from "./theme";
+import { makeStyles } from "./features/account/account-styles";
+import {
+  BASE,
+  SESSION,
+  PENDING_LOGOUT,
+  revokePending,
+  Scope,
+  Context,
+} from "./features/account/account-context";
+import { createGuestMode } from "./features/account/guest-mode";
+import { SignInScreen } from "./features/account/sign-in-screen";
 export default function ReaderAccountGate({
   children,
 }: {
@@ -323,59 +278,12 @@ export default function ReaderAccountGate({
       if (timer.current) clearTimeout(timer.current);
     };
   }, []);
-  function enterGuest() {
-    generation.current++;
-    engine.current?.close();
-    const values = new Map<string, unknown>(),
-      storageId = "guest-" + Date.now();
-    const leave = async () => {
-      setScope(null);
-    };
-    setSyncMessage("");
-    setScope({
-      session: null,
-      isGuest: true,
-      storageId,
-      requestAccount: () => void leave(),
-      api: Object.assign(
-        async () => {
-          throw new ReaderApiError("Sign in to save your reading.", 401);
-        },
-        {
-          listNarrationEngines: async () => {
-            throw new ReaderApiError("Sign in to save your reading.", 401);
-          },
-          grantCredit: async () => {
-            throw new ReaderApiError("Sign in to save your reading.", 401);
-          },
-          createNarrationJob: async () => {
-            throw new ReaderApiError("Sign in to save your reading.", 401);
-          },
-          listNarrationJobs: async () => {
-            throw new ReaderApiError("Sign in to save your reading.", 401);
-          },
-          getNarrationBundle: async () => {
-            throw new ReaderApiError("Sign in to save your reading.", 401);
-          },
-          authConfig: async () => {
-            throw new ReaderApiError("Sign in to save your reading.", 401);
-          },
-          supabaseLogin: async () => {
-            throw new ReaderApiError("Sign in to save your reading.", 401);
-          },
-        },
-      ) as ReturnType<typeof readerClient>,
-      read: async <T,>(key: string, fallback: T) =>
-        (values.get(key) as T) ?? fallback,
-      store: async (key, value) => {
-        if (["marks", "notes", "outbox", "books"].includes(key)) return false;
-        values.set(key, value);
-        return true;
-      },
-      logout: leave,
-      keepLocalChanges: async () => {},
-    });
-  }
+  const { enterGuest } = createGuestMode({
+    generation,
+    engine,
+    setScope,
+    setSyncMessage,
+  });
   if (scope)
     return (
       <Context.Provider value={{ ...scope, syncMessage }}>
@@ -383,294 +291,31 @@ export default function ReaderAccountGate({
       </Context.Provider>
     );
   return (
-    <SafeAreaView style={styles.root}>
-      <StatusBar style={isDark(look, "paper") ? "light" : "dark"} />
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.content}
-      >
-        <View style={styles.emblem}>
-          <Text style={styles.leaf}>❧</Text>
-        </View>
-        <Text style={styles.wordmark}>Pagechime.</Text>
-        <Text style={styles.eyebrow}>YOUR READING SPACE</Text>
-        <Text style={styles.title}>
-          {loading
-            ? "Settling you in…"
-            : activate || register
-              ? "Make yourself at home."
-              : "Welcome back."}
-        </Text>
-        <Text style={styles.intro}>
-          A little time for yourself. Your books and thoughts, in a place of
-          their own.
-        </Text>
-        {loading ? (
-          <ActivityIndicator color={colors.accent} />
-        ) : (
-          <>
-            {activate && (
-              <>
-                <Text style={styles.label}>Private invitation</Text>
-                <TextInput
-                  style={styles.input}
-                  value={invite}
-                  onChangeText={setInvite}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                />
-              </>
-            )}
-            {(activate || register) && (
-              <>
-                <Text style={styles.label}>Your name</Text>
-                <TextInput
-                  style={styles.input}
-                  value={name}
-                  onChangeText={setName}
-                  autoComplete="name"
-                  maxLength={80}
-                />
-              </>
-            )}
-            <Text style={styles.label}>Username or email</Text>
-            <TextInput
-              accessibilityLabel="Username or email"
-              style={styles.input}
-              value={username}
-              onChangeText={setUsername}
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="username"
-              maxLength={254}
-            />
-            <Text style={styles.label}>Password</Text>
-            <TextInput
-              accessibilityLabel="Password"
-              style={styles.input}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry={!showPassword}
-              autoComplete={
-                activate || register ? "new-password" : "current-password"
-              }
-              maxLength={256}
-            />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                showPassword ? "Hide password" : "Show password"
-              }
-              accessibilityState={{ selected: showPassword }}
-              onPress={() => setShowPassword((v) => !v)}
-            >
-              <Text style={styles.link}>
-                {showPassword ? "Hide password" : "Show password"}
-              </Text>
-            </Pressable>
-            <Text style={styles.hint}>
-              Use at least 12 characters. An email is used only to sign in;
-              email recovery is not available yet.
-            </Text>
-            {!!error && (
-              <Text accessibilityRole="alert" style={styles.error}>
-                {error}
-              </Text>
-            )}
-            <Pressable
-              accessibilityRole="button"
-              disabled={busy}
-              style={styles.primary}
-              onPress={async () => {
-                setError("");
-                const invalid = readerDetailsError(
-                  username,
-                  password,
-                  activate || register ? name : undefined,
-                );
-                if (invalid) {
-                  setError(invalid);
-                  return;
-                }
-                setBusy(true);
-                try {
-                  await revokePending();
-                  let code = invite.trim();
-                  if (code.includes("#invite="))
-                    code = code.split("#invite=")[1];
-                  const creating = activate || register;
-                  const received = await readerClient(BASE)<
-                    ReaderSession & { token: string }
-                  >(
-                    activate ? "/activate" : register ? "/register" : "/login",
-                    "POST",
-                    { username, password, displayName: name, invite: code },
-                  );
-                  if (creating) {
-                    setActivate(false);
-                    setRegister(false);
-                    setInvite("");
-                  }
-                  try {
-                    await enter(received);
-                  } catch (error) {
-                    if (creating)
-                      throw Error(
-                        "Your account was created, but the reader could not open. Sign in to try again.",
-                      );
-                    throw error;
-                  }
-                  setInvite("");
-                } catch (e) {
-                  setError((e as Error).message);
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              <Text style={styles.primaryText}>
-                {busy
-                  ? "A moment…"
-                  : activate || register
-                    ? "Create my account"
-                    : "Enter my library →"}
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              disabled={busy}
-              onPress={() => {
-                setRegister(!register);
-                setActivate(false);
-                setError("");
-              }}
-            >
-              <Text style={styles.link}>
-                {register
-                  ? "Already have an account? Sign in"
-                  : "New here? Create an account"}
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              disabled={busy}
-              onPress={() => {
-                setActivate(!activate);
-                setRegister(false);
-                setError("");
-              }}
-            >
-              <Text style={styles.link}>
-                {activate ? "I already have an account" : "Have an invitation?"}
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              disabled={busy}
-              onPress={enterGuest}
-            >
-              <Text style={styles.link}>Continue as guest →</Text>
-            </Pressable>
-            <Text style={styles.hint}>
-              Guests can read and listen. An account saves bookmarks, notes and
-              reading progress. Importing your own books requires an account.
-            </Text>
-          </>
-        )}
-      </ScrollView>
-    </SafeAreaView>
+    <SignInScreen
+      styles={styles}
+      look={look}
+      loading={loading}
+      activate={activate}
+      register={register}
+      colors={colors}
+      invite={invite}
+      setInvite={setInvite}
+      name={name}
+      setName={setName}
+      username={username}
+      setUsername={setUsername}
+      password={password}
+      setPassword={setPassword}
+      showPassword={showPassword}
+      setShowPassword={setShowPassword}
+      error={error}
+      busy={busy}
+      setError={setError}
+      setBusy={setBusy}
+      setActivate={setActivate}
+      setRegister={setRegister}
+      enter={enter}
+      enterGuest={enterGuest}
+    />
   );
-}
-function makeStyles(c: Colors, look: LookId) {
-  const f = lookType[look],
-    room = look === "room",
-    radius = room ? 10 : 12;
-  return StyleSheet.create({
-    root: { flex: 1, backgroundColor: c.bg },
-    content: {
-      flexGrow: 1,
-      justifyContent: "center",
-      padding: 30,
-      maxWidth: 500,
-      width: "100%",
-      alignSelf: "center",
-    },
-    emblem: {
-      width: 70,
-      height: 70,
-      borderRadius: 35,
-      backgroundColor: c.soft,
-      alignItems: "center",
-      justifyContent: "center",
-      marginBottom: 20,
-    },
-    wordmark: {
-      ...f.display,
-      fontSize: 30,
-      color: c.ink,
-      marginBottom: 30,
-    },
-    leaf: { fontSize: 48, color: c.accent },
-    eyebrow: {
-      fontSize: 10,
-      ...f.body,
-      letterSpacing: 2,
-      color: c.muted,
-      marginBottom: 15,
-    },
-    title: {
-      ...f.display,
-      fontSize: 43,
-      color: c.ink,
-      letterSpacing: -1.4,
-      marginBottom: 16,
-    },
-    intro: {
-      ...f.body,
-      fontSize: 15,
-      lineHeight: 24,
-      color: c.muted,
-      marginBottom: 30,
-    },
-    label: {
-      ...f.body,
-      fontSize: 13,
-      color: c.ink,
-      marginBottom: 9,
-      marginTop: 15,
-    },
-    input: {
-      ...f.body,
-      backgroundColor: c.paper,
-      borderWidth: 1,
-      borderColor: c.line,
-      borderRadius: radius,
-      padding: 15,
-      fontSize: 16,
-      color: c.ink,
-    },
-    hint: {
-      ...f.body,
-      fontSize: 12,
-      lineHeight: 19,
-      color: c.muted,
-      marginTop: 15,
-    },
-    error: { ...f.body, fontSize: 13, color: c.error, paddingVertical: 12 },
-    primary: {
-      backgroundColor: c.accent,
-      padding: 18,
-      borderRadius: radius,
-      marginTop: 24,
-      alignItems: "center",
-    },
-    primaryText: { ...(room ? {} : f.bold), color: c.onAccent, fontSize: 15 },
-    link: {
-      ...f.body,
-      color: c.accent,
-      textAlign: "center",
-      padding: 20,
-      fontSize: 13,
-    },
-  });
 }

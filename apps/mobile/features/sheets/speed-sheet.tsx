@@ -1,13 +1,5 @@
 // Choosing the playback speed.
-import {
-  Pressable,
-  Text,
-  View,
-  FilterFunction,
-  DimensionValue,
-  CursorValue,
-  BoxShadowValue,
-} from "react-native";
+import { Pressable, Text, View } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import type { Colors } from "../../look";
 import type { Styles } from "../../styles";

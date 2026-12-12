@@ -1,14 +1,5 @@
 // The bookshelf: headline, the books and the empty state.
-import {
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-  FilterFunction,
-  DimensionValue,
-  CursorValue,
-  BoxShadowValue,
-} from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { EdgeInsets } from "react-native-safe-area-context";
 import Feather from "@expo/vector-icons/Feather";
 import { AudioPlayer } from "expo-audio";

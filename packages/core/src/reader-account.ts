@@ -3,15 +3,33 @@
  * places stay in step between devices. Used by web and mobile.
  */
 export type NarrationJob = {
-  id: string; bookId: string; title: string; author: string;
-  engine: string; voicePreset?: string;
-  status: "queued" | "synthesizing" | "aligning" | "packaging" | "ready" | "failed";
-  progressPct: number; currentChapter: string; workerKind?: string; error?: string;
-  charCount: number; quotedUsd: number; chargedUsd: number; engineUsed?: string;
-  createdAt: string; updatedAt: string;
+  id: string;
+  bookId: string;
+  title: string;
+  author: string;
+  engine: string;
+  voicePreset?: string;
+  status:
+    | "queued"
+    | "synthesizing"
+    | "aligning"
+    | "packaging"
+    | "ready"
+    | "failed";
+  progressPct: number;
+  currentChapter: string;
+  workerKind?: string;
+  error?: string;
+  charCount: number;
+  quotedUsd: number;
+  chargedUsd: number;
+  engineUsed?: string;
+  createdAt: string;
+  updatedAt: string;
 };
 export type NarrationCapacity = { limit: number; free: number };
-const narrationUnavailable = "Audio narration is temporarily unavailable. Your book is saved — please try again shortly.";
+const narrationUnavailable =
+  "Audio narration is temporarily unavailable. Your book is saved — please try again shortly.";
 /** Job errors written for readers. Anything else is raw worker output and stays in the database. */
 const readerNarrationErrors = [
   "No audio generator picked this book up. Please try again.",
@@ -23,22 +41,37 @@ const readerNarrationErrors = [
   "Audio generation failed. Please try again.",
 ];
 export function narrationFailureMessage(error?: string | null): string {
-  if (error === "Qwen-Audio 3.1 Plus is not available right now. Choose another voice engine. Your book is saved.")
+  if (
+    error ===
+    "Qwen-Audio 3.1 Plus is not available right now. Choose another voice engine. Your book is saved."
+  )
     return narrationUnavailable;
-  return error && readerNarrationErrors.includes(error) ? error : "Audio generation failed. Please try again.";
+  return error && readerNarrationErrors.includes(error)
+    ? error
+    : "Audio generation failed. Please try again.";
 }
 export type NarrationEngine = {
-  id: string; label: string; voices: { id: string; label: string }[];
-  usdPer10kChars: number; textDestination: string;
+  id: string;
+  label: string;
+  voices: { id: string; label: string }[];
+  usdPer10kChars: number;
+  textDestination: string;
 };
-export type NarrationCatalog = { engines: NarrationEngine[]; creditUsd: number; free: boolean };
+export type NarrationCatalog = {
+  engines: NarrationEngine[];
+  creditUsd: number;
+  free: boolean;
+};
 /** Characters the narrator speaks; the server charges for exactly this count. */
 export const sourceChars = (source: { chapters: { text: string }[] }) =>
   source.chapters.reduce((n, c) => n + c.text.length, 0);
 /** Longest book the narrator accepts. */
 export const AUDIO_WORD_LIMIT = 5000;
 export const sourceWords = (source: { chapters: { text: string }[] }) =>
-  source.chapters.reduce((n, c) => n + c.text.split(/\s+/).filter(Boolean).length, 0);
+  source.chapters.reduce(
+    (n, c) => n + c.text.split(/\s+/).filter(Boolean).length,
+    0,
+  );
 /** Price rounded up to 0.0001 USD; the epsilon absorbs float noise in chars * rate. */
 /** Must give the same result as the price calculation in the database. */
 export const quoteUsd = (chars: number, usdPer10kChars: number) =>
@@ -130,12 +163,31 @@ export function readerClient(
   };
   return Object.assign(request, {
     listNarrationEngines: () => request<NarrationCatalog>("/narration/engines"),
-    createNarrationJob: (input: { bookId: string; source: import("./source-package").NormalizedBookSource; engine: string; voicePreset?: string; acceptedUsd?: number }) => request<{ job: NarrationJob }>("/jobs", "POST", input),
-    grantCredit: (accountId: string, amountUsd: number) => request<{ creditUsd: number }>(`/admin/accounts/${encodeURIComponent(accountId)}/credit`, "POST", { amountUsd }),
-    listNarrationJobs: () => request<{ jobs: NarrationJob[]; capacity?: NarrationCapacity }>("/jobs"),
-    getNarrationBundle: (jobId: string) => request<{ url: string }>(`/jobs/${encodeURIComponent(jobId)}/bundle`),
-    authConfig: () => request<{ supabaseUrl: string; supabaseAnonKey: string; googleEnabled: boolean }>("/auth/config"),
-    supabaseLogin: (accessToken: string) => request<ReaderSession>("/auth/supabase", "POST", { accessToken }),
+    createNarrationJob: (input: {
+      bookId: string;
+      source: import("./source-package").NormalizedBookSource;
+      engine: string;
+      voicePreset?: string;
+      acceptedUsd?: number;
+    }) => request<{ job: NarrationJob }>("/jobs", "POST", input),
+    grantCredit: (accountId: string, amountUsd: number) =>
+      request<{ creditUsd: number }>(
+        `/admin/accounts/${encodeURIComponent(accountId)}/credit`,
+        "POST",
+        { amountUsd },
+      ),
+    listNarrationJobs: () =>
+      request<{ jobs: NarrationJob[]; capacity?: NarrationCapacity }>("/jobs"),
+    getNarrationBundle: (jobId: string) =>
+      request<{ url: string }>(`/jobs/${encodeURIComponent(jobId)}/bundle`),
+    authConfig: () =>
+      request<{
+        supabaseUrl: string;
+        supabaseAnonKey: string;
+        googleEnabled: boolean;
+      }>("/auth/config"),
+    supabaseLogin: (accessToken: string) =>
+      request<ReaderSession>("/auth/supabase", "POST", { accessToken }),
   });
 }
 export type SyncSnapshot = {

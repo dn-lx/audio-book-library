@@ -1,0 +1,100 @@
+// Phone app styles: the reading screen.
+import { StyleSheet } from "react-native";
+import { type Type } from "../theme";
+import { type Colors } from "../look";
+
+export function readerStyles({ f, c }: { f: Type; c: Colors }) {
+  return StyleSheet.create({
+    empty: { padding: 30, gap: 17, alignItems: "center" },
+    loading: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 16,
+    },
+    reader: { flex: 1 },
+    readerTop: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 20 },
+    readerTitle: {
+      ...f.display,
+      fontSize: 31,
+      lineHeight: 36,
+      letterSpacing: -0.7,
+      color: c.ink,
+      marginTop: 10,
+      marginBottom: 8,
+    },
+    toolbar: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginHorizontal: 16,
+      paddingVertical: 9,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: c.line,
+    },
+    segmented: {
+      flexDirection: "row",
+      backgroundColor: c.line,
+      borderRadius: 6,
+      padding: 3,
+    },
+    segment: { paddingHorizontal: 11, paddingVertical: 10, borderRadius: 4 },
+    segmentOn: { backgroundColor: c.paper },
+    segmentLabel: { ...f.body, fontSize: 10, color: c.ink },
+    pageWrap: {
+      flex: 1,
+      margin: 16,
+      marginBottom: 0,
+      backgroundColor: c.paper,
+      borderWidth: 1,
+      borderColor: c.line,
+      borderRadius: 3,
+      overflow: "hidden",
+      maxWidth: 760,
+      alignSelf: "center",
+      width: "92%",
+    },
+    readingPaper: { paddingHorizontal: 19, paddingVertical: 27 },
+    passage: {
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+      borderLeftWidth: 2,
+      borderColor: "transparent",
+      borderRadius: 3,
+      marginBottom: 20,
+    },
+    spoken: { backgroundColor: c.soft, borderLeftColor: c.accent },
+    passageHeading: {
+      fontFamily: undefined,
+      fontSize: 12,
+      letterSpacing: 1.2,
+      fontWeight: "600",
+      lineHeight: 21,
+    },
+    chapterEnd: { paddingVertical: 28, alignItems: "center" },
+    nextChapter: {
+      paddingTop: 20,
+      borderTopWidth: 1,
+      borderColor: c.line,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 20,
+    },
+    nextTitle: {
+      ...f.display,
+      fontSize: 23,
+      color: c.ink,
+      marginTop: 8,
+    },
+    pageNav: {
+      flexDirection: "row",
+      justifyContent: "center",
+      alignItems: "center",
+      gap: 4,
+      minHeight: 48,
+    },
+    follow: { padding: 8, borderRadius: 5, marginLeft: 4 },
+    followOn: { backgroundColor: c.soft },
+  });
+}

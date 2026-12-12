@@ -1,14 +1,6 @@
 // Choosing the sleep timer.
-import {
-  Pressable,
-  Text,
-  View,
-  FilterFunction,
-  DimensionValue,
-  CursorValue,
-  BoxShadowValue,
-} from "react-native";
-import { Colors } from "../../look";
+import { Pressable, Text, View } from "react-native";
+
 import type { Styles } from "../../styles";
 
 export function SleepSheet({

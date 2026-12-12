@@ -1,14 +1,5 @@
 // The chapter list of the open book.
-import {
-  FlatList,
-  Pressable,
-  Text,
-  View,
-  FilterFunction,
-  DimensionValue,
-  CursorValue,
-  BoxShadowValue,
-} from "react-native";
+import { FlatList, Pressable, Text, View } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { AudioStatus } from "expo-audio";
 import { listeningLength } from "@audio-book-library/core";

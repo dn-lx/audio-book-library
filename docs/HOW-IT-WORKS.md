@@ -177,7 +177,7 @@ The **mobile app** is arranged in a similar way:
 flowchart TD
   entry["index.ts"] --> app["App.tsx"]
   app --> look["LookProvider<br/>theme.tsx"]
-  look --> gate["ReaderAccountGate<br/>reader-account.tsx"]
+  look --> gate["ReaderAccountGate<br/>reader-account.tsx + features/account/"]
   gate --> main["AudioBookLibraryApp<br/>shelf, reader, player"]
   main --> head["app-header.tsx<br/>top bar"]
   main --> shelf["shelf-screen.tsx<br/>bookshelf"]
@@ -364,7 +364,7 @@ The cookie is **HttpOnly**. This means code on the page cannot read it, so it is
 
 Old accounts can also sign in with a username and password. That skips Neon Auth.
 
-Files: `account-gate.tsx`, `lib/supabase-auth.ts` (the name is old, it talks to Neon), `netlify/functions/neon-auth.ts`, `server/web-boundary.ts`, `server/reader-api.ts`.
+Files: `account-gate.tsx`, `features/account/`, `lib/supabase-auth.ts` (the name is old, it talks to Neon), `netlify/functions/neon-auth.ts`, `server/web-boundary.ts`, `server/reader-api.ts`.
 
 ### 7.2 Import a book
 
@@ -518,11 +518,11 @@ The server needs these **environment variables** (settings kept outside the code
 | The buttons above the page | `apps/web/features/reader/reader-tools.tsx` |
 | Following the spoken word | `apps/web/features/reader/use-narration-tracking.ts` |
 | The play bar at the bottom | `apps/web/features/player/player.tsx` |
-| Play, pause, skip, speed, sleep timer | `apps/web/lib/playback.ts` |
-| The sign-in screen | `apps/web/components/account-gate.tsx` |
+| Play, pause, skip, speed, sleep timer | `apps/web/lib/playback.ts`, `apps/web/features/player/` (sleep timer, lock-screen buttons) |
+| The sign-in screen | `apps/web/components/account-gate.tsx`, `apps/web/features/account/` (page and session logic) |
 | Email or Google sign-in | `apps/web/lib/supabase-auth.ts` |
 | The account panel or admin tools | `apps/web/components/account-panel.tsx` |
-| Importing a book | `apps/web/components/add-book-wizard.tsx` |
+| Importing a book | `apps/web/components/add-book-wizard.tsx`, `apps/web/features/import/` (the steps) |
 | Voice choice and price display | `apps/web/components/voice-picker.tsx` |
 | Publishing a shared book | `apps/web/components/shared-book-upload.tsx` |
 | Colors and layout | `apps/web/app/globals.css` and `apps/web/app/themes.css` |
@@ -545,7 +545,7 @@ The server needs these **environment variables** (settings kept outside the code
 | The phone app's pop-up panels (notes, bookmarks, account) | `apps/mobile/features/sheets/` |
 | The phone app's colours and spacing | `apps/mobile/styles.ts` |
 | Adding your own book on the phone | `apps/mobile/features/import/import-book.tsx` |
-| The phone app's sign-in | `apps/mobile/reader-account.tsx` |
+| The phone app's sign-in | `apps/mobile/reader-account.tsx`, `apps/mobile/features/account/` |
 | How audio is generated | `workers/modal_narrator.py` and `scripts/colab_worker.py` |
 | Website hosting settings | `netlify.toml` |
 

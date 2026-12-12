@@ -4,7 +4,7 @@
  * Used by App.tsx.
  */
 import React, { useEffect, useMemo, useState, useRef } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import { WebView } from "react-native-webview";
 import { bookTextHtml } from "./book-text-html";
@@ -13,7 +13,6 @@ import {
   readingAnchorAt,
   readingAppearance,
   readingPageAt,
-  readingProgress,
   readingWordBudget,
   segmentAt,
   activeWord,
@@ -21,12 +20,17 @@ import {
   type Book,
   type ReaderNote,
   type ReadingAnchor,
-  type ReadingAppearance,
   type ReadingSelection,
 } from "@audio-book-library/core";
-import { useReaderAccount } from "./reader-account";
+import { useReaderAccount } from "./features/account/account-context";
 import { lookType, useLook, usePageFonts } from "./theme";
 import { readerColors } from "./look";
+import { s } from "./features/reader/book-text-styles";
+import { AppearanceModal } from "./features/reader/appearance-modal";
+import { ReadingBottomBar } from "./features/reader/reading-bottom-bar";
+import { ReadingPager } from "./features/reader/reading-pager";
+import { ReadingWebView } from "./features/reader/reading-web-view";
+import { useReadingAppearance } from "./features/reader/use-reading-appearance";
 type Props = {
   book: Book;
   chapter: number;
@@ -106,21 +110,14 @@ export default function BookText({
     (n) => n.bookId === book.id && n.chapter === readingChapter,
   );
   const c = readerColors(look, theme, appearance.surface);
-  useEffect(() => {
-    let alive = true;
-    read("reading.appearance", null).then((v) => {
-      if (alive) {
-        setAppearance(readingAppearance(v));
-        setLoaded(true);
-      }
-    });
-    return () => {
-      alive = false;
-    };
-  }, [read]);
-  useEffect(() => {
-    if (loaded) void store("reading.appearance", appearance);
-  }, [appearance, loaded]);
+  useReadingAppearance({
+    read,
+    setAppearance,
+    setLoaded,
+    loaded,
+    store,
+    appearance,
+  });
   const spoken = audioChapter.segments[audioIndex];
   const spokenOffset = narrationOffset(spoken, time);
   const narratorPage = readingPageAt(
@@ -260,352 +257,49 @@ export default function BookText({
         </Text>
         {button("Reading appearance", "type", () => setSettings(true))}
       </View>
-      <WebView<{}>
-        ref={web}
-        onLoadEnd={sendNarration}
-        style={{ flex: 1, backgroundColor: c.paper }}
-        source={{ html, baseUrl: "https://pagechime.local/" }}
-        originWhitelist={["https://pagechime.local", "about:blank"]}
-        javaScriptEnabled
-        domStorageEnabled={false}
-        allowFileAccess={false}
-        mixedContentMode="never"
-        setSupportMultipleWindows={false}
-        onShouldStartLoadWithRequest={(r) =>
-          r.url === "https://pagechime.local/" || r.url === "about:blank"
-        }
-        onMessage={(event) => {
-          try {
-            const m = JSON.parse(event.nativeEvent.data);
-            if (m.context !== context) return;
-            if (
-              m.type === "listen" &&
-              Number.isInteger(m.segment) &&
-              ch.segments[m.segment] &&
-              visible?.fragments.some((f) => f.segment === m.segment)
-            ) {
-              onListen(readingChapter, ch.segments[m.segment].start);
-              onFollow(true);
-              return;
-            }
-            if (
-              m.type !== "selection" ||
-              typeof m.quote !== "string" ||
-              !m.quote ||
-              m.quote.length > 2000
-            )
-              return;
-            for (const k of ["segment", "offset", "endSegment", "endOffset"])
-              if (!Number.isSafeInteger(m[k]) || m[k] < 0) return;
-            const start = ch.segments[m.segment],
-              end = ch.segments[m.endSegment];
-            if (
-              !start ||
-              !end ||
-              m.offset > start.text.length ||
-              m.endOffset > end.text.length ||
-              m.endSegment < m.segment ||
-              (m.endSegment === m.segment && m.endOffset < m.offset) ||
-              !visible?.fragments.some(
-                (f) =>
-                  f.segment === m.segment &&
-                  m.offset >= f.start &&
-                  m.offset < f.end,
-              ) ||
-              !visible?.fragments.some(
-                (f) =>
-                  f.segment === m.endSegment &&
-                  m.endOffset > f.start &&
-                  m.endOffset <= f.end,
-              )
-            )
-              return;
-            onFollow(false);
-            setSelection({
-              chapter: readingChapter,
-              quote: m.quote,
-              segment: m.segment,
-              offset: m.offset,
-              endSegment: m.endSegment,
-              endOffset: m.endOffset,
-              page: start.page,
-              time: start.start,
-            });
-          } catch {}
-        }}
+      <ReadingWebView
+        web={web}
+        sendNarration={sendNarration}
+        c={c}
+        html={html}
+        context={context}
+        ch={ch}
+        visible={visible}
+        onListen={onListen}
+        readingChapter={readingChapter}
+        onFollow={onFollow}
+        setSelection={setSelection}
       />
-      <View style={[s.pager, { borderColor: c.line }]}>
-        {button(
-          "Previous reading page",
-          "arrow-left",
-          () => turn(-1),
-          page === 0 && readingChapter === 0,
-        )}
-        <View style={{ alignItems: "center" }}>
-          <Text
-            accessibilityLiveRegion="polite"
-            style={[type.body, { fontSize: 12, color: c.ink }]}
-          >
-            Page {page + 1} of {Math.max(1, pages.length)}
-          </Text>
-          <Text style={[s.small, type.body, { color: c.muted }]}>
-            {readingProgress(
-              book.chapters,
-              readingAnchorAt(pages, page, readingChapter),
-            )}
-            % through the book
-          </Text>
-        </View>
-        {button(
-          "Next reading page",
-          "arrow-right",
-          () => turn(1),
-          page === pages.length - 1 &&
-            readingChapter === book.chapters.length - 1,
-        )}
-      </View>
-      <View style={s.bottom}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ selected: follow }}
-          onPress={() => onFollow(!follow)}
-          style={s.follow}
-        >
-          <Feather name="headphones" size={15} color={c.accent} />
-          <Text style={[type.medium, { color: c.accent, fontSize: 11 }]}>
-            {follow ? "Following audio" : "Follow audio"}
-          </Text>
-        </Pressable>
-        {selection ? (
-          <View style={{ flexDirection: "row", alignItems: "center" }}>
-            {button("Highlight selected quotation", "edit-2", () => {
-              onAnnotate(selection, "highlight");
-              setSelection(null);
-            })}
-            {button("Add note to selected quotation", "edit-3", () => {
-              onAnnotate(selection, "note");
-              setSelection(null);
-            })}
-            {button("Dismiss selected quotation", "x", () =>
-              setSelection(null),
-            )}
-          </View>
-        ) : (
-          <Text style={[type.body, { color: c.muted, fontSize: 10 }]}>
-            Select text to keep it.
-          </Text>
-        )}
-      </View>
-      <Modal
-        visible={settings}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSettings(false)}
-      >
-        <View style={s.scrim}>
-          <View style={[s.panel, { backgroundColor: c.paper }]}>
-            <View style={s.panelHead}>
-              <Text style={[s.panelTitle, type.display, { color: c.ink }]}>
-                Make yourself comfortable.
-              </Text>
-              {button("Close reading appearance", "x", () =>
-                setSettings(false),
-              )}
-            </View>
-            <View style={s.optionRow}>
-              <Text style={[type.body, { color: c.ink }]}>Text size</Text>
-              {button(
-                "Smaller reading text",
-                "minus",
-                () =>
-                  setAppearance((a) => ({
-                    ...a,
-                    size: Math.max(17, a.size - 1),
-                  })),
-                appearance.size <= 17,
-              )}
-              <Text style={[type.body, { color: c.ink }]}>
-                {appearance.size}
-              </Text>
-              {button(
-                "Larger reading text",
-                "plus",
-                () =>
-                  setAppearance((a) => ({
-                    ...a,
-                    size: Math.min(32, a.size + 1),
-                  })),
-                appearance.size >= 32,
-              )}
-            </View>
-            {(
-              [
-                {
-                  label: "Typeface",
-                  key: "font",
-                  values: ["serif", "sans"],
-                  labels: ["Book serif", "Clean sans"],
-                },
-                {
-                  label: "Line spacing",
-                  key: "leading",
-                  values: [1.5, 1.75, 2],
-                  labels: ["Compact", "Comfort", "Airy"],
-                },
-                {
-                  label: "Page width",
-                  key: "width",
-                  values: ["comfortable", "wide"],
-                  labels: ["Comfortable", "Wide"],
-                },
-                {
-                  label: "Page colour",
-                  key: "surface",
-                  values: ["paper", "sepia", "night"],
-                  labels: ["Paper", "Sepia", "Night"],
-                },
-              ] as const
-            ).map((option) => (
-              <View key={option.key} style={{ marginTop: 20 }}>
-                <Text style={[type.body, s.optionLabel, { color: c.muted }]}>
-                  {option.label}
-                </Text>
-                <View style={s.optionRow}>
-                  {option.values.map((value, i) => (
-                    <Pressable
-                      key={String(value)}
-                      accessibilityRole="button"
-                      accessibilityState={{
-                        selected: appearance[option.key] === value,
-                      }}
-                      style={[
-                        s.option,
-                        {
-                          borderColor:
-                            appearance[option.key] === value
-                              ? c.accent
-                              : c.line,
-                          backgroundColor:
-                            appearance[option.key] === value
-                              ? c.soft
-                              : undefined,
-                        },
-                      ]}
-                      onPress={() => {
-                        setAppearance(
-                          (a) =>
-                            ({
-                              ...a,
-                              [option.key]: value,
-                            }) as ReadingAppearance,
-                        );
-                        if (option.key === "surface")
-                          onTheme(value === "night" ? "night" : "paper");
-                      }}
-                    >
-                      <Text style={[type.body, { color: c.ink, fontSize: 12 }]}>
-                        {option.labels[i]}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              </View>
-            ))}
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setSettings(false)}
-              style={[s.done, { backgroundColor: c.accent }]}
-            >
-              <Text style={[type.bold, { color: c.onAccent }]}>
-                Back to my book
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
+      <ReadingPager
+        c={c}
+        button={button}
+        turn={turn}
+        page={page}
+        readingChapter={readingChapter}
+        type={type}
+        pages={pages}
+        book={book}
+      />
+      <ReadingBottomBar
+        follow={follow}
+        onFollow={onFollow}
+        c={c}
+        type={type}
+        selection={selection}
+        button={button}
+        onAnnotate={onAnnotate}
+        setSelection={setSelection}
+      />
+      <AppearanceModal
+        settings={settings}
+        setSettings={setSettings}
+        c={c}
+        type={type}
+        button={button}
+        setAppearance={setAppearance}
+        appearance={appearance}
+        onTheme={onTheme}
+      />
     </View>
   );
 }
-const s = StyleSheet.create({
-  root: { flex: 1 },
-  head: {
-    marginHorizontal: 24,
-    minHeight: 45,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    borderBottomWidth: 1,
-  },
-  running: { fontSize: 8, letterSpacing: 1.3 },
-  icon: {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  prose: { paddingHorizontal: 25, paddingTop: 22, paddingBottom: 24 },
-  opening: { alignItems: "center", marginBottom: 26 },
-  title: {
-    fontFamily: "serif",
-    fontSize: 29,
-    lineHeight: 35,
-    textAlign: "center",
-    marginTop: 14,
-  },
-  paragraph: {
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    borderRadius: 3,
-    marginBottom: 17,
-  },
-  ending: { alignItems: "center", paddingVertical: 20 },
-  pager: {
-    borderTopWidth: 1,
-    marginHorizontal: 20,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingTop: 6,
-  },
-  small: { fontSize: 9, marginTop: 3 },
-  bottom: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingHorizontal: 25,
-    alignItems: "center",
-  },
-  follow: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 },
-  scrim: {
-    flex: 1,
-    backgroundColor: "#171e1777",
-    justifyContent: "center",
-    padding: 20,
-  },
-  panel: {
-    padding: 24,
-    borderRadius: 18,
-    maxWidth: 480,
-    width: "100%",
-    alignSelf: "center",
-  },
-  panelHead: { flexDirection: "row", alignItems: "center", gap: 8 },
-  panelTitle: { fontSize: 26, flex: 1 },
-  optionLabel: { fontSize: 12, marginBottom: 8 },
-  optionRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  option: {
-    flex: 1,
-    minHeight: 44,
-    borderWidth: 1,
-    borderRadius: 5,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 5,
-  },
-  done: {
-    minHeight: 48,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 6,
-    marginTop: 25,
-  },
-});

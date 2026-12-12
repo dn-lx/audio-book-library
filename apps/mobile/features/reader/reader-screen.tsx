@@ -1,14 +1,5 @@
 // The open book: title, text or PDF page, and page buttons.
-import {
-  Animated,
-  Pressable,
-  Text,
-  View,
-  FilterFunction,
-  DimensionValue,
-  CursorValue,
-  BoxShadowValue,
-} from "react-native";
+import { Animated, Pressable, Text, View } from "react-native";
 import { EdgeInsets } from "react-native-safe-area-context";
 import { AudioStatus, AudioPlayer } from "expo-audio";
 import {

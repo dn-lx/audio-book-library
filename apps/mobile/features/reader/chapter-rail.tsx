@@ -1,16 +1,8 @@
 // The chapter list beside the page on wide screens.
-import {
-  Pressable,
-  ScrollView,
-  Text,
-  FilterFunction,
-  DimensionValue,
-  CursorValue,
-  BoxShadowValue,
-} from "react-native";
+import { Pressable, ScrollView, Text } from "react-native";
 import { AudioStatus } from "expo-audio";
 import { type ReadingAnchor } from "@audio-book-library/core";
-import { Colors } from "../../look";
+
 import type { Entry } from "../../types";
 import type { RefObject, Dispatch, SetStateAction } from "react";
 import type { Styles } from "../../styles";

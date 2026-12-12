@@ -1,15 +1,5 @@
 // The panel that slides up from the bottom; shows one sheet at a time.
-import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  FilterFunction,
-  DimensionValue,
-  CursorValue,
-  BoxShadowValue,
-} from "react-native";
+import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { EdgeInsets } from "react-native-safe-area-context";
 import { AudioStatus, AudioPlayer } from "expo-audio";
 import {

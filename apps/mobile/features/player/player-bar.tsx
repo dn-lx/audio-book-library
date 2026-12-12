@@ -1,14 +1,5 @@
 // The audio player at the bottom of the screen.
-import {
-  ActivityIndicator,
-  Pressable,
-  Text,
-  View,
-  FilterFunction,
-  DimensionValue,
-  CursorValue,
-  BoxShadowValue,
-} from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { EdgeInsets } from "react-native-safe-area-context";
 import Feather from "@expo/vector-icons/Feather";
 import Slider from "@react-native-community/slider";
