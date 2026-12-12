@@ -8,6 +8,7 @@ import "./styles/player.css";
 import "./styles/dialogs-and-forms.css";
 import "./styles/responsive-wide.css";
 import "./styles/responsive-phone.css";
+import "./styles/responsive-phone-reader.css";
 import "./styles/phone-player-and-accounts.css";
 import "./styles/ebook-appearance.css";
 import "./styles/quotes-and-editions.css";

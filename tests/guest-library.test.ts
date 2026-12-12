@@ -62,9 +62,18 @@ test("guest build exposes catalog references only and fails closed for missing o
       await save({ ...book, pdf });
       await assert.rejects(guestLibraryPaths(root));
     }
-    await symlink("/etc/hosts", join(root, "books/demo/outside.pdf"));
-    await save({ ...book, pdf: "/books/demo/outside.pdf" });
-    await assert.rejects(guestLibraryPaths(root));
+    // Windows only lets administrators or Developer Mode create a link to a file.
+    const linked = await symlink("/etc/hosts", join(root, "books/demo/outside.pdf")).then(
+      () => true,
+      (error) => {
+        if (process.platform === "win32" && error.code === "EPERM") return false;
+        throw error;
+      },
+    );
+    if (linked) {
+      await save({ ...book, pdf: "/books/demo/outside.pdf" });
+      await assert.rejects(guestLibraryPaths(root));
+    }
   } finally {
     await rm(root, { recursive: true, force: true });
   }

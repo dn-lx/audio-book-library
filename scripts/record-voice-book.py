@@ -6,7 +6,6 @@ verified on resume. Neither book text nor audio belongs in the source repo.
 """
 
 import argparse
-import fcntl
 import hashlib
 import json
 import os
@@ -19,6 +18,19 @@ import wave
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def lock_without_waiting(handle):
+    """Lock the file for this process, or raise OSError when another process holds it."""
+    if os.name == "nt":
+        import msvcrt
+
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
 
 def atomic_json(path, value):
@@ -107,8 +119,8 @@ def main():
     # Hold the lock for this process, including model loading and finalization.
     worker_lock = (args.output / ".worker.lock").open("a")
     try:
-        fcntl.flock(worker_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
+        lock_without_waiting(worker_lock)
+    except OSError:
         raise RuntimeError("This narrator already has an active recording worker")
     audio_root = args.output / "chunks"
     audio_root.mkdir(exist_ok=True)

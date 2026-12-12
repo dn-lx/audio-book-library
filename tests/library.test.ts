@@ -223,7 +223,8 @@ test("build restore verifies digests and prevents redirects, outside origins, un
     );
     await rm(fresh, { recursive: true, force: true });
     const links = await mkdtemp(join(tmpdir(), "reader-assets-link-"));
-    await symlink(root, join(links, "books"));
+    // "junction" needs no special rights on Windows and is ignored elsewhere.
+    await symlink(root, join(links, "books"), "junction");
     await assert.rejects(fetchPrivateLibrary(links, env, send));
     await rm(links, { recursive: true, force: true });
   } finally {
