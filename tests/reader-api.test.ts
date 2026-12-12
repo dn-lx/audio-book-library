@@ -1,5 +1,7 @@
 // The existing reader API regression suite lives in accounts.test.ts.
 import "./accounts.test";
+import "./accounts-books.test";
+import "./accounts-sync.test";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { proxyReader, READER_API } from "../server/web-boundary";

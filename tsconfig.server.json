@@ -14,7 +14,7 @@
   "include": [
     "server/**/*.ts",
     "netlify/**/*.ts",
-    "tests/accounts.test.ts",
+    "tests/accounts.test.ts", "tests/accounts-books.test.ts", "tests/accounts-sync.test.ts",
     "tests/fixtures/reader-database.ts"
   ]
 }
