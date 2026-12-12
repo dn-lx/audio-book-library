@@ -10,7 +10,7 @@ const sourceRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
 const config = {
   projectName: "Disposable Bootstrap Project",
-  slug: "pagechime",
+  slug: "audio-book-library",
   purpose: "Exercise Agent Project Starter bootstrap end to end",
   primaryUsers: "Test users",
   repository: "dn-lx/disposable-bootstrap-project",
