@@ -1,0 +1,419 @@
+@media (max-width: 767px) {
+  :root {
+    --sidebar: 0px;
+    --player: 150px;
+  }
+  .sidebar {
+    width: 275px;
+    transform: translateX(-100%);
+    transition: transform 0.25s;
+    bottom: 0 !important;
+    padding: 28px 22px;
+    z-index: 70;
+  }
+  .main-shell {
+    margin-left: 0;
+  }
+  .mobile-menu {
+    display: inline-flex;
+  }
+  .topbar {
+    height: 65px;
+    padding: 0 18px;
+    gap: 5px;
+  }
+  .topbar-left {
+    gap: 8px;
+    min-width: 0;
+  }
+  .topbar .icon-button {
+    width: 34px;
+    height: 36px;
+  }
+  .breadcrumb {
+    font-size: 8px;
+    gap: 6px;
+    letter-spacing: 0.09em;
+    min-width: 0;
+  }
+  .breadcrumb > span {
+    max-width: 175px;
+  }
+  .topbar-right {
+    gap: 0;
+  }
+  .library-main {
+    padding: 0 24px 25px;
+  }
+  .library-intro {
+    padding-top: 28px;
+    min-height: 160px;
+    align-items: center;
+  }
+  .library-intro .eyebrow {
+    font-size: 7px;
+    letter-spacing: 0.1em;
+    gap: 6px;
+  }
+  .small-line {
+    width: 14px;
+  }
+  .library-intro h1 {
+    font-size: 53px;
+    margin-top: 18px;
+    margin-bottom: 15px;
+    letter-spacing: -1.5px;
+  }
+  .intro-copy {
+    font-size: 11px;
+  }
+  .intro-ornament {
+    width: 76px;
+    margin: 44px -8px 0 0;
+  }
+  .intro-ornament svg {
+    width: 80px;
+    height: 95px;
+  }
+  .intro-ornament span {
+    font-size: 5px;
+    letter-spacing: 0.13em;
+    margin-top: 0;
+  }
+  .section-heading {
+    padding-top: 15px;
+    padding-bottom: 15px;
+  }
+  .section-heading h2 {
+    font-size: 23px;
+  }
+  .section-heading span {
+    font-size: 9px;
+  }
+  .text-button {
+    font-size: 10px;
+  }
+  .featured-book {
+    display: block;
+    padding-top: 22px;
+  }
+  .cover-stage {
+    margin: 0;
+    min-height: 295px;
+    border-radius: 8px;
+  }
+  .book-cover {
+    width: 157px;
+    height: 229px;
+    padding-top: 15px;
+  }
+  .cover-name {
+    font-size: 24px;
+    margin-top: 29px;
+  }
+  .cover-name > span {
+    font-size: 22px;
+  }
+  .cover-eyebrow {
+    font-size: 7px;
+  }
+  .cover-subtitle {
+    font-size: 8px;
+  }
+  .cover-caption {
+    bottom: 12px;
+  }
+  .cover-shadow {
+    bottom: 25px;
+  }
+  .featured-info {
+    padding: 25px 2px 8px;
+  }
+  .featured-info h3 {
+    font-size: 35px;
+  }
+  .book-author {
+    font-size: 12px;
+  }
+  .book-category {
+    font-size: 8px;
+    margin-bottom: 10px;
+  }
+  .book-description {
+    font-size: 12px;
+    margin: 14px 0;
+  }
+  .book-facts {
+    gap: 19px;
+  }
+  .book-facts span {
+    font-size: 10px;
+  }
+  .book-actions {
+    margin-top: 21px;
+  }
+  .library-footer {
+    padding-top: 20px;
+    gap: 20px;
+  }
+  .library-footer > span {
+    font-size: 8px;
+  }
+  .library-footer p {
+    font-size: 15px;
+  }
+  .library-footer p > span {
+    font-size: 8px;
+  }
+  .primary-button {
+    min-height: 46px;
+    gap: 27px;
+  }
+  .reader-main {
+    padding: 23px 16px 18px;
+  }
+  .reader-heading {
+    padding: 0 7px 20px;
+    gap: 8px;
+  }
+  .reader-heading .eyebrow {
+    font-size: 7px;
+    margin-bottom: 8px;
+  }
+  .reader-heading h1 {
+    font-size: 31px;
+    max-width: 285px;
+    letter-spacing: -0.8px;
+  }
+  .small-back {
+    font-size: 9px;
+    margin-bottom: 19px;
+  }
+  .reader-byline {
+    font-size: 8px;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .reader-heading-actions {
+    margin-top: 40px;
+    gap: 0;
+  }
+  .reader-heading-actions .icon-button {
+    width: 30px;
+    height: 34px;
+  }
+  .reader-heading-actions .icon-button > svg {
+    width: 17px;
+  }
+  .reader-heading-actions .icon-button:last-child {
+    display: none;
+  }
+  .reading-toolbar {
+    gap: 8px;
+    padding: 9px 2px;
+    margin-bottom: 16px;
+  }
+  .view-switch {
+    padding: 2px;
+  }
+  .view-switch > button {
+    padding: 7px 8px;
+    font-size: 9px;
+    min-height: 34px;
+    gap: 5px;
+  }
+  .view-switch > button > svg {
+    width: 14px;
+  }
+  .toolbar-right {
+    gap: 5px;
+  }
+  .follow-button {
+    font-size: 9px;
+    gap: 4px;
+  }
+  .text-size {
+    padding: 0;
+    border: 0;
+  }
+  .text-size > .icon-button {
+    width: 26px;
+    height: 32px;
+  }
+  .text-size > .icon-button > svg {
+    width: 12px;
+  }
+  .prose {
+    padding: 31px 22px;
+    font-size: 20px;
+    line-height: 1.85;
+  }
+  .passage {
+    padding-left: 8px;
+    padding-right: 6px;
+    margin-bottom: 21px;
+  }
+  .passage-marker {
+    left: -18px;
+    top: 14px;
+  }
+  .passage-marker .audio-bars {
+    width: 12px;
+    gap: 1px;
+    height: 12px;
+  }
+  .passage-marker .audio-bars i {
+    width: 1px;
+  }
+  .passage-heading {
+    font-size: 12px;
+  }
+  .reading-page {
+    border-radius: 2px;
+  }
+  .next-chapter strong {
+    font-size: 21px;
+  }
+  .page-navigation {
+    gap: 8px;
+    padding-top: 14px;
+    flex-wrap: wrap;
+  }
+  .page-navigation .listen-page {
+    font-size: 9px;
+    margin: 0;
+  }
+  .pdf-host {
+    min-height: 300px;
+  }
+  .player {
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto;
+    gap: 7px 10px;
+    padding: 10px 18px calc(10px + env(safe-area-inset-bottom));
+    min-height: 150px;
+  }
+  .player-book {
+    grid-column: 1;
+    grid-row: 1;
+    gap: 9px;
+    max-width: calc(100vw - 120px);
+  }
+  .mini-cover {
+    width: 27px;
+    height: 36px;
+  }
+  .mini-cover > svg {
+    width: 17px;
+  }
+  .player-book strong {
+    font-size: 15px;
+  }
+  .player-book > div > span {
+    font-size: 8px;
+    max-width: 225px;
+    margin-top: 2px;
+  }
+  .player-options {
+    grid-column: 2;
+    grid-row: 1;
+    flex-direction: row;
+    gap: 3px;
+    align-self: center;
+  }
+  .timer-control {
+    display: none;
+  }
+  .speed-control select {
+    width: 50px;
+    font-size: 11px;
+  }
+  .player-center {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .playback-buttons {
+    gap: 26px;
+    margin-bottom: 6px;
+  }
+  .playback-buttons .icon-button {
+    width: 28px;
+    height: 24px;
+  }
+  .play-button {
+    height: 38px;
+    width: 38px;
+  }
+  .play-button svg {
+    width: 20px;
+    height: 20px;
+  }
+  .skip-button {
+    width: 26px;
+    height: 28px;
+  }
+  .seek-row {
+    gap: 9px;
+  }
+  .seek-row input {
+    height: 3px;
+  }
+  .seek-row time {
+    font-size: 8px;
+  }
+  .toast {
+    bottom: calc(var(--player) + env(safe-area-inset-bottom) + 10px);
+    font-size: 11px;
+    width: max-content;
+    max-width: calc(100vw - 25px);
+    padding: 11px 15px;
+  }
+  .modal {
+    padding: 22px 20px;
+    border-radius: 12px;
+    width: calc(100vw - 25px);
+    max-height: calc(100dvh - 40px);
+  }
+  .modal-head h2 {
+    font-size: 26px;
+  }
+  .form-columns {
+    grid-template-columns: 1fr;
+  }
+  .import-form {
+    gap: 15px;
+  }
+  .help-copy p {
+    font-size: 12px;
+  }
+  .empty-library h3 {
+    font-size: 27px;
+  }
+  .book-skeleton {
+    display: block;
+    height: 490px;
+  }
+  .book-skeleton > span {
+    display: block;
+    height: 270px;
+    width: 100%;
+  }
+  .book-skeleton > div {
+    padding: 0 0 15px;
+  }
+  .search-field input {
+    font-size: 12px;
+  }
+  .sidebar-foot > span {
+    font-size: 10px;
+  }
+  .book-navigation {
+    margin-bottom: 10px;
+  }
+  .nav-label {
+    margin-top: 35px;
+  }
+  .sidebar-bottom {
+    padding-top: 15px;
+  }
+}

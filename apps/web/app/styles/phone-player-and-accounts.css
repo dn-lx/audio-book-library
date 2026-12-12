@@ -1,0 +1,357 @@
+@media (prefers-reduced-motion: reduce) {
+  html,
+  body {
+    scroll-behavior: auto;
+  }
+  *,
+  *:before,
+  *:after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.voice-menu-button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: var(--muted);
+  min-height: 44px;
+  padding: 8px;
+}
+.voice-intro {
+  font-size: 13px;
+  line-height: 1.8;
+  margin: 14px 0;
+}
+.voice-choices {
+  display: grid;
+  gap: 12px;
+  margin: 23px 0;
+}
+.voice-choice {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  text-align: left;
+  width: 100%;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--soft);
+  color: var(--ink);
+}
+.voice-choice > div {
+  flex: 1;
+}
+.voice-choice strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+.voice-choice p {
+  font-size: 12px;
+  color: var(--ink);
+  margin: 5px 0;
+}
+.voice-choice span {
+  font-size: 10px;
+  color: var(--olive-deep);
+}
+.voice-choice:disabled {
+  background: transparent;
+  opacity: 0.75;
+  cursor: default;
+}
+.skip-button,
+.playback-buttons .icon-button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.player input[type="range"] {
+  min-height: 18px;
+  background-size: 100% 3px;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+.player input[type="range"]::-webkit-slider-thumb {
+  height: 12px;
+  width: 12px;
+}
+@media (max-width: 767px) {
+  .voice-menu-button {
+    font-size: 10px;
+  }
+  .topbar .icon-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .reader-heading-actions .icon-button {
+    min-width: 40px;
+    min-height: 44px;
+  }
+  .playback-buttons {
+    gap: 14px;
+  }
+  .text-size > .icon-button {
+    min-width: 32px;
+    min-height: 44px;
+  }
+  .play-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .player {
+    min-height: 160px;
+  }
+  :root {
+    --player: 160px;
+  }
+}
+
+[data-theme="night"] {
+  --subtle: #bbc3b1;
+}
+@media (max-width: 767px) {
+  .reading-toolbar {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .toolbar-right {
+    margin-left: auto;
+  }
+  .toolbar-right > .icon-button {
+    display: inline-flex;
+    width: 40px;
+    min-height: 44px;
+  }
+  .reader-heading-actions .icon-button:last-child {
+    display: inline-flex;
+  }
+}
+
+.intro-ornament > span {
+  color: var(--muted);
+  opacity: 1;
+}
+.intro-ornament {
+  opacity: 1;
+}
+.intro-ornament svg {
+  opacity: 0.8;
+}
+
+.account-page {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  background: #faf9f5;
+  color: #292e24;
+}
+.account-art {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #e8eadf;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 12%;
+  color: #4e5a3d;
+}
+.account-art > svg {
+  margin-bottom: 42px;
+}
+.account-art > p {
+  font-family: Newsreader, Georgia, serif;
+  font-size: clamp(48px, 6vw, 90px);
+  line-height: 1.06;
+  letter-spacing: -0.045em;
+  margin: 0 0 64px;
+}
+.account-art em {
+  font-weight: 400;
+  color: #76835f;
+}
+.account-art > span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  letter-spacing: 0.03em;
+}
+.account-art > span svg {
+  font-size: 20px;
+}
+.account-orbit {
+  position: absolute;
+  width: 600px;
+  height: 600px;
+  border: 1px solid #c9cfb9;
+  border-radius: 50%;
+  right: -250px;
+  top: -180px;
+  z-index: -1;
+}
+.account-orbit:after {
+  content: "";
+  position: absolute;
+  inset: 42px;
+  border: 1px solid #d2d7c3;
+  border-radius: 50%;
+}
+.account-panel {
+  width: min(100%, 490px);
+  align-self: center;
+  justify-self: center;
+  padding: 56px 48px;
+}
+.account-wordmark {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-family: Newsreader, Georgia, serif;
+  font-size: 34px;
+  margin-bottom: 70px;
+}
+.account-wordmark svg {
+  font-size: 28px;
+  color: #65704f;
+}
+.account-panel h1 {
+  font-family: Newsreader, Georgia, serif;
+  font-size: 44px;
+  line-height: 1.1;
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  margin: 14px 0;
+}
+.account-intro {
+  color: #686e60;
+  line-height: 1.7;
+  margin: 0 0 32px;
+}
+.account-panel form,
+.note-form {
+  display: flex;
+  flex-direction: column;
+  gap: 19px;
+}
+.account-panel label,
+.note-form label,
+.invite-result {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.account-panel input,
+.note-form textarea,
+.invite-result input {
+  border: 1px solid var(--line, #ddded2);
+  background: var(--paper, #fffefb);
+  color: var(--ink, #292e24);
+  border-radius: 9px;
+  padding: 14px;
+  font: inherit;
+  outline-offset: 4px;
+  width: 100%;
+}
+.primary-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+  background: var(--olive);
+  color: white;
+  border: 0;
+  border-radius: 9px;
+  min-height: 49px;
+  padding: 12px 22px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.primary-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.account-hint {
+  font-size: 12px;
+  color: #686e60;
+  line-height: 1.6;
+  margin: 24px 0 0;
+}
+.account-error {
+  color: #94382e;
+  background: #f9ece7;
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 13px;
+}
+.notes-list {
+  display: grid;
+  gap: 15px;
+  margin-top: 30px;
+}
+.note-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px;
+}
+.note-card small {
+  color: var(--muted);
+}
+.note-card p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.note-card > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 17px;
+}
+.account-list button,
+.invite-result button {
+  font: inherit;
+  font-size: 12px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  padding: 8px 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.note-form {
+  margin-top: 20px;
+}
+.account-settings {
+  line-height: 1.7;
+}
+.account-settings h3 {
+  margin-top: 30px;
+}
+.invite-result {
+  margin: 20px 0;
+}
+.account-list {
+  margin-top: 20px;
+}
+.account-list > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+}
+.account-list small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}

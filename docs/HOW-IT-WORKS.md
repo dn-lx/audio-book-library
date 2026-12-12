@@ -525,7 +525,7 @@ The server needs these **environment variables** (settings kept outside the code
 | Importing a book | `apps/web/components/add-book-wizard.tsx`, `apps/web/features/import/` (the steps) |
 | Voice choice and price display | `apps/web/components/voice-picker.tsx` |
 | Publishing a shared book | `apps/web/components/shared-book-upload.tsx` |
-| Colors and layout | `apps/web/app/globals.css` and `apps/web/app/themes.css` |
+| Colors and layout | `apps/web/app/globals.css` (base colors and shell), `apps/web/app/styles/`, `apps/web/app/themes.css` |
 | The list of themes | `apps/web/lib/look.ts` and `apps/mobile/look.ts` (keep both the same) |
 | The about page | `apps/web/app/about/page.tsx` |
 | How text is split into pages | `packages/core/src/reading.ts` |
@@ -617,7 +617,7 @@ Five examples you can copy:
 
 4. > Add a fourth theme called "Sepia Evening" to both web and mobile. Follow how the other three themes are defined. Run `npm test` so the theme parity test passes.
 
-5. > The file `globals.css` is very large. Move the sidebar styles into their own file. Do not change how anything behaves or looks. Run typecheck, the tests and the browser tests.
+5. > Move the sidebar styles from `globals.css` into their own file. Do not change how anything behaves or looks. Run typecheck, the tests and the browser tests.
 
 Habits that help:
 

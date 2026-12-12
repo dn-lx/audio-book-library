@@ -1,0 +1,260 @@
+@media (min-width: 1550px) {
+  .library-main {
+    padding-left: 90px;
+    padding-right: 90px;
+  }
+  .library-intro {
+    min-height: 200px;
+  }
+  .featured-book {
+    min-height: 415px;
+  }
+  .cover-stage {
+    min-height: 390px;
+  }
+  .book-cover {
+    width: 193px;
+    height: 282px;
+  }
+  .cover-name {
+    font-size: 29px;
+  }
+  .cover-name > span {
+    font-size: 28px;
+  }
+  .cover-eyebrow {
+    font-size: 9px;
+  }
+  .cover-subtitle {
+    font-size: 10px;
+  }
+  .cover-edition {
+    font-size: 8px;
+  }
+}
+@media (max-width: 1180px) {
+  :root {
+    --sidebar: 220px;
+  }
+  .sidebar {
+    padding-left: 15px;
+    padding-right: 15px;
+  }
+  .library-main {
+    padding-left: 35px;
+    padding-right: 35px;
+  }
+  .topbar {
+    padding: 0 30px;
+  }
+  .featured-info h3 {
+    font-size: 31px;
+  }
+  .cover-stage {
+    margin-right: 25px;
+  }
+  .book-facts {
+    gap: 9px;
+  }
+  .player {
+    grid-template-columns: minmax(0, 0.8fr) minmax(250px, 1fr) minmax(0, 0.7fr);
+    padding-left: 20px;
+    padding-right: 20px;
+    gap: 16px;
+  }
+  .player-options {
+    gap: 12px;
+  }
+  .volume-control {
+    display: none;
+  }
+  .reader-main {
+    padding-left: 30px;
+    padding-right: 30px;
+  }
+  .reader-heading h1 {
+    font-size: 35px;
+  }
+  .prose {
+    padding: 40px;
+  }
+  .intro-ornament {
+    margin-right: 0;
+  }
+  .library-footer > span {
+    max-width: 130px;
+    text-align: right;
+  }
+  .player-book .audio-bars {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  :root {
+    --sidebar: 190px;
+  }
+  .sidebar {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .brand > span {
+    font-size: 27px;
+  }
+  .brand svg {
+    width: 22px;
+  }
+  .nav-item {
+    font-size: 11px;
+    padding-left: 10px;
+    padding-right: 10px;
+    gap: 8px;
+  }
+  .nav-item kbd {
+    display: none;
+  }
+  .sidebar-foot > span {
+    font-size: 9px;
+  }
+  .library-main {
+    padding-left: 25px;
+    padding-right: 25px;
+  }
+  .library-intro {
+    min-height: 180px;
+    padding-top: 24px;
+  }
+  .library-intro h1 {
+    font-size: 55px;
+  }
+  .intro-ornament {
+    width: 100px;
+  }
+  .intro-ornament svg {
+    width: 110px;
+    height: 110px;
+  }
+  .intro-ornament span {
+    font-size: 6px;
+    margin-left: 5px;
+  }
+  .featured-book {
+    grid-template-columns: 42% 58%;
+    min-height: 350px;
+  }
+  .cover-stage {
+    margin-right: 20px;
+    min-height: 310px;
+  }
+  .book-cover {
+    width: 138px;
+    height: 215px;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .cover-name {
+    font-size: 22px;
+    margin-top: 27px;
+  }
+  .cover-name > span {
+    font-size: 20px;
+  }
+  .cover-eyebrow {
+    font-size: 6px;
+  }
+  .cover-subtitle {
+    font-size: 8px;
+  }
+  .cover-edition {
+    font-size: 6px;
+  }
+  .featured-info h3 {
+    font-size: 29px;
+  }
+  .book-description {
+    font-size: 11px;
+  }
+  .book-facts {
+    gap: 10px;
+  }
+  .book-facts span {
+    font-size: 9px;
+  }
+  .section-heading > div {
+    display: block;
+  }
+  .section-heading > div > span {
+    display: block;
+    margin-top: 3px;
+  }
+  .topbar-note {
+    display: none;
+  }
+  .book-navigation .sidebar-book {
+    margin-left: 10px;
+  }
+  .reader-heading h1 {
+    font-size: 31px;
+  }
+  .reader-heading-actions {
+    gap: 0;
+  }
+  .reader-heading-actions .icon-button {
+    width: 34px;
+  }
+  .reading-toolbar {
+    gap: 5px;
+  }
+  .view-switch > button {
+    padding: 7px 8px;
+    font-size: 9px;
+    gap: 5px;
+  }
+  .text-size {
+    padding-right: 6px;
+  }
+  .toolbar-right {
+    gap: 7px;
+  }
+  .text-size > svg {
+    display: none;
+  }
+  .follow-button {
+    font-size: 9px;
+  }
+  .toolbar-right > .icon-button {
+    display: none;
+  }
+  .prose {
+    padding: 35px 28px;
+  }
+  .passage-marker {
+    left: -23px;
+  }
+  .player-options {
+    flex-direction: column;
+    gap: 7px;
+  }
+  .timer-control select {
+    font-size: 9px;
+  }
+  .player-book strong {
+    font-size: 16px;
+  }
+  .player-book > div > span {
+    max-width: 110px;
+  }
+  .player-book {
+    gap: 8px;
+  }
+  .mini-cover {
+    width: 31px;
+    height: 43px;
+  }
+  .player {
+    grid-template-columns: minmax(0, 1fr) minmax(230px, 1.2fr) 100px;
+    gap: 10px;
+  }
+  .playback-buttons {
+    gap: 14px;
+  }
+}

@@ -1,0 +1,140 @@
+/* Reader top bar: icons stay beside their labels, and only the chapter title truncates. */
+.topbar-back, .chapter-trigger { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.topbar-back, .chapter-trigger > svg { flex: none; }
+.chapter-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.is-reading .topbar-left { min-width: 0; flex: 1; }
+.is-reading .topbar-left .chapter-trigger { min-width: 0; max-width: min(34vw, 420px); }
+.is-reading .topbar-right { flex: none; }
+@media (max-width: 600px) {
+  .is-reading .topbar-left .brand-logo, .topbar-back span { display: none; }
+  .topbar-back { justify-content: center; min-width: 36px; min-height: 36px; padding: 0; }
+  .is-reading .topbar-left .chapter-trigger { max-width: none; flex: 0 1 auto; }
+}
+@media (max-width: 374px) {
+  .topbar-left .topbar-brand { display: none; }
+}
+/* Reader tools sit on one line each. */
+.ebook-tool-actions > button:not(.ebook-follow) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+/* The library drawer scrolls as one list. */
+.library-drawer .book-navigation { flex: none; min-height: 0; }
+.library-drawer .book-navigation .chapters { flex: none; overflow: visible; }
+.field-error { margin: -4px 0 0; color: var(--ink); font-size: 13px; font-weight: 600; }
+input[aria-invalid="true"] { border-color: #b4442e; outline: 1px solid #b4442e; }
+/* Sign-in keeps its shape while the session is checked. */
+.account-skeleton { display: grid; gap: 14px; min-height: 270px; align-content: start; }
+.account-skeleton i { height: 48px; border-radius: 10px; background: currentColor; opacity: .08; }
+.account-options .text-button { min-height: 44px; font-size: 15px; font-weight: 600; }
+
+.sidebar-bottom .install-link { padding-inline: 13px; min-height: 40px; }
+/* A note that changed on two devices asks for a choice wherever the reader is. */
+.sync-choice, .sync-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sync-choice p, .sync-banner p { flex: 1 1 220px; margin: 0; }
+.sync-choice button, .sync-banner button { min-height: 44px; padding: 0 14px; border: 1px solid currentColor; border-radius: 999px; background: transparent; color: inherit; font: inherit; font-weight: 600; }
+.sync-banner { margin: 8px 16px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); color: var(--ink); font-size: 14px; }
+
+.about-page .topbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 8px;
+  padding-inline: clamp(12px, 4vw, 48px);
+}
+.about-page .topbar-back {
+  justify-self: start;
+  min-height: 36px;
+  color: var(--olive-deep);
+  text-decoration: none;
+  font-weight: 600;
+}
+.about-page .topbar-back span { display: inline; }
+.about-page .topbar-back:hover { text-decoration: underline; text-underline-offset: 4px; }
+.about-page .topbar > .icon-button { justify-self: end; }
+.about-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 700 20px/1 var(--serif);
+}
+.about-main {
+  max-width: 1160px;
+  margin-inline: auto;
+  padding: clamp(32px, 6vw, 80px) clamp(16px, 4vw, 48px) 64px;
+}
+.about-hero h1 {
+  margin: 0;
+  max-width: 18ch;
+  font-size: clamp(36px, 6vw, 70px);
+  line-height: 1.02;
+}
+.about-hero > p {
+  max-width: 62ch;
+  color: var(--muted);
+  font-size: clamp(16px, 2vw, 19px);
+}
+.about-flow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 26px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.about-flow li {
+  position: relative;
+  background: var(--soft);
+  border-radius: var(--radius);
+  padding: clamp(14px, 2vw, 24px);
+}
+.about-flow h2 { margin: 12px 0 4px; font-size: 20px; line-height: 1.15; }
+.about-flow svg, .about-card > svg { color: var(--olive-deep); }
+.about-flow-arrow {
+  position: absolute;
+  top: calc(50% - 9px);
+  left: -22px;
+}
+.about-flow p, .about-card p { color: var(--muted); margin: 0; }
+.about-section {
+  margin-top: clamp(36px, 6vw, 64px);
+  padding-top: clamp(22px, 4vw, 38px);
+  border-top: 1px solid var(--line);
+}
+.about-section > h2 { margin: 0 0 16px; font-size: clamp(26px, 3.5vw, 40px); line-height: 1.1; }
+.about-section-intro { margin: -8px 0 18px; color: var(--muted); }
+.about-tech-grid, .about-storage-grid { display: grid; gap: 12px; }
+.about-tech-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.about-tech-grid > .about-card { grid-column: span 2; }
+.about-tech-grid > .about-card:nth-last-child(-n + 2) { grid-column: span 3; }
+.about-storage-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.about-card {
+  min-width: 0;
+  padding: clamp(16px, 3vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+.about-card h3 { font-size: 20px; margin: 10px 0 6px; }
+.about-card ul { margin: 0; padding-inline-start: 18px; color: var(--muted); }
+.about-card li + li { margin-top: 8px; }
+.about-card code { overflow-wrap: anywhere; }
+.about-security { margin-bottom: 14px; }
+.db-table-wrap {
+  max-width: 100%;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+.db-table-wrap:focus-visible { outline: 2px solid var(--olive); outline-offset: 3px; }
+.db-table-wrap table { width: 100%; min-width: 520px; border-collapse: collapse; }
+.db-table-wrap :is(th, td) { padding: 12px 16px; text-align: left; }
+.db-table-wrap thead { background: var(--soft); }
+.db-table-wrap tbody tr { border-top: 1px solid var(--line); }
+.db-table-wrap code { font-size: 13px; font-weight: 500; }
+@media (max-width: 680px) {
+  .about-tech-grid, .about-storage-grid { grid-template-columns: minmax(0, 1fr); }
+  .about-tech-grid > .about-card:nth-child(n) { grid-column: auto; }
+  .about-flow { grid-template-columns: minmax(0, 1fr); margin-top: 20px; }
+  .about-flow-arrow { top: -22px; left: 18px; transform: rotate(90deg); }
+}
+@media (max-width: 430px) {
+  .about-page .topbar { display: flex; }
+}
